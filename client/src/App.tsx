@@ -8,9 +8,7 @@ import { PartyBar } from './components/PartyBar';
 import { ActivityFeed } from './components/ActivityFeed';
 import { DetailPanel } from './components/DetailPanel';
 import { BuildingInfoPanel } from './components/BuildingInfoPanel';
-import { Tutorial } from './components/Tutorial';
 import { NoInstallBanner } from './components/NoInstallBanner';
-import { ReleaseBanner } from './components/ReleaseBanner';
 import { SettingsPanel } from './components/SettingsPanel';
 import { SkillsPanel } from './components/SkillsPanel';
 import { Toasts, type ToastItem } from './components/Toasts';
@@ -27,7 +25,6 @@ export default function App() {
     anchor: { x: number; y: number };
   } | null>(null);
   const [villageReady, setVillageReady] = useState(false);
-  const [tutorialOpen, setTutorialOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [skillsOpen, setSkillsOpen] = useState(false);
   const [settings, updateSettings] = useSettings();
@@ -69,11 +66,6 @@ export default function App() {
   }, []);
 
   const clearNotifications = useCallback(() => setNotifications([]), []);
-
-  const closeTutorial = useCallback(() => {
-    setTutorialOpen(false);
-    try { localStorage.setItem('agent-quest:tutorial-seen', '1'); } catch {}
-  }, []);
 
   const selectedAgent = selectedAgentId !== null
     ? agents.find((a) => a.id === selectedAgentId) ?? null
@@ -135,24 +127,9 @@ export default function App() {
   // Hide the HTML overlays (TopBar, PartyBar, etc.) while the BootScene is up.
   // VillageScene emits 'village:ready' after the world has rendered.
   useEffect(() => {
-    const onReady = () => {
-      setVillageReady(true);
-      try {
-        if (localStorage.getItem('agent-quest:tutorial-seen') !== '1') {
-          setTutorialOpen(true);
-        }
-      } catch {
-        setTutorialOpen(true);
-      }
-    };
+    const onReady = () => setVillageReady(true);
     eventBridge.on('village:ready', onReady);
     return () => eventBridge.off('village:ready', onReady);
-  }, []);
-
-  useEffect(() => {
-    const onOpen = () => setTutorialOpen(true);
-    eventBridge.on('tutorial:open', onOpen);
-    return () => eventBridge.off('tutorial:open', onOpen);
   }, []);
 
   useEffect(() => {
@@ -207,7 +184,6 @@ export default function App() {
           />
           <div className="app-banners">
             <NoInstallBanner configDirs={configDirs} connected={connected} />
-            <ReleaseBanner />
           </div>
           <PartyBar
             agents={agents}
@@ -243,7 +219,6 @@ export default function App() {
           <Toasts items={toasts} onActivate={handleSelectAgent} onDismiss={dismissToast} />
         </div>
       )}
-      {tutorialOpen && <Tutorial onClose={closeTutorial} />}
       {settingsOpen && (
         <SettingsPanel
           settings={settings}

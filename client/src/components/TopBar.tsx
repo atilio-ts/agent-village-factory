@@ -74,15 +74,7 @@ export function TopBar({ agents, connected, notifications }: TopBarProps) {
   return (
     <>
       <header className="topbar" data-menu-open={menuOpen}>
-        <button
-          type="button"
-          className="topbar-logo-button"
-          onClick={() => eventBridge.emit('tutorial:open')}
-          title="Show tutorial"
-          aria-label="Show tutorial"
-        >
-          <img src="assets/logo.png" alt="Agent Quest" className="topbar-logo" />
-        </button>
+        <img src="assets/logo.png" alt="Agent Quest" className="topbar-logo" />
 
         <span
           className={`topbar-status-dot ${connected ? 'online' : 'offline'}`}
@@ -189,13 +181,6 @@ export function TopBar({ agents, connected, notifications }: TopBarProps) {
               aria-label="Settings"
             >
               {'\u{2699}\u{FE0F}'}
-            </button>
-            <button
-              className="topbar-effect-btn"
-              onClick={() => eventBridge.emit('tutorial:open')}
-              title="Show tutorial"
-            >
-              {'\u{2753}'}
             </button>
           </div>
         </div>

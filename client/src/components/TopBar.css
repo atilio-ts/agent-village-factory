@@ -14,33 +14,10 @@
   font-family: 'Fira Code', monospace;
 }
 
-.topbar-logo-button {
+.topbar-logo {
   position: absolute;
   left: 12px;
   top: 0;
-  padding: 0;
-  background: none;
-  border: none;
-  cursor: pointer;
-  line-height: 0;
-  transition: transform 0.15s ease, filter 0.15s ease;
-}
-
-.topbar-logo-button:hover {
-  transform: translateY(-1px) scale(1.03);
-}
-
-.topbar-logo-button:hover .topbar-logo {
-  filter: drop-shadow(0 3px 10px rgba(196, 163, 90, 0.55));
-}
-
-.topbar-logo-button:focus-visible {
-  outline: 2px solid rgba(196, 163, 90, 0.7);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-
-.topbar-logo {
   display: block;
   height: 68px;
   width: auto;
@@ -194,11 +171,8 @@
   }
 
   .topbar-logo {
-    height: 32px;
-  }
-
-  .topbar-logo-button {
     position: static;
+    height: 32px;
   }
 
   .topbar-status-dot {
