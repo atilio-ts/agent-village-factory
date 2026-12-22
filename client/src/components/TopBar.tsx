@@ -167,14 +167,6 @@ export function TopBar({ agents, connected, notifications }: TopBarProps) {
               {'\u{1F5FA}\u{FE0F}'}
             </a>
             <button
-              className="topbar-effect-btn topbar-skills-btn"
-              onClick={() => eventBridge.emit('skills:open')}
-              title="Skills & Plugins — fleet view and AI-review export"
-              aria-label="Skills and plugins"
-            >
-              {'\u2726'}
-            </button>
-            <button
               className="topbar-effect-btn"
               onClick={() => eventBridge.emit('settings:open')}
               title="Settings"

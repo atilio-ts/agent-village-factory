@@ -273,5 +273,3 @@
 @media (prefers-reduced-motion: reduce) {
   .topbar-ctx-btn.ctx-critical { animation: none; }
 }
-
-.topbar-skills-btn { color: #7BD4C5; font-weight: 700; }

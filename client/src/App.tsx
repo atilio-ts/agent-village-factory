@@ -10,7 +10,6 @@ import { DetailPanel } from './components/DetailPanel';
 import { BuildingInfoPanel } from './components/BuildingInfoPanel';
 import { NoInstallBanner } from './components/NoInstallBanner';
 import { SettingsPanel } from './components/SettingsPanel';
-import { SkillsPanel } from './components/SkillsPanel';
 import { Toasts, type ToastItem } from './components/Toasts';
 import type { NotificationEntry } from './components/NotificationMenu';
 import { useSettings } from './hooks/useSettings';
@@ -18,7 +17,7 @@ import { useAgentNotifications, type ToastPayload } from './hooks/useAgentNotifi
 import './App.css';
 
 export default function App() {
-  const { agents, activityLog, connected, configDirs, skillInventory } = useAgentState();
+  const { agents, activityLog, connected, configDirs } = useAgentState();
   const { selectedAgentId, selectAgent } = useSelectedAgent();
   const [selectedBuilding, setSelectedBuilding] = useState<{
     id: string;
@@ -26,7 +25,6 @@ export default function App() {
   } | null>(null);
   const [villageReady, setVillageReady] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [skillsOpen, setSkillsOpen] = useState(false);
   const [settings, updateSettings] = useSettings();
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [notifications, setNotifications] = useState<NotificationEntry[]>([]);
@@ -139,12 +137,6 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const onOpen = () => setSkillsOpen(true);
-    eventBridge.on('skills:open', onOpen);
-    return () => eventBridge.off('skills:open', onOpen);
-  }, []);
-
-  useEffect(() => {
     eventBridge.emit('agents:updated', agents);
   }, [agents]);
 
@@ -195,7 +187,6 @@ export default function App() {
             <DetailPanel
               agent={selectedAgent}
               agents={agents}
-              skillInventory={skillInventory}
               onClose={() => handleSelectAgent(null)}
               onSelectAgent={handleSelectAgent}
               showSourceBadge={showSourceBadge}
@@ -224,14 +215,6 @@ export default function App() {
           settings={settings}
           onChange={updateSettings}
           onClose={() => setSettingsOpen(false)}
-        />
-      )}
-      {skillsOpen && (
-        <SkillsPanel
-          agents={agents}
-          skillInventory={skillInventory}
-          onClose={() => setSkillsOpen(false)}
-          onSelectAgent={(id) => { handleSelectAgent(id); setSkillsOpen(false); }}
         />
       )}
     </div>

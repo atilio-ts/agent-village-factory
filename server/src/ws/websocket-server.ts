@@ -1,5 +1,5 @@
 import type { ServerWebSocket } from 'bun';
-import type { WsEvent, AgentState, AgentSource, SkillInventory } from '../types';
+import type { WsEvent, AgentState } from '../types';
 
 export type WsClient = ServerWebSocket<{ id: string }>;
 
@@ -16,13 +16,8 @@ export class WebSocketServer {
     console.log(`[WS] client disconnected (total: ${this.clients.size})`);
   }
 
-  sendSnapshot(
-    ws: WsClient,
-    agents: AgentState[],
-    configDirs: readonly string[],
-    skillInventory?: Partial<Record<AgentSource, SkillInventory>>,
-  ): void {
-    const event: WsEvent = { type: 'snapshot', agents, configDirs: [...configDirs], skillInventory };
+  sendSnapshot(ws: WsClient, agents: AgentState[], configDirs: readonly string[]): void {
+    const event: WsEvent = { type: 'snapshot', agents, configDirs: [...configDirs] };
     ws.send(JSON.stringify(event));
   }
 
@@ -31,8 +26,8 @@ export class WebSocketServer {
   }
 
   /** A provider discovered storage created after the dashboard connected. */
-  broadcastSnapshot(agents: AgentState[], configDirs: readonly string[], skillInventory?: Partial<Record<AgentSource, SkillInventory>>): void {
-    this.broadcast({ type: 'snapshot', agents, configDirs: [...configDirs], skillInventory });
+  broadcastSnapshot(agents: AgentState[], configDirs: readonly string[]): void {
+    this.broadcast({ type: 'snapshot', agents, configDirs: [...configDirs] });
   }
 
   broadcastNewAgent(agent: AgentState): void {
@@ -45,11 +40,6 @@ export class WebSocketServer {
 
   broadcastActivityLog(agentId: string, action: string, detail: string, timestamp: number): void {
     this.broadcast({ type: 'activity:log', agentId, action, detail, timestamp });
-  }
-
-  /** Installed-skill inventory changed on disk — every open dashboard updates its "N skills installed" line. */
-  broadcastSkillInventory(skillInventory: Partial<Record<AgentSource, SkillInventory>>): void {
-    this.broadcast({ type: 'inventory:update', skillInventory });
   }
 
   get clientCount(): number {

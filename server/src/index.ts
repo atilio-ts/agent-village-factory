@@ -13,8 +13,7 @@ import { ClaudeProvider } from './providers/claude-provider';
 import { CodexProvider } from './providers/codex-provider';
 import type { ProviderHandlers, SessionStartPayload, SessionEventsPayload } from './providers/types';
 import type { ParsedEvent } from './parsers/session-parser';
-import type { AgentSource, AgentState, SkillInventory } from './types';
-import { claudeSkillRoots, codexSkillRoots, inventoryChanged, scanSkillInventory } from './skills/skill-inventory';
+import type { AgentState } from './types';
 import { isXcodeConfigDir } from './state/xcode-session';
 
 /** Return IPv4 addresses bound to non-internal, non-link-local interfaces. */
@@ -208,30 +207,6 @@ function allConfigDirs(): string[] {
   return [...claudeProvider.getConfigDirs(), ...codexProvider.getConfigDirs()];
 }
 
-// --- Skill inventory: what every installed skill would cost if always loaded ---
-// Shown next to the per-session skill loads so the saving of on-demand loading
-// is visible. Cheap (one stat per SKILL.md), refreshed every 10 minutes.
-const SKILL_INVENTORY_REFRESH_MS = 10 * 60_000;
-let skillInventory: Partial<Record<AgentSource, SkillInventory>> = {};
-
-async function scanInstalledSkills(): Promise<Partial<Record<AgentSource, SkillInventory>>> {
-  const next: Partial<Record<AgentSource, SkillInventory>> = {};
-  const claudeRoots: string[] = [];
-  for (const dir of claudeProvider.getConfigDirs()) claudeRoots.push(...await claudeSkillRoots(dir));
-  if (claudeRoots.length > 0) next.claude = await scanSkillInventory(claudeRoots);
-  const codexRoots = codexProvider.getConfigDirs().flatMap((dir) => codexSkillRoots(dir));
-  if (codexRoots.length > 0) next.codex = await scanSkillInventory(codexRoots);
-  return next;
-}
-
-/** Rescan; when the installed set changed, push it to every open dashboard. */
-async function refreshSkillInventory(): Promise<void> {
-  const next = await scanInstalledSkills();
-  if (!inventoryChanged(skillInventory, next)) return;
-  skillInventory = next;
-  wsServer.broadcastSkillInventory(skillInventory);
-}
-
 // --- Lifecycle: active → idle (5m) → completed (30m) → removed (2h, keep min 5) ---
 setInterval(() => {
   // Phase 1: active → idle (5 min without events)
@@ -270,11 +245,6 @@ setInterval(() => {
 await claudeProvider.start(providerHandlers);
 await codexProvider.start(providerHandlers);
 
-await refreshSkillInventory().catch((err) => console.error('[Server] skill inventory scan failed:', err));
-setInterval(() => {
-  refreshSkillInventory().catch((err) => console.error('[Server] skill inventory scan failed:', err));
-}, SKILL_INVENTORY_REFRESH_MS);
-
 // If neither provider found anything on disk, emit a single aggregated
 // warning so the user sees one clear diagnostic line instead of per-provider
 // chatter. The client banner shows the equivalent message to the user.
@@ -301,8 +271,7 @@ setInterval(() => {
   if (nextConfigDirs !== knownConfigDirs) {
     knownConfigDirs = nextConfigDirs;
     sessionRegistry.setConfigDirs(claudeProvider.getConfigDirs());
-    wsServer.broadcastSnapshot(stateManager.getAll(), dirs, skillInventory);
-    refreshSkillInventory().catch((err) => console.error('[Server] skill inventory scan failed:', err));
+    wsServer.broadcastSnapshot(stateManager.getAll(), dirs);
   }
   const changed = stateManager.refreshAll();
   for (const sessionId of changed) {
@@ -329,7 +298,7 @@ const server = Bun.serve({
   websocket: {
     open(ws: WsClient) {
       wsServer.handleOpen(ws);
-      wsServer.sendSnapshot(ws, stateManager.getAll(), allConfigDirs(), skillInventory);
+      wsServer.sendSnapshot(ws, stateManager.getAll(), allConfigDirs());
     },
     close(ws: WsClient) {
       wsServer.handleClose(ws);

@@ -3,22 +3,18 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import {
   HERO_LABEL_COLOR, SOURCE_BADGE_COLOR, modelBadge, displayActivity, formatTokens, isSubagentAgent, skillShortName,
-  type AgentSource, type AgentState, type ContextUsage, type SkillInventory,
+  type AgentSource, type AgentState, type ContextUsage,
 } from '../types/agent';
 import { HeroAvatar } from './HeroAvatar';
-import { SessionReport } from './SessionReport';
 import { ContextMeter } from './ContextMeter';
 import { configDirLabel } from './configDirLabel';
 import { isPath, resolvePath } from './activityFeedUtils';
-import { buildSessionJson, buildSessionMarkdown, exportFileName } from '../report/sessionExport';
-import { copyText, downloadText } from '../report/download';
 import './DetailPanel.css';
 
 interface DetailPanelProps {
   agent: AgentState;
   /** Every known agent — parents and subagents are looked up here. */
   agents: AgentState[];
-  skillInventory: Partial<Record<AgentSource, SkillInventory>>;
   onClose: () => void;
   onSelectAgent: (id: string) => void;
   showSourceBadge: boolean;
@@ -60,18 +56,13 @@ function PathValue({ path, cwd, className }: { path: string; cwd: string; classN
   );
 }
 
-export function DetailPanel({ agent, agents, skillInventory, onClose, onSelectAgent, showSourceBadge }: DetailPanelProps) {
+export function DetailPanel({ agent, agents, onClose, onSelectAgent, showSourceBadge }: DetailPanelProps) {
   // Tick every second so duration-derived values refresh between server pushes.
   const [, setTick] = useState(0);
   useEffect(() => {
     const id = setInterval(() => setTick((n) => n + 1), 1000);
     return () => clearInterval(id);
   }, []);
-
-  const [tab, setTab] = useState<'live' | 'report'>('live');
-  // Reset to the live tab when switching to a different agent.
-  useEffect(() => { setTab('live'); }, [agent.id]);
-  const [copied, setCopied] = useState(false);
 
   const isLive = agent.status === 'active' || agent.status === 'waiting';
   const currentFile = isLive ? agent.currentFile : undefined;
@@ -82,19 +73,6 @@ export function DetailPanel({ agent, agents, skillInventory, onClose, onSelectAg
   const parent = agent.parentId !== undefined ? agents.find((a) => a.id === agent.parentId) : undefined;
   const skills = agent.skills ?? [];
   const plugins = agent.plugins ?? [];
-  const inventory = skillInventory[agent.source];
-  const loadedTokens = skills.reduce((sum, s) => sum + s.loadTokens, 0);
-
-  // AI-review export of this session (plus its subagents): Markdown to paste
-  // into another AI, or files to attach.
-  const exportMarkdown = () => buildSessionMarkdown(agent, children, inventory);
-  const onCopyExport = async () => {
-    const ok = await copyText(exportMarkdown());
-    setCopied(ok);
-    if (ok) setTimeout(() => setCopied(false), 1800);
-  };
-  const onDownloadMd = () => downloadText(exportFileName(agent.name, 'md'), exportMarkdown(), 'text/markdown');
-  const onDownloadJson = () => downloadText(exportFileName(agent.name, 'json'), JSON.stringify(buildSessionJson(agent, children), null, 2), 'application/json');
 
   // Last-message overflow detection: the panel itself never grows — when the
   // rendered markdown exceeds the collapsed CSS height we reveal a button
@@ -151,33 +129,6 @@ export function DetailPanel({ agent, agents, skillInventory, onClose, onSelectAg
         <button className="detail-close" onClick={onClose} aria-label="Close panel">✕</button>
       </div>
 
-      <div className="detail-tabs" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'live'}
-          className={`detail-tab ${tab === 'live' ? 'active' : ''}`}
-          onClick={() => setTab('live')}
-        >Live</button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'report'}
-          className={`detail-tab ${tab === 'report' ? 'active' : ''}`}
-          onClick={() => setTab('report')}
-        >Report</button>
-        <span className="detail-export" aria-label="Export this session for AI review">
-          <button type="button" className="detail-export-btn" onClick={() => { void onCopyExport(); }} title="Copy a Markdown report of this session to paste into another AI">
-            {copied ? 'Copied ✓' : 'Copy MD'}
-          </button>
-          <button type="button" className="detail-export-btn" onClick={onDownloadMd} title="Download the Markdown report">.md</button>
-          <button type="button" className="detail-export-btn" onClick={onDownloadJson} title="Download the raw data as JSON">.json</button>
-        </span>
-      </div>
-
-      {tab === 'report' ? (
-        <div className="detail-body"><SessionReport agent={agent} subagents={children} /></div>
-      ) : (
       <div className="detail-body">
         <div className="detail-section">
           <div className="detail-section-title">Status</div>
@@ -244,7 +195,7 @@ export function DetailPanel({ agent, agents, skillInventory, onClose, onSelectAg
           </div>
         )}
 
-        {(agent.activeSkill !== undefined || skills.length > 0 || plugins.length > 0 || inventory !== undefined) && (
+        {(agent.activeSkill !== undefined || skills.length > 0 || plugins.length > 0) && (
           <div className="detail-section">
             <div className="detail-section-title">Skills &amp; Plugins</div>
             {agent.activeSkill !== undefined && (
@@ -285,12 +236,6 @@ export function DetailPanel({ agent, agents, skillInventory, onClose, onSelectAg
             )}
             {skills.length === 0 && plugins.length === 0 && agent.activeSkill === undefined && (
               <div className="detail-note">No skills or plugins used yet.</div>
-            )}
-            {inventory !== undefined && inventory.count > 0 && (
-              <div className="detail-note">
-                {inventory.count} skills installed (~{formatTokens(inventory.tokens)} tokens if always loaded) ·
-                loaded here: {skills.length} (~{formatTokens(loadedTokens)}).
-              </div>
             )}
           </div>
         )}
@@ -417,7 +362,6 @@ export function DetailPanel({ agent, agents, skillInventory, onClose, onSelectAg
           </div>
         )}
       </div>
-      )}
     </div>
     {modalOpen && lastMessage !== undefined && (
       <LastMessageModal

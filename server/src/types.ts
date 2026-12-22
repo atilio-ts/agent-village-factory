@@ -84,12 +84,6 @@ export interface PluginUsage {
   lastUsedAt: number;
 }
 
-/** Skills installed on disk for one provider: how much context they would cost if always loaded. */
-export interface SkillInventory {
-  count: number;
-  tokens: number;
-}
-
 /** Estimated token count for a text of `chars` characters (≈ 4 chars per token, rounded up). */
 export function estimateTokens(chars: number): number {
   return chars > 0 ? Math.ceil(chars / 4) : 0;
@@ -210,12 +204,4 @@ export type WsEvent =
   | { type: 'agent:new'; agent: AgentState }
   | { type: 'agent:complete'; id: string }
   | { type: 'activity:log'; agentId: string; action: string; detail: string; timestamp: number }
-  | {
-      type: 'snapshot';
-      agents: AgentState[];
-      configDirs: string[];
-      /** Skills installed on disk per provider (what they would cost if always loaded). */
-      skillInventory?: Partial<Record<AgentSource, SkillInventory>>;
-    }
-  /** Pushed after a rescan finds the installed skills changed (new plugin, new skill). */
-  | { type: 'inventory:update'; skillInventory: Partial<Record<AgentSource, SkillInventory>> };
+  | { type: 'snapshot'; agents: AgentState[]; configDirs: string[] };
