@@ -2,11 +2,7 @@ import * as Phaser from 'phaser';
 import type { AssetManifest, MapConfig, PathSegment } from '../data/map-types';
 import { TILE_SIZE } from '../data/map-types';
 
-/**
- * Renders a user-saved MapConfig into a Phaser scene. Used by VillageScene when
- * a custom map was built in the editor. When no MapConfig is present, the
- * scene falls back to the procedural TerrainRenderer instead.
- */
+/** Renders the village MapConfig into a Phaser scene. */
 
 interface Containers {
   base: Phaser.GameObjects.TileSprite;

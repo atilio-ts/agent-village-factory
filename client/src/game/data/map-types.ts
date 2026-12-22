@@ -1,7 +1,4 @@
-/**
- * Map Editor data model — mirrored from server/src/map/types.ts.
- * If you change this file, mirror the change there too.
- */
+/** Data model of the village map in village-map.json. */
 
 export const MAP_SCHEMA_VERSION = 1;
 

@@ -6,8 +6,6 @@ import type { SessionMeta } from './state/agent-state-manager';
 import { SessionRegistry } from './session-registry';
 import { WebSocketServer } from './ws/websocket-server';
 import type { WsClient } from './ws/websocket-server';
-import { MapStorage } from './map/storage';
-import { registerMapRoutes } from './map/routes';
 import { ClaudeProvider } from './providers/claude-provider';
 import { CodexProvider } from './providers/codex-provider';
 import type { ProviderHandlers, SessionStartPayload, SessionEventsPayload } from './providers/types';
@@ -59,7 +57,6 @@ const stateManager = new AgentStateManager({
   claudeContextWindowOverride: process.env.AGENT_QUEST_CLAUDE_CONTEXT_WINDOW,
 });
 const wsServer = new WebSocketServer();
-const mapStorage = new MapStorage();
 
 // --- CORS for client on :4445 ---
 // In LAN mode we reflect any origin (the client is served from the host's
@@ -78,8 +75,6 @@ app.use('*', cors({
 app.get('/api/health', (c) => c.json({ status: 'ok', agents: stateManager.getAll().length, clients: wsServer.clientCount }));
 
 app.get('/api/agents', (c) => c.json(stateManager.getAll()));
-
-registerMapRoutes(app, mapStorage);
 
 // --- Provider handlers: shared logic that every SessionProvider feeds into ---
 function broadcastAgentEventSideEffects(event: ParsedEvent, agent: AgentState): void {

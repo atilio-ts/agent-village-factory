@@ -4,14 +4,14 @@ import { eventBridge } from '../EventBridge';
 import { Building } from '../entities/Building';
 import { HeroSprite } from '../entities/HeroSprite';
 import { BUILDING_DEFS, VILLAGE_GATE, WORLD_WIDTH, WORLD_HEIGHT, getBuildingForActivity } from '../data/building-layout';
-import { TerrainRenderer } from '../terrain/TerrainRenderer';
 import { renderMapConfig } from '../terrain/MapConfigRenderer';
 import { ensureAssetsLoaded } from '../data/asset-loader';
-import { buildRoadNetworkFromPaths, resetRoadNetwork } from '../data/road-network';
+import { buildRoadNetworkFromPaths } from '../data/road-network';
 import { NpcSprite } from '../entities/NpcSprite';
 import { isSubagentAgent, type AgentState } from '../../types/agent';
 import type { AssetManifest, MapConfig, BuildingPosition, NpcPlacement } from '../data/map-types';
-import { SERVER_URL as API_BASE } from '../../config';
+import villageMap from '../data/village-map.json';
+import assetManifest from '../data/asset-manifest.json';
 import { getActiveTheme, rebaseSavedScale } from '../themes/registry';
 import { sceneRenderScale } from '../dpr';
 
@@ -90,13 +90,12 @@ export class VillageScene extends Phaser.Scene {
   create(): void {
     // Out-of-map background: black so the area beyond world bounds reads as
     // empty space instead of a green field. The actual map fills the world
-    // rect with its own ground layer (procedural or MapConfig tileset), so
+    // rect with its own ground layer (MapConfig tileset), so
     // this colour is only visible past the map edges or during zoom-out.
     this.cameras.main.setBackgroundColor('#000000');
 
-    // Try to load a user-saved map from the editor; fall back to the procedural
-    // terrain if none exists or the request fails. This is fire-and-forget —
-    // the rest of create() (input, overlays, listeners) doesn't depend on it.
+    // Fire-and-forget: the rest of create() (input, overlays, listeners)
+    // doesn't depend on the map's assets being loaded.
     void this.bootstrapWorld().catch((error: unknown) => {
       console.error('[VillageScene] World initialization failed', error);
       setStartupStatus('Unable to load the village. Please reload the page to try again.');
@@ -409,82 +408,24 @@ export class VillageScene extends Phaser.Scene {
   }
 
   // ---------------------------------------------------------------------------
-  // World bootstrap — prefer saved MapConfig, fall back to procedural terrain
+  // World bootstrap — fixed village map bundled with the client
   // ---------------------------------------------------------------------------
 
   private async bootstrapWorld(): Promise<void> {
-    let mapConfig: MapConfig | null = null;
-    let manifest: AssetManifest | null = null;
-    let mapStatus: number | string = 'n/a';
-    let manifestStatus: number | string = 'n/a';
-    let fetchError: unknown = null;
-    try {
-      const mapRes = await fetch(`${API_BASE}/api/map`);
-      mapStatus = mapRes.status;
-      if (mapRes.status === 200) {
-        mapConfig = await mapRes.json() as MapConfig;
-
-        // Single-theme project — the server lazy-migrates legacy ids to
-        // 'tiny-swords-cc0' on load, so no runtime switch is possible.
-        const activeTheme = getActiveTheme().id;
-
-        // Fetch the asset manifest for the (now aligned) theme so
-        // decorations/buildings referenced by mapConfig resolve correctly.
-        const manRes = await fetch(`${API_BASE}/api/assets/manifest?theme=${encodeURIComponent(activeTheme)}`);
-        manifestStatus = manRes.status;
-        if (manRes.ok) manifest = await manRes.json() as AssetManifest;
-      }
-    } catch (err) {
-      fetchError = err;
-    }
-
-    console.log('[VillageScene] bootstrapWorld', {
-      mapStatus,
-      manifestStatus,
-      mapConfigLoaded: mapConfig !== null,
-      manifestLoaded: manifest !== null,
-      terrainTiles: mapConfig ? Object.keys(mapConfig.terrain ?? {}).length : 0,
-      buildings: mapConfig?.buildings?.length ?? 0,
-      mapName: mapConfig?.meta?.name,
-      fetchError: fetchError ? String(fetchError) : null,
-    });
-
+    const mapConfig = villageMap as MapConfig;
+    const manifest = assetManifest as AssetManifest;
+    await ensureAssetsLoaded(this, manifest, mapConfig);
     try { if (!this.sys.isActive()) return; } catch { return; }
-
-    if (mapConfig !== null && manifest !== null) {
-      console.log('[VillageScene] rendering SAVED map from /api/map');
-      await ensureAssetsLoaded(this, manifest, mapConfig);
-      try { if (!this.sys.isActive()) return; } catch { return; }
-      renderMapConfig(this, mapConfig, manifest);
-      this.spawnBuildings(mapConfig.buildings);
-
-      // Build road network from editor paths so heroes follow painted roads
-      buildRoadNetworkFromPaths(mapConfig.paths, mapConfig.buildings);
-
-      // Apply hero scale from map settings
-      if (mapConfig.settings?.heroScale) {
-        this.heroScale = rebaseSavedScale(mapConfig.settings.heroScale);
-      }
-
-      // Always reassign so a reload of a slot without spawn reverts cleanly
-      this.heroSpawn = mapConfig.spawn
-        ? { x: mapConfig.spawn.x, y: mapConfig.spawn.y }
-        : { x: VILLAGE_GATE.x, y: VILLAGE_GATE.y };
-
-      // Spawn editor-placed decorative NPCs
-      if (mapConfig.npcs && mapConfig.npcs.length > 0) {
-        this.spawnEditorNpcs(mapConfig.npcs);
-      }
-    } else {
-      console.warn('[VillageScene] FALLBACK → procedural TerrainRenderer', {
-        reason: mapConfig === null ? 'mapConfig is null' : 'manifest is null',
-        mapStatus,
-        manifestStatus,
-      });
-      new TerrainRenderer(this).render();
-      this.spawnBuildings(null);
-      resetRoadNetwork();
+    renderMapConfig(this, mapConfig, manifest);
+    this.spawnBuildings(mapConfig.buildings);
+    buildRoadNetworkFromPaths(mapConfig.paths, mapConfig.buildings);
+    if (mapConfig.settings?.heroScale) {
+      this.heroScale = rebaseSavedScale(mapConfig.settings.heroScale);
     }
+    this.heroSpawn = mapConfig.spawn
+      ? { x: mapConfig.spawn.x, y: mapConfig.spawn.y }
+      : { x: VILLAGE_GATE.x, y: VILLAGE_GATE.y };
+    if (mapConfig.npcs.length > 0) this.spawnEditorNpcs(mapConfig.npcs);
 
     // Buildings are now spawned — process any buffered agent updates
     this.buildingsReady = true;
