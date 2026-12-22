@@ -1,6 +1,5 @@
 import * as Phaser from 'phaser';
 import type { BuildingDef } from '../data/building-layout';
-import { eventBridge } from '../EventBridge';
 import { addCrispText } from '../text';
 import { getActiveTheme } from '../themes/registry';
 
@@ -20,26 +19,6 @@ export class Building {
     // different native size than the BuildingDef baseline.
     const themeScale = getActiveTheme().getBuildingScale?.(def.id);
     this.image.setScale(themeScale ?? def.scale);
-    this.image.setInteractive({ useHandCursor: true });
-
-    // Click handler — emit the building id AND the pointer's screen-space
-    // position so the React panel can anchor itself next to the clicked
-    // structure instead of always opening at the viewport center.
-    this.image.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      eventBridge.emit('building:clicked', {
-        id: def.id,
-        screenX: pointer.x,
-        screenY: pointer.y,
-      });
-    });
-
-    // Hover highlight
-    this.image.on('pointerover', () => {
-      this.image.setTint(0xdddddd);
-    });
-    this.image.on('pointerout', () => {
-      this.image.clearTint();
-    });
 
     // Door position: just below the image bottom (origin is bottom-center, so y IS the bottom)
     this.doorX = def.x;

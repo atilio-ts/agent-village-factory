@@ -7,7 +7,6 @@ import { TopBar } from './components/TopBar';
 import { PartyBar } from './components/PartyBar';
 import { ActivityFeed } from './components/ActivityFeed';
 import { DetailPanel } from './components/DetailPanel';
-import { BuildingInfoPanel } from './components/BuildingInfoPanel';
 import { NoInstallBanner } from './components/NoInstallBanner';
 import { SettingsPanel } from './components/SettingsPanel';
 import { Toasts, type ToastItem } from './components/Toasts';
@@ -19,10 +18,6 @@ import './App.css';
 export default function App() {
   const { agents, activityLog, connected, configDirs } = useAgentState();
   const { selectedAgentId, selectAgent } = useSelectedAgent();
-  const [selectedBuilding, setSelectedBuilding] = useState<{
-    id: string;
-    anchor: { x: number; y: number };
-  } | null>(null);
   const [villageReady, setVillageReady] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settings, updateSettings] = useSettings();
@@ -76,38 +71,14 @@ export default function App() {
   const showSourceBadge = liveAgents.some((a) => a.source === 'claude')
     && liveAgents.some((a) => a.source === 'codex');
 
-  // When selecting agent, clear building
   const handleSelectAgent = useCallback((id: string | null) => {
     selectAgent(id);
-    setSelectedBuilding(null);
   }, [selectAgent]);
 
   // Desktop notifications + sounds + in-app toasts on agent state transitions
   // (gated by settings). Toasts are the browser-independent, permission-free
   // channel.
   useAgentNotifications(agents, settings, handleSelectAgent, pushAlert);
-
-  // When selecting building, clear agent. `anchor` is the click's screen-space
-  // position, captured by the Building entity and used by BuildingInfoPanel
-  // to place itself next to the clicked structure.
-  const handleSelectBuilding = useCallback((id: string, anchor: { x: number; y: number }) => {
-    setSelectedBuilding((prev) => (prev?.id === id ? null : { id, anchor }));
-    selectAgent(null);
-  }, [selectAgent]);
-
-  // Listen for building clicks from Phaser
-  useEffect(() => {
-    const onBuildingClicked = (payload: unknown) => {
-      if (typeof payload === 'object' && payload !== null && 'id' in payload) {
-        const p = payload as { id: string; screenX: number; screenY: number };
-        handleSelectBuilding(p.id, { x: p.screenX, y: p.screenY });
-      }
-    };
-    eventBridge.on('building:clicked', onBuildingClicked);
-    return () => {
-      eventBridge.off('building:clicked', onBuildingClicked);
-    };
-  }, [handleSelectBuilding]);
 
   // Listen for hero clicks from Phaser. String = select that agent;
   // null = user clicked the map background with no hero hit → deselect.
@@ -190,14 +161,6 @@ export default function App() {
               onClose={() => handleSelectAgent(null)}
               onSelectAgent={handleSelectAgent}
               showSourceBadge={showSourceBadge}
-            />
-          )}
-          {selectedBuilding !== null && (
-            <BuildingInfoPanel
-              buildingId={selectedBuilding.id}
-              anchor={selectedBuilding.anchor}
-              agents={agents}
-              onClose={() => setSelectedBuilding(null)}
             />
           )}
           <ActivityFeed
