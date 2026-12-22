@@ -337,6 +337,34 @@ describe('parseJsonlLine', () => {
     expect(result!.model).toBeUndefined();
   });
 
+  test('does NOT mark isTurnEnd for a text block whose message continues with a tool_use', () => {
+    const line = JSON.stringify({
+      type: 'assistant',
+      uuid: 'narration',
+      parentUuid: null,
+      timestamp: '2026-04-15T17:25:00.000Z',
+      sessionId: 'sess-1',
+      message: { role: 'assistant', stop_reason: 'tool_use', content: [{ type: 'text', text: 'Let me check.' }] },
+    });
+    expect(parseJsonlLine(line)!.isTurnEnd).toBe(false);
+  });
+
+  test('marks isTurnEnd when Claude asks the user a question', () => {
+    const line = JSON.stringify({
+      type: 'assistant',
+      uuid: 'ask',
+      parentUuid: null,
+      timestamp: '2026-04-15T17:25:00.000Z',
+      sessionId: 'sess-1',
+      message: {
+        role: 'assistant',
+        stop_reason: 'tool_use',
+        content: [{ type: 'tool_use', id: 'tu-ask', name: 'AskUserQuestion', input: { questions: [] } }],
+      },
+    });
+    expect(parseJsonlLine(line)!.isTurnEnd).toBe(true);
+  });
+
   test('does NOT mark isTurnEnd when assistant message includes tool_use', () => {
     const line = JSON.stringify({
       type: 'assistant',

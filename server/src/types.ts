@@ -188,6 +188,8 @@ export interface JsonlLine {
     model?: string;
     /** Token usage — present on Claude assistant lines. Shape is read defensively. */
     usage?: unknown;
+    /** `tool_use` on every line of a message that goes on to call a tool, `end_turn` when the turn is over. */
+    stop_reason?: string | null;
   };
   /** Skill Claude Code attributes this assistant line to (e.g. `superpowers:brainstorming`). */
   attributionSkill?: string;

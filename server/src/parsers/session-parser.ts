@@ -66,6 +66,9 @@ export function extractFileFromToolUse(
   return typeof filePath === 'string' ? filePath : undefined;
 }
 
+/** Tools that stop the turn until the user answers. */
+const USER_INPUT_TOOLS = new Set(['AskUserQuestion', 'ExitPlanMode']);
+
 export interface ParsedEvent {
   sessionId: string;
   slug: string | undefined;
@@ -381,8 +384,9 @@ export function parseJsonlLine(raw: string): ParsedEvent | null {
     }
   }
 
-  // Turn end: assistant message has text output but no tool_use → awaiting user input.
-  const isTurnEnd = toolCalls.length === 0 && lastMessage !== undefined;
+  // Turn end: text with no tool call still to come, or a tool that asks the user.
+  const isTurnEnd = (toolCalls.length === 0 && lastMessage !== undefined && asst.message.stop_reason !== 'tool_use')
+    || toolCalls.some((tc) => USER_INPUT_TOOLS.has(tc.name));
 
   const model = typeof asst.message.model === 'string' && asst.message.model.length > 0
     ? asst.message.model
