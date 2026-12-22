@@ -39,6 +39,9 @@ interface SubagentMeta {
   agentType?: string;
   /** The parent's `Agent` tool_use id that spawned this subagent. */
   toolUseId?: string;
+  /** Id of the spawning subagent (transcript `agent-<id>.jsonl`), set from depth 2 on. */
+  parentAgentId?: string;
+  spawnDepth?: number;
 }
 
 /**
@@ -51,7 +54,9 @@ async function readSubagentMeta(filePath: string): Promise<SubagentMeta> {
   const metaFile = Bun.file(filePath.replace(/\.jsonl$/, '.meta.json'));
   try {
     if (!(await metaFile.exists())) return {};
-    const meta = (await metaFile.json()) as { description?: unknown; agentType?: unknown; toolUseId?: unknown };
+    const meta = (await metaFile.json()) as {
+      description?: unknown; agentType?: unknown; toolUseId?: unknown; parentAgentId?: unknown; spawnDepth?: unknown;
+    };
     const description = typeof meta.description === 'string' && meta.description.length > 0
       ? meta.description
       : undefined;
@@ -59,7 +64,11 @@ async function readSubagentMeta(filePath: string): Promise<SubagentMeta> {
       ? meta.agentType
       : undefined;
     const toolUseId = typeof meta.toolUseId === 'string' && meta.toolUseId.length > 0 ? meta.toolUseId : undefined;
-    return { description, agentType, toolUseId };
+    const parentAgentId = typeof meta.parentAgentId === 'string' && meta.parentAgentId.length > 0 ? meta.parentAgentId : undefined;
+    const spawnDepth = typeof meta.spawnDepth === 'number' && Number.isInteger(meta.spawnDepth) && meta.spawnDepth > 0
+      ? meta.spawnDepth
+      : undefined;
+    return { description, agentType, toolUseId, parentAgentId, spawnDepth };
   } catch {
     return {};
   }
@@ -106,8 +115,10 @@ function matchAgentLabel(parentText: string, targetPrompt: string): string | und
 export interface SubagentInfo {
   /** Human-readable label (see `resolveSubagentLabel` for the tiers). */
   label?: string;
-  /** Session id of the parent agent, derived from the directory layout. */
+  /** Session id of the parent: the spawning subagent when meta.json names one, else the session. */
   parentId?: string;
+  /** 1 for a subagent of the session, 2+ for subagents spawned by subagents. */
+  depth: number;
   /** Role from meta.json (`Explore`, `general-purpose`, …); undefined for the generic workflow value. */
   agentType?: string;
   /** The parent's `Agent` tool_use id that spawned this subagent, when meta.json records it. */
@@ -143,11 +154,17 @@ export async function resolveSubagentInfo(filePath: string): Promise<SubagentInf
 
   const parentSessionDir = dirname(subagentsDir);
   const projectDir = dirname(parentSessionDir);
-  const parentId = basename(parentSessionDir);
-  const parentPath = join(projectDir, `${parentId}.jsonl`);
+  const sessionId = basename(parentSessionDir);
+  const parentPath = join(projectDir, `${sessionId}.jsonl`);
 
   const meta = await readSubagentMeta(filePath);
-  const base: SubagentInfo = { parentId, agentType: meta.agentType, toolUseId: meta.toolUseId, isWorkflow };
+  const base: SubagentInfo = {
+    parentId: meta.parentAgentId !== undefined ? `agent-${meta.parentAgentId}` : sessionId,
+    depth: meta.spawnDepth ?? 1,
+    agentType: meta.agentType,
+    toolUseId: meta.toolUseId,
+    isWorkflow,
+  };
   if (meta.description !== undefined) return { ...base, label: truncate(meta.description) };
 
   const childFile = Bun.file(filePath);

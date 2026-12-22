@@ -12,6 +12,8 @@ export interface SessionStartPayload {
   isSubagent?: boolean;
   /** Session id of the parent agent, when the provider can derive it. */
   parentId?: string;
+  /** Subagent nesting level: 1 = spawned by the session, 2+ = spawned by a subagent. */
+  depth?: number;
   /** Subagent role: Claude meta.json `agentType`. */
   subagentType?: string;
   /** True for ultra-mode Workflow agents (transcripts under `subagents/workflows/wf_<runId>`). */
@@ -36,6 +38,7 @@ export interface SessionEventsPayload {
   nameOverride?: string;
   isSubagent?: boolean;
   parentId?: string;
+  depth?: number;
   subagentType?: string;
   isWorkflow?: boolean;
   spawnToolUseId?: string;

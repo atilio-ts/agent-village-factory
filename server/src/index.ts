@@ -131,6 +131,7 @@ function sessionMetaOf(payload: SessionStartPayload | SessionEventsPayload): Ses
     nameOverride: payload.nameOverride,
     isSubagent: payload.isSubagent,
     parentId: payload.parentId,
+    depth: payload.depth,
     subagentType: payload.subagentType,
     isWorkflow: payload.isWorkflow,
     spawnToolUseId: payload.spawnToolUseId,

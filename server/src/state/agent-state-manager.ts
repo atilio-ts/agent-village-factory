@@ -114,6 +114,8 @@ export interface SessionMeta {
   /** Explicit subagent flag; falls back to the `agent-` id prefix when omitted. */
   isSubagent?: boolean;
   parentId?: string;
+  /** Subagent nesting level: 1 = spawned by the session, 2+ = spawned by a subagent. */
+  depth?: number;
   subagentType?: string;
   /** True for ultra-mode Workflow agents (rendered as archers). */
   isWorkflow?: boolean;
@@ -546,17 +548,19 @@ export class AgentStateManager {
   }
 
   /**
-   * A parent discovered after its subagents: pull the children onto its color
-   * so the family reads as one group. Returns the children that changed.
+   * A parent discovered after its subagents: pull every descendant onto its
+   * color so the family reads as one group. Returns the agents that changed.
    */
-  private adoptChildren(parent: AgentState): AgentState[] {
-    if (parent.isSubagent) return [];
+  private adoptChildren(parent: AgentState, seen = new Set<string>([parent.id])): AgentState[] {
     const changed: AgentState[] = [];
     for (const a of this.agents.values()) {
-      if (a.isSubagent && a.parentId === parent.id && a.heroColor !== parent.heroColor) {
+      if (!a.isSubagent || a.parentId !== parent.id || seen.has(a.id)) continue;
+      seen.add(a.id);
+      if (a.heroColor !== parent.heroColor) {
         a.heroColor = parent.heroColor;
         changed.push(a);
       }
+      changed.push(...this.adoptChildren(a, seen));
     }
     return changed;
   }
@@ -621,6 +625,7 @@ export class AgentStateManager {
       model: isRealModelId(event.model) ? event.model : undefined,
       isSubagent,
       parentId: meta.parentId,
+      depth: isSubagent ? meta.depth ?? 1 : undefined,
       subagentType: meta.subagentType,
       skills: [],
       plugins: [],

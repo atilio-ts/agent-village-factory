@@ -1135,4 +1135,24 @@ describe('hero class and color by role', () => {
     expect(mgr.getAgent('agent-cccccccccccccccc')!.heroColor).toBe(r.agent.heroColor);
     expect(r.alsoChanged?.map((a) => a.id)).toEqual(['agent-cccccccccccccccc']);
   });
+
+  test('a nested subagent keeps its depth and wears the color of the session', () => {
+    const mgr = new AgentStateManager();
+    const king = mgr.processEvent(ev('main-1'))!.agent;
+    const worker = mgr.processEvent(ev('agent-wwwwwwwwwwwwwwww'), { isSubagent: true, parentId: 'main-1', depth: 1 })!.agent;
+    const critter = mgr.processEvent(ev('agent-kkkkkkkkkkkkkkkk'), { isSubagent: true, parentId: 'agent-wwwwwwwwwwwwwwww', depth: 2 })!.agent;
+    expect([worker.depth, critter.depth]).toEqual([1, 2]);
+    expect(critter.parentId).toBe('agent-wwwwwwwwwwwwwwww');
+    expect(critter.heroColor).toBe(king.heroColor);
+  });
+
+  test('a nested subagent discovered first is recolored when its ancestors appear', () => {
+    const mgr = new AgentStateManager();
+    mgr.processEvent(ev('agent-kkkkkkkkkkkkkkkk'), { isSubagent: true, parentId: 'agent-wwwwwwwwwwwwwwww', depth: 2 });
+    mgr.processEvent(ev('agent-wwwwwwwwwwwwwwww'), { isSubagent: true, parentId: 'main-2', depth: 1 });
+    const r = mgr.processEvent(ev('main-2'))!;
+    expect(mgr.getAgent('agent-wwwwwwwwwwwwwwww')!.heroColor).toBe(r.agent.heroColor);
+    expect(mgr.getAgent('agent-kkkkkkkkkkkkkkkk')!.heroColor).toBe(r.agent.heroColor);
+    expect(r.alsoChanged?.map((a) => a.id).sort()).toEqual(['agent-kkkkkkkkkkkkkkkk', 'agent-wwwwwwwwwwwwwwww']);
+  });
 });

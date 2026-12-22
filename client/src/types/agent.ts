@@ -152,6 +152,8 @@ export interface AgentState {
   activeSkill?: string;
   /** Session id of the parent agent, for subagents. */
   parentId?: string;
+  /** Subagent nesting level: 1 = spawned by the session, 2+ = spawned by a subagent. */
+  depth?: number;
   /** Subagent role, e.g. `Explore` or `general-purpose`. */
   subagentType?: string;
   /** Estimated tokens the subagent's final result pushed into the parent context. */

@@ -179,6 +179,29 @@ describe('resolveSubagentLabel', () => {
     expect(label).toBe('Verify Claude Code lifecycle hooks');
   });
 
+  test('links a nested subagent to its parent subagent and reads its depth', async () => {
+    await writeFile(subagentPath, jsonline({ type: 'user', message: { role: 'user', content: 'Check X' } }));
+    await writeFile(subagentPath.replace('.jsonl', '.meta.json'), JSON.stringify({
+      agentType: 'general-purpose',
+      description: 'Check X',
+      parentAgentId: 'a11e10f18fbe1d08d',
+      spawnDepth: 2,
+    }));
+
+    const info = await resolveSubagentInfo(subagentPath);
+    expect(info?.parentId).toBe('agent-a11e10f18fbe1d08d');
+    expect(info?.depth).toBe(2);
+  });
+
+  test('a direct subagent hangs from the session at depth 1', async () => {
+    await writeFile(subagentPath, jsonline({ type: 'user', message: { role: 'user', content: 'Check X' } }));
+    await writeFile(subagentPath.replace('.jsonl', '.meta.json'), JSON.stringify({ description: 'Check X', spawnDepth: 1 }));
+    expect(await resolveSubagentInfo(subagentPath)).toMatchObject({ parentId: parentSessionId, depth: 1 });
+
+    await rm(subagentPath.replace('.jsonl', '.meta.json'));
+    expect(await resolveSubagentInfo(subagentPath)).toMatchObject({ parentId: parentSessionId, depth: 1 });
+  });
+
   test('combines meta agentType with the prompt first sentence for workflow agents', async () => {
     const workflowDir = join(projectDir, parentSessionId, 'subagents', 'workflows', 'wf_0f3513d0-3cc');
     await mkdir(workflowDir, { recursive: true });
@@ -243,6 +266,7 @@ describe('resolveSubagentInfo', () => {
     expect(info).toEqual({
       label: 'Review notes',
       parentId: 'abc123',
+      depth: 1,
       agentType: 'general-purpose',
       toolUseId: 'toolu_01X',
       isWorkflow: false,
