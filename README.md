@@ -3,14 +3,13 @@
 </p>
 
 <p align="center">
-  <strong>A fantasy village dashboard for Claude Code and Codex.</strong>
+  <strong>A fantasy village dashboard for Claude Code.</strong>
   <br />
   Follow your agents across terminals, apps and IDEs.
 </p>
 
 <p align="center">
   <a href="#features"><img src="https://img.shields.io/badge/Claude_Code-supported-D97757" alt="Claude Code supported" /></a>
-  <a href="#features"><img src="https://img.shields.io/badge/Codex-supported-412991" alt="Codex supported" /></a>
 </p>
 
 <p align="center">
@@ -25,11 +24,11 @@
 
 ---
 
-> **Use Claude Code or Codex as usual — in your terminal, app or IDE. Each supported local session becomes a hero in the village.**
+> **Use Claude Code as usual — in your terminal, app or IDE. Each local session becomes a hero in the village.**
 
-Agent Quest is an open-source, browser-based dashboard that turns your Claude Code and Codex sessions into fantasy heroes in a 2D village. Follow your agents across terminals, apps, and compatible IDEs through their local session logs.
+Agent Quest is an open-source, browser-based dashboard that turns your Claude Code sessions into fantasy heroes in a 2D village. Follow your agents across terminals, apps, and compatible IDEs through their local session logs.
 
-Each running agent becomes a hero who walks between buildings based on what it's doing: `Read` sends it to the Library, `Edit` to the Forge, `Bash` to the Arena, and so on. Every hero also shows how much of its context window it has used, which skills and plugins it is running under, and which subagents are working for it — with a one-click export you can hand to another AI to review the session.
+Each running agent becomes a hero who walks between buildings based on what it's doing: `Read` sends it to the Library, `Edit` to the Forge, `Bash` to the Arena, and so on. Every hero also shows how much of its context window it has used, which skills and plugins it is running under, and which subagents are working for it.
 
 <p align="center">
   <img src="docs/media/day.gif" alt="Agent Quest — main view" width="820" />
@@ -39,26 +38,6 @@ Each running agent becomes a hero who walks between buildings based on what it's
 
 <table align="center">
   <tr>
-    <td align="center" width="50%">
-      <img src="docs/media/editor.gif" alt="Integrated tile map editor" width="400" />
-      <br/>
-      <sub><em>Integrated Tile Map Editor</em></sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="docs/media/night.gif" alt="Weather effects" width="400" />
-      <br/>
-      <sub><em>Weather effects</em></sub>
-    </td>
-  </tr>
-</table>
-
-<table align="center">
-  <tr>
-    <td align="center" valign="top" width="54%">
-      <img src="docs/media/skills-plugins-panel.png" alt="Skills & Plugins fleet panel" width="420" />
-      <br/>
-      <sub><em>Skills &amp; Plugins — fleet view and AI-review export</em></sub>
-    </td>
     <td align="center" valign="top" width="23%">
       <img src="docs/media/detail-panel-delegation.png" alt="Detail panel of a main agent: context window, skills and delegation" width="180" />
       <br/>
@@ -74,26 +53,24 @@ Each running agent becomes a hero who walks between buildings based on what it's
 
 ## Why?
 
-Claude Code and Codex sessions happen across terminals, apps and IDEs — useful, but not very *alive*. When you run several agents at once (across projects, across `~/.claude*` installations and `~/.codex`), it's hard to feel what they're actually doing. Agent Quest turns that invisible activity into something you can glance at: a little village where every hero is an agent, and where they walk tells you what they're up to.
+Claude Code sessions happen across terminals, apps and IDEs — useful, but not very *alive*. When you run several agents at once (across projects and `~/.claude*` installations), it's hard to feel what they're actually doing. Agent Quest turns that invisible activity into something you can glance at: a little village where every hero is an agent, and where they walk tells you what they're up to.
 
 ## Features
 
-- Real-time visualization of active Claude Code and Codex sessions
-- Auto-discovery of every `~/.claude*` directory (supports multiple installations like `~/.claude-work`, `~/.claude-personale`) and of `~/.codex` if present
+- Real-time visualization of active Claude Code sessions
+- Auto-discovery of every `~/.claude*` directory (supports multiple installations like `~/.claude-work`, `~/.claude-personale`)
 - Activity feed, party bar, and detail panel alongside the village scene
 - Context-window gauge per hero (how close each conversation is to a compaction), plus the hottest main agent in the top bar and an optional "context nearly full" alert
-- Skill & plugin telemetry: which skill a hero is running under, how many tokens each loaded skill or plugin result pushed into the context, and what the installed skills would cost if they were always loaded
+- Skill & plugin telemetry: which skill a hero is running under, how many tokens each loaded skill or plugin result pushed into the context
 - Subagent hierarchy: knights are main sessions, pawns are subagents — smaller, in the parent's color with a `SUBAGENT · role` badge; they nest under the parent in the party bar, and the parent's panel shows how much context delegation kept out of the main conversation
-- Built-in map editor for customizing the village layout
-- Session polling every 2–3 seconds with live WebSocket updates (optional lower-latency path via Claude Code `postToolUse` hooks — Claude Code only; Codex doesn't expose hooks)
-- Works with both the legacy Codex rollout format and the `item_completed` format of Codex ≥ 0.160, including Codex subagents spawned with `spawn_agent`
+- Session polling every 2–3 seconds with live WebSocket updates
 
 ## Requirements
 
 **Required**
 - [Bun](https://bun.sh) 1.1 or later — the runtime behind both the server and the scripts. If you don't have it: `curl -fsSL https://bun.sh/install | bash`
-- Claude Code or Codex with local session logs (`~/.claude*`, `~/.codex`, or Xcode’s agent storage on macOS). Without session logs, the dashboard still starts, but the village stays empty and a banner tells you so.
-- See the [Platform matrix](#platform-matrix) below for OS support per provider.
+- Claude Code with local session logs (`~/.claude*`). Without session logs, the dashboard still starts, but the village stays empty and a banner tells you so.
+- See the [Platform matrix](#platform-matrix) below for OS support.
 
 **Optional**
 - [Node.js](https://nodejs.org) 20+ with npm — only if you prefer the `npm run …` command form. If you only have Bun installed, every `npm run X` in this README has an equivalent `bun run X`.
@@ -152,26 +129,8 @@ From the next session onwards:
 
 ```bash
 agentquest            # same as `agentquest start` — launches and opens the browser
-agentquest update     # git pull + bun install (preserves local map edits)
+agentquest update     # git pull + bun install
 ```
-
-## Release notifications
-
-The dashboard checks GitHub for the latest published stable release when it opens.
-If its version is newer than your installed version, a small banner shows the
-available version, release notes, and manual update instructions. Drafts,
-prereleases, and commits without a new release do not trigger it.
-
-**Remind me tomorrow** hides that release for 24 hours in your browser, including
-across page reloads. A newer release can still appear during that time. The server
-caches successful checks for six hours and retries failed checks after 15 minutes;
-offline or unavailable GitHub checks never block the app. No GitHub login is needed.
-
-To update, stop Agent Quest with Ctrl+C, run `agentquest update`, then restart with
-`agentquest` and refresh the dashboard. For a manual installation, run
-`git pull --ff-only && bun install` in the project folder and restart with `bun start`.
-These commands follow `main`, which may include changes newer than the announced
-release. Updates are never installed automatically.
 
 ## Context, skills & subagents
 
@@ -179,13 +138,9 @@ Every hero carries three extra layers of telemetry, all read from the same local
 
 | Layer | What you see | Where it comes from |
 |---|---|---|
-| **Context window** | A bar above the hero (green → amber → orange → red, pulsing from 90%), a `Ctx` stat in the top bar showing the hottest main conversation (click it to open a dropdown comparing every live main agent), and a *Context* section in the detail panel with usage, peak and compaction count | Claude Code: `message.usage` of every assistant line. Codex: `token_count` events, which also report the window size |
-| **Skills & plugins** | A `✦ skill` tag above the hero while a skill's instructions apply; a *Skills & Plugins* section listing every skill loaded (how many times, ~tokens injected) and every plugin / MCP server called (calls, ~tokens of results) | Claude Code: `attributionSkill`, the `Skill` tool and the injected skill body; MCP tool names and result sizes. Codex: `SKILL.md` reads and `McpToolCall` items |
-| **Subagents** | Knights are always main sessions; subagents are pawns (archers for ultra-mode workflow squads), drawn smaller in the parent's color with a dimmer italic name and a `SUBAGENT · role` badge, while the parent wears a `⚑ N` badge. They nest in the party bar, and the parent's *Delegation* section shows the context processed by the subagents vs. what they returned | Claude Code: transcript location + `meta.json`. Codex: `parent_thread_id` in the rollout header |
-| **Fleet view & export** | The `✦` button in the top bar opens *Skills & Plugins*: fleet-wide skill and plugin tables, every agent's context, and *Export for AI review* (Markdown or JSON). Each hero's panel has the same export for one session | Aggregated client-side from the same data |
-
-The export is meant to be pasted into another AI session (outside Agent Quest) so it can review how an agent spent its context: it contains the session facts, context and token figures, activity breakdown, skills, plugins, delegation, the last message and a list of review questions. Prompt text and file paths are included.
-
+| **Context window** | A bar above the hero (green → amber → orange → red, pulsing from 90%), a `Ctx` stat in the top bar showing the hottest main conversation (click it to open a dropdown comparing every live main agent), and a *Context* section in the detail panel with usage, peak and compaction count | Claude Code: `message.usage` of every assistant line |
+| **Skills & plugins** | A `✦ skill` tag above the hero while a skill's instructions apply; a *Skills & Plugins* section listing every skill loaded (how many times, ~tokens injected) and every plugin / MCP server called (calls, ~tokens of results) | Claude Code: `attributionSkill`, the `Skill` tool and the injected skill body; MCP tool names and result sizes |
+| **Subagents** | Knights are always main sessions; subagents are pawns (archers for ultra-mode workflow squads), drawn smaller in the parent's color with a dimmer italic name and a `SUBAGENT · role` badge, while the parent wears a `⚑ N` badge. They nest in the party bar, and the parent's *Delegation* section shows the context processed by the subagents vs. what they returned | Claude Code: transcript location + `meta.json` |
 Token figures marked `~` are estimates (characters ÷ 4). Claude Code never writes the context
 window size to its logs, so Agent Quest reads the `model` configured in your `settings.json`
 (a `[1m]` suffix means the 1M window), infers 1M once a session exceeds 200k tokens, and
@@ -219,22 +174,13 @@ lsof -ti:4444,4445 | xargs kill -9
 echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc
 ```
 
-**Empty village with a "No Claude Code or Codex installation detected" banner** — expected when no Claude, Codex, or supported Xcode session storage has been detected. Start a Claude Code or Codex session and heroes appear automatically (the banner disappears on its own).
-
-**Xcode agents do not appear (macOS)** — choose Claude Agent or Codex inside Xcode and send a new prompt. Agent Quest watches these local locations automatically:
-
-- `~/Library/Developer/Xcode/CodingAssistant/ClaudeAgentConfig/projects`
-- `~/Library/Developer/Xcode/CodingAssistant/codex/sessions`
-
-Keep Agent Quest running under the same macOS account as Xcode. New activity normally appears within the 2–3 second polling interval; newly created sources also update an already-open dashboard. If you upgraded an older checkout, restart its server once. Check that the relevant folder exists and contains readable `.jsonl` logs; Xcode may only create it after the first agent session. Files older than three hours are skipped at startup and picked up when the session resumes. Xcode sessions do not need the optional terminal Claude hook.
-
-Support is based on compatible local Claude/Codex logs, including incremental tool events. It does not discover every Xcode chat provider or infer an agent’s login status. Using Xcode tools from a terminal session keeps that session’s terminal source label.
+**Empty village with a "No Claude Code installation detected" banner** — expected when no `~/.claude*` session storage has been detected. Start a Claude Code session and heroes appear automatically (the banner disappears on its own).
 
 **Assets look broken or the app blocks at boot with "missing asset" screens** — see [Missing assets](#missing-assets).
 
 ## Configuration
 
-- `AGENT_QUEST_CLAUDE_CONTEXT_WINDOW` — force the Claude context window size in tokens (e.g. `1000000`) when the `[1m]` hint in `settings.json` doesn't apply to your setup. Codex reports its own window and ignores this.
+- `AGENT_QUEST_CLAUDE_CONTEXT_WINDOW` — force the Claude context window size in tokens (e.g. `1000000`) when the `[1m]` hint in `settings.json` doesn't apply to your setup.
 
 Defaults work out of the box. To customize ports or URLs, copy the example env files:
 
@@ -248,7 +194,6 @@ cp client/.env.example client/.env
 | `PORT` | server | `4444` | HTTP + WebSocket port |
 | `CLIENT_URL` | server | `http://localhost:4445` | CORS origin |
 | `CLIENT_PORT` | client | `4445` | Vite dev server port |
-| `VITE_SERVER_URL` | client | `http://localhost:4444` | Server HTTP base |
 | `VITE_WS_URL` | client | `ws://localhost:4444/ws` | Server WebSocket URL |
 
 ## Development
@@ -261,14 +206,13 @@ npm run check:assets   # verify every bundled sprite is on disk (or: bun run che
 cd server && bun test  # run server tests
 ```
 
-For installed end-user copies that follow `main`, `agentquest update` runs the equivalent of `git pull --ff-only && bun install` while preserving local map edits. Contributors on feature branches should use normal Git commands instead.
+For installed end-user copies that follow `main`, `agentquest update` runs the equivalent of `git pull --ff-only && bun install`. Contributors on feature branches should use normal Git commands instead.
 
 ### Missing assets
 
 If you accidentally delete or move files under `client/public/assets/themes/tiny-swords-cc0/` (hero spritesheets, building PNGs, terrain, decorations), Agent Quest will tell you:
 
 - The **main app** blocks at boot with a screen that lists the missing files grouped by category (hero / building / terrain / decoration) and suggests a restore command.
-- The **map editor** shows a dismissible banner at the top with the same breakdown — the editor stays usable so you can keep working.
 - Run `bun run check:assets` any time to verify the whole bundled pack ahead of starting the app. Exits non-zero with a detailed list if anything is missing — good for CI or pre-commit.
 
 Restore with:
@@ -309,10 +253,8 @@ Open the UI URL on the other device. The client auto-detects the host so API and
 |             | macOS | Windows              | Linux |
 |-------------|-------|----------------------|-------|
 | Claude Code | ✓     | ✓ (WSL2 recommended) | ✓     |
-| Codex       | ✓     | not yet verified     | not yet verified |
-| Xcode Claude / Codex | ✓ | — | — |
 
-Claude Code is exercised on macOS and Windows (via WSL2). Codex has been tested on macOS only so far — it should work on Windows/Linux the same way (the provider watches `~/.codex/sessions/`), but we haven't confirmed it yet.
+Claude Code is exercised on macOS and Windows (via WSL2).
 
 ## Windows
 
