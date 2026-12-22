@@ -186,8 +186,7 @@ export class VillageScene extends Phaser.Scene {
     };
     eventBridge.on('agents:updated', this.onAgentsUpdated);
 
-    // Pan the camera to a hero when the Activity Feed requests it
-    // (user clicks an agent sprite in the feed).
+    // Pan the camera to a hero when an agent is selected from the UI.
     this.onCameraFollow = (agentId: unknown) => {
       if (typeof agentId !== 'string') return;
       try { if (!this.sys.isActive()) return; } catch { return; }

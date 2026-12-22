@@ -66,6 +66,7 @@ export default function App() {
 
   const handleSelectAgent = useCallback((id: string | null) => {
     selectAgent(id);
+    if (id !== null) eventBridge.emit('camera:follow', id);
   }, [selectAgent]);
 
   // Desktop notifications + sounds + in-app toasts on agent state transitions
