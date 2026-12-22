@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { AppSettings } from '../hooks/useSettings';
-import { SERVER_URL } from '../config';
 import { playChime } from '../notifications/sound';
 import './SettingsPanel.css';
 
@@ -50,22 +49,8 @@ function Toggle({
   );
 }
 
-interface HookStatus {
-  installed: boolean;
-  anyInstalled: boolean;
-  configDirs: string[];
-}
-
-interface HookUiState {
-  loading: boolean;
-  status: HookStatus | null;
-  error: string | null;
-  busy: boolean;
-}
-
 export function SettingsPanel({ settings, onChange, onClose }: SettingsPanelProps) {
   const [permission, setPermission] = useState<PermissionState>(() => readPermission());
-  const [hook, setHook] = useState<HookUiState>({ loading: true, status: null, error: null, busy: false });
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -106,41 +91,6 @@ export function SettingsPanel({ settings, onChange, onClose }: SettingsPanelProp
     } catch { /* ignore */ }
     if (settings.soundEnabled) playChime('waiting', settings.volume);
   }, [settings.soundEnabled, settings.volume]);
-
-  const refreshHook = useCallback(async () => {
-    try {
-      const res = await fetch(`${SERVER_URL}/api/hooks/status`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = (await res.json()) as Record<string, unknown>;
-      setHook((h) => ({
-        ...h,
-        loading: false,
-        error: null,
-        status: {
-          installed: data.installed === true,
-          anyInstalled: data.anyInstalled === true,
-          configDirs: Array.isArray(data.configDirs) ? (data.configDirs as string[]) : [],
-        },
-      }));
-    } catch (e) {
-      setHook((h) => ({ ...h, loading: false, error: (e as Error).message }));
-    }
-  }, []);
-
-  useEffect(() => { void refreshHook(); }, [refreshHook]);
-
-  const setHookEnabled = useCallback(async (enable: boolean) => {
-    setHook((h) => ({ ...h, busy: true, error: null }));
-    try {
-      const res = await fetch(`${SERVER_URL}/api/hooks/${enable ? 'install' : 'uninstall'}`, { method: 'POST' });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    } catch (e) {
-      setHook((h) => ({ ...h, error: (e as Error).message }));
-    } finally {
-      setHook((h) => ({ ...h, busy: false }));
-      await refreshHook();
-    }
-  }, [refreshHook]);
 
   // Enabling notifications needs the browser's permission. Ask for it the moment
   // the user flips the master switch on; reflect the outcome in the hint below.
@@ -197,41 +147,6 @@ export function SettingsPanel({ settings, onChange, onClose }: SettingsPanelProp
           checked={settings.inAppToasts}
           onToggle={(v) => onChange({ inAppToasts: v })}
         />
-
-        <div className="settings-hint-block settings-hook-blurb">
-          <strong>Reliable turn-end</strong> — let Claude tell Agent Quest the instant an
-          agent finishes, instead of inferring it from logs (fewer false alarms, no delay).
-          Optional, Claude-only. Enabling writes a small <code>Stop</code> hook into your
-          Claude <code>settings.json</code>; existing hooks are left untouched.
-        </div>
-        {hook.loading ? (
-          <p className="settings-muted">Checking…</p>
-        ) : hook.status === null ? (
-          <p className="settings-warn">Couldn't reach the server{hook.error !== null ? `: ${hook.error}` : ''}.</p>
-        ) : hook.status.configDirs.length === 0 ? (
-          <p className="settings-muted">No Claude Code install detected.</p>
-        ) : (
-          <>
-            <div className="settings-hook">
-              <span className={`settings-hook-state ${hook.status.installed ? 'on' : ''}`}>
-                {hook.status.installed ? 'Reliable turn-end: on' : hook.status.anyInstalled ? 'Partially enabled' : 'Reliable turn-end: off'}
-              </span>
-              <button
-                className="settings-btn"
-                disabled={hook.busy}
-                onClick={() => { void setHookEnabled(!hook.status!.installed); }}
-              >
-                {hook.busy ? '…' : hook.status.installed ? 'Disable' : 'Enable'}
-              </button>
-            </div>
-            {hook.status.anyInstalled && (
-              <p className="settings-muted">
-                Restart your Claude Code sessions (or start new ones) for the change to take effect.
-              </p>
-            )}
-            {hook.error !== null && <p className="settings-warn">{hook.error}</p>}
-          </>
-        )}
 
         <div className="settings-subgroup" data-dim={!anyChannel}>
           <Toggle

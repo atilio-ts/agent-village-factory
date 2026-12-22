@@ -215,54 +215,11 @@
   margin: 4px 0 6px;
 }
 
-.settings-hint-block {
-  font-size: 11.5px;
-  line-height: 1.55;
-  color: #9c937e;
-  margin: 4px 0 10px;
-}
-
-.settings-hook-blurb {
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid rgba(196, 163, 90, 0.15);
-}
-
-.settings-hook-blurb strong {
-  color: #E2C77A;
-}
-
-.settings-hint-block code {
-  background: rgba(196, 163, 90, 0.12);
-  border: 1px solid rgba(196, 163, 90, 0.2);
-  color: #E2C77A;
-  padding: 1px 4px;
-  border-radius: 2px;
-  font-size: 10.5px;
-}
-
 .settings-muted {
   font-size: 11px;
   color: #888;
   margin: 6px 0;
   line-height: 1.5;
-}
-
-.settings-hook {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 4px 0;
-}
-
-.settings-hook-state {
-  font-size: 13px;
-  color: #b08d8d;
-}
-
-.settings-hook-state.on {
-  color: #88E08A;
 }
 
 .settings-btn {
