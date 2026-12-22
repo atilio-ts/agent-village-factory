@@ -1,7 +1,6 @@
-import { isXcodeAgent, sourceBadgeLabel } from '../types/sessionIdentity';
 import { memo, useCallback, useEffect, useState, type ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
-import { HERO_LABEL_COLOR, SOURCE_BADGE_COLOR, modelBadge, type ActivityLogEntry, type AgentState } from '../types/agent';
+import { HERO_LABEL_COLOR, modelBadge, type ActivityLogEntry, type AgentState } from '../types/agent';
 import { HeroAvatar } from './HeroAvatar';
 import { isError, isPath, resolvePath, categorizeEntry } from './activityFeedUtils';
 import type { ActionFilter } from './activityFeedUtils';
@@ -22,7 +21,6 @@ interface ActivityRowProps {
   inGroup?: boolean;
   highlighted: boolean;
   isSelected: boolean;
-  showSourceBadge?: boolean;
   onSelectAgent: (id: string) => void;
   onFilterAgent: (id: string) => void;
 }
@@ -33,7 +31,7 @@ interface MenuState {
 }
 
 function ActivityRowImpl({
-  entry, agent, agentName, inGroup, highlighted, isSelected, showSourceBadge,
+  entry, agent, agentName, inGroup, highlighted, isSelected,
   onSelectAgent, onFilterAgent,
 }: ActivityRowProps) {
   const [menu, setMenu] = useState<MenuState | null>(null);
@@ -93,18 +91,6 @@ function ActivityRowImpl({
             >{agentName}</button>
           )}
           <span className={`feed-action-pill ${error ? 'is-error' : ''} ${pillVariant}`}>{entry.action}</span>
-          {!inGroup && agent !== undefined && (showSourceBadge === true || isXcodeAgent(agent)) && (
-            <span
-              className="feed-source-badge"
-              style={{
-                color: SOURCE_BADGE_COLOR[agent.source],
-                background: `${SOURCE_BADGE_COLOR[agent.source]}26`,
-              }}
-              aria-label={`source ${sourceBadgeLabel(agent)} · ${agent.source}`}
-            >
-              {sourceBadgeLabel(agent)}
-            </span>
-          )}
           {!inGroup && agent !== undefined && (() => {
             const badge = modelBadge(agent.model);
             if (badge === null) return null;
@@ -203,10 +189,8 @@ export const ActivityRow = memo(ActivityRowImpl, (prev, next) =>
   prev.agent?.cwd     === next.agent?.cwd     &&
   prev.agent?.heroClass === next.agent?.heroClass &&
   prev.agent?.heroColor === next.agent?.heroColor &&
-  prev.agent?.source  === next.agent?.source  &&
   prev.agent?.model   === next.agent?.model   &&
   prev.inGroup        === next.inGroup        &&
   prev.highlighted    === next.highlighted    &&
-  prev.isSelected     === next.isSelected     &&
-  prev.showSourceBadge === next.showSourceBadge
+  prev.isSelected     === next.isSelected
 );

@@ -12,19 +12,8 @@ export const HERO_COLORS = [
 ] as const;
 export type HeroColor = (typeof HERO_COLORS)[number];
 
-export const AGENT_SOURCES = ['claude', 'codex'] as const;
+export const AGENT_SOURCES = ['claude'] as const;
 export type AgentSource = (typeof AGENT_SOURCES)[number];
-
-/**
- * Badge color used wherever we render a source pill (Phaser label, Party Bar,
- * Detail Panel). Must be **6-char hex** — PartyBar/DetailPanel build the
- * translucent border/background by concatenating an alpha suffix
- * (`${color}80` / `${color}14`), which only works on 6-char hex.
- */
-export const SOURCE_BADGE_COLOR: Record<AgentSource, string> = {
-  claude: '#FF9F4A', // orange
-  codex:  '#7ED9CF', // teal
-};
 
 /**
  * Hero color tinted for text labels on dark backgrounds (Phaser name tag,
@@ -148,7 +137,7 @@ export interface AgentState {
   cwd: string;
   configDir: string;
   source: AgentSource;
-  /** Raw model id from Claude Code (e.g. `claude-opus-4-6`). Undefined for Codex. */
+  /** Raw model id from Claude Code (e.g. `claude-opus-4-6`). Undefined when the JSONL predates the field. */
   model?: string;
   /** True for Claude Code subagents (Task tool). Set by the server once it
    * sends the flag; until then `isSubagentAgent()` falls back to the id prefix. */
@@ -159,11 +148,11 @@ export interface AgentState {
   skills?: SkillUsage[];
   /** Plugins / MCP servers called this session. Optional for the same reason. */
   plugins?: PluginUsage[];
-  /** Skill the latest assistant message was attributed to (Claude) or the last one loaded in the turn (Codex). */
+  /** Skill the latest assistant message was attributed to. */
   activeSkill?: string;
   /** Session id of the parent agent, for subagents. */
   parentId?: string;
-  /** Subagent role, e.g. `Explore`, `general-purpose`, or a Codex agent path basename. */
+  /** Subagent role, e.g. `Explore` or `general-purpose`. */
   subagentType?: string;
   /** Estimated tokens the subagent's final result pushed into the parent context. */
   returnedTokens?: number;
@@ -215,8 +204,7 @@ export function formatTokens(n: number): string {
  * Whether an agent is a subagent (spawned via the Task tool) rather than a
  * top-level session. Prefers the explicit server flag; falls back to the
  * `agent-` session-id prefix the server uses internally, so this is correct
- * even before the flag ships. Codex subagents (spawned with `spawn_agent`)
- * carry the explicit flag only — their ids have no prefix. Used to suppress
+ * even before the flag ships. Used to suppress
  * per-subagent notifications and to nest heroes under their parent.
  */
 export function isSubagentAgent(a: Pick<AgentState, 'id' | 'isSubagent'>): boolean {
@@ -244,7 +232,7 @@ export function displayActivity(agent: Pick<AgentState, 'status' | 'currentActiv
 
 /**
  * Compact badge for the model id (e.g. `claude-opus-4-6` → `OPUS`). Returns
- * null for Codex and for Claude sessions whose JSONL predates `message.model`,
+ * null for sessions whose JSONL predates `message.model`,
  * so the UI can skip the badge entirely rather than rendering a placeholder.
  * The color echoes the activity palette used on the Phaser canvas so a reader
  * builds one mental mapping across views.

@@ -1,6 +1,5 @@
 import type { AgentActivity, JsonlLine, JsonlToolResult, JsonlToolUse, ToolCall } from '../types';
 import { parsePluginTool } from './plugin-tool';
-import { xcodeToolActivity, xcodeToolFile } from './xcode-tools';
 
 /**
  * First line of the synthetic user message Claude Code injects right after a
@@ -26,7 +25,7 @@ const TOOL_ACTIVITY_MAP: Record<string, AgentActivity> = {
 const GIT_COMMAND_PATTERN = /\bgit\s+(commit|push|merge|rebase|cherry-pick)\b/;
 
 export function toolNameToActivity(toolName: string): AgentActivity {
-  return TOOL_ACTIVITY_MAP[toolName] ?? xcodeToolActivity(toolName) ?? 'thinking';
+  return TOOL_ACTIVITY_MAP[toolName] ?? 'thinking';
 }
 
 function asNonNegInt(v: unknown): number {
@@ -64,7 +63,7 @@ export function extractFileFromToolUse(
     return typeof cmd === 'string' ? cmd : undefined;
   }
   const filePath = input['file_path'];
-  return typeof filePath === 'string' ? filePath : xcodeToolFile(toolName, input);
+  return typeof filePath === 'string' ? filePath : undefined;
 }
 
 export interface ParsedEvent {
@@ -86,11 +85,11 @@ export interface ParsedEvent {
   kind?: 'tool' | 'task' | 'telemetry';
   /** Skill/plugin Claude Code attributes this assistant line to. */
   attribution?: { skill?: string; plugin?: string };
-  /** Skills invoked on this line (Claude `Skill` tool, Codex `SKILL.md` reads). */
+  /** Skills invoked on this line (Claude `Skill` tool). */
   skillInvocations?: string[];
   /** A skill body that entered the context: its on-disk path (when known) and size. */
   skillLoad?: { name?: string; path?: string; chars: number };
-  /** Plugin / MCP tool calls on this line; `resultChars` when the result is already known (Codex). */
+  /** Plugin / MCP tool calls on this line; `resultChars` when the result is already known. */
   pluginCalls?: Array<{ name: string; kind: 'plugin' | 'mcp'; toolUseId?: string; resultChars?: number }>;
   /** Tool results carried by a user line, with their text size in characters. */
   toolResults?: Array<{ toolUseId: string; chars: number }>;
@@ -123,7 +122,7 @@ export interface ParsedEvent {
    * Token usage from a Claude assistant line's `message.usage`. Per-message and
    * additive across the session (each turn's `input` re-bills the context — that
    * is the real cost basis, so the state manager sums these). Undefined for
-   * lines without usage and for Codex (which doesn't report tokens).
+   * lines without usage.
    */
   usage?: { input: number; output: number; cacheRead: number; cacheWrite: number };
   /**
@@ -297,7 +296,7 @@ export function parseJsonlLine(raw: string): ParsedEvent | null {
       }
     }
     if (userLine.isMeta !== true) {
-      // Xcode's Claude agent writes ordinary prompts as text blocks, not strings.
+      // Prompts can arrive as text blocks, not strings.
       // Reuse the string path's slash-command/notification guards after excluding
       // tool results and synthetic skill bodies above. Images remain unparsed.
       const text = blocks.filter((b) => b !== null && typeof b === 'object' && b.type === 'text' && 'text' in b && typeof b.text === 'string')

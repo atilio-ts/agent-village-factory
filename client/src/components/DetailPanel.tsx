@@ -1,9 +1,8 @@
-import { isXcodeAgent, sourceBadgeLabel } from '../types/sessionIdentity';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import {
-  HERO_LABEL_COLOR, SOURCE_BADGE_COLOR, modelBadge, displayActivity, formatTokens, isSubagentAgent, skillShortName,
-  type AgentSource, type AgentState, type ContextUsage,
+  HERO_LABEL_COLOR, modelBadge, displayActivity, formatTokens, isSubagentAgent, skillShortName,
+  type AgentState, type ContextUsage,
 } from '../types/agent';
 import { HeroAvatar } from './HeroAvatar';
 import { ContextMeter } from './ContextMeter';
@@ -17,7 +16,6 @@ interface DetailPanelProps {
   agents: AgentState[];
   onClose: () => void;
   onSelectAgent: (id: string) => void;
-  showSourceBadge: boolean;
 }
 
 const LIVE_STATUSES = new Set<AgentState['status']>(['active', 'waiting', 'idle']);
@@ -30,9 +28,9 @@ function formatDuration(startMs: number): string {
 }
 
 /** One line explaining where the context window figure comes from. */
-function windowSourceNote(c: ContextUsage, source: AgentSource): string {
+function windowSourceNote(c: ContextUsage): string {
   switch (c.windowSource) {
-    case 'reported': return `Window reported by ${source === 'codex' ? 'Codex' : 'the CLI'}.`;
+    case 'reported': return 'Window reported by the CLI.';
     case 'configured': return 'Window from your settings ([1m] model) or AGENT_QUEST_CLAUDE_CONTEXT_WINDOW.';
     case 'inferred': return 'Window inferred from usage: more than 200k tokens in use means the 1M window.';
     case 'default': return 'Default 200k window assumed — set AGENT_QUEST_CLAUDE_CONTEXT_WINDOW if yours differs.';
@@ -56,7 +54,7 @@ function PathValue({ path, cwd, className }: { path: string; cwd: string; classN
   );
 }
 
-export function DetailPanel({ agent, agents, onClose, onSelectAgent, showSourceBadge }: DetailPanelProps) {
+export function DetailPanel({ agent, agents, onClose, onSelectAgent }: DetailPanelProps) {
   // Tick every second so duration-derived values refresh between server pushes.
   const [, setTick] = useState(0);
   useEffect(() => {
@@ -106,19 +104,6 @@ export function DetailPanel({ agent, agents, onClose, onSelectAgent, showSourceB
           <div className="detail-name-row">
             <span className="detail-name" style={{ color: HERO_LABEL_COLOR[agent.heroColor] }}>{agent.name}</span>
             {isSubagentAgent(agent) && <span className="detail-sub-badge" title={agent.subagentType ?? 'subagent'}>SUBAGENT</span>}
-            {(showSourceBadge || isXcodeAgent(agent)) && (
-              <span
-                className="detail-source-badge"
-                style={{
-                  color: SOURCE_BADGE_COLOR[agent.source],
-                  borderColor: `${SOURCE_BADGE_COLOR[agent.source]}80`,
-                  background: `${SOURCE_BADGE_COLOR[agent.source]}14`,
-                }}
-                aria-label={`source ${sourceBadgeLabel(agent)} · ${agent.source}`}
-              >
-                {sourceBadgeLabel(agent)}
-              </span>
-            )}
           </div>
           <div className="detail-class">
             {isSubagentAgent(agent)
@@ -191,7 +176,7 @@ export function DetailPanel({ agent, agents, onClose, onSelectAgent, showSourceB
               <span className="detail-label">Compactions</span>
               <span className={`detail-value detail-value--num ${agent.context.compactions > 0 ? 'detail-value--warn' : ''}`}>{agent.context.compactions}</span>
             </div>
-            <div className="detail-note">{windowSourceNote(agent.context, agent.source)}</div>
+            <div className="detail-note">{windowSourceNote(agent.context)}</div>
           </div>
         )}
 

@@ -1,9 +1,8 @@
-import { isXcodeAgent, sourceBadgeLabel } from '../../types/sessionIdentity';
 import * as Phaser from 'phaser';
 import {
-  CONTEXT_LEVEL_COLOR, HERO_COLOR_SPRITE_BASE, HERO_LABEL_COLOR, SOURCE_BADGE_COLOR,
+  CONTEXT_LEVEL_COLOR, HERO_COLOR_SPRITE_BASE, HERO_LABEL_COLOR,
   contextLevel, contextPct, modelBadge, skillShortName,
-  type HeroClass, type HeroColor, type AgentActivity, type AgentSource, type AgentState, type ContextUsage,
+  type HeroClass, type HeroColor, type AgentActivity, type AgentState, type ContextUsage,
 } from '../../types/agent';
 import { getActiveTheme } from '../themes/registry';
 import { findRoadPath, type Point } from '../data/road-network';
@@ -90,12 +89,7 @@ export class HeroSprite {
   private sprite: Phaser.GameObjects.Sprite;
   private nameText: Phaser.GameObjects.Text;
   private subagentText: Phaser.GameObjects.Text | null = null;
-  private sourceText: Phaser.GameObjects.Text | null = null;
-  private source: AgentSource;
   private isSubagent: boolean;
-  private sourceBadgeVisible = false;
-  private xcodeSession = false;
-  private sourceLabel: string | undefined;
   private activityText: Phaser.GameObjects.Text;
   /** Lazily created when a model badge applies (Claude sessions only). */
   private modelText: Phaser.GameObjects.Text | null = null;
@@ -147,13 +141,11 @@ export class HeroSprite {
     x: number,
     y: number,
     isSubagent = false,
-    source: AgentSource = 'claude',
   ) {
     this.scene = scene;
     this.id = id;
     this.heroClass = heroClass;
     this.heroColor = heroColor;
-    this.source = source;
     this.isSubagent = isSubagent;
     this._x = x;
     this._y = y;
@@ -240,9 +232,6 @@ export class HeroSprite {
         strokeThickness: 2,
       }).setOrigin(0.5);
     }
-
-    // Source badge is created lazily by setSourceBadgeVisible(true) — shown
-    // only when the UI is in mixed-provider mode.
 
     // Activity label below hero
     this.activityText = addCrispText(scene, x, y + this.activityOffsetY, 'idle', {
@@ -454,7 +443,6 @@ export class HeroSprite {
     this.sprite.setDepth(footY + 0.5);
     this.nameText.setDepth(footY + 0.6);
     if (this.subagentText !== null) this.subagentText.setDepth(footY + 0.6);
-    if (this.sourceText !== null) this.sourceText.setDepth(footY + 0.6);
     this.activityText.setDepth(footY + 0.6);
     if (this.modelText !== null) this.modelText.setDepth(footY + 0.6);
     this.detailText.setDepth(footY + 0.6);
@@ -469,70 +457,13 @@ export class HeroSprite {
 
   setSessionIdentity(agent: AgentState): void {
     this.nameText.setText(agent.name);
-    this.xcodeSession = isXcodeAgent(agent);
-    this.sourceLabel = sourceBadgeLabel(agent);
-    this.sourceText?.setText(this.sourceLabel);
-    this.setSourceBadgeVisible(this.sourceBadgeVisible);
   }
 
-  /**
-   * Show or hide the source badge (`CODEX` / `CLAUDE`). Called by the scene
-   * whenever the fleet's provider makeup changes. Lazily creates the Text
-   * object on first reveal. When a subagent marker is already present, the
-   * two labels sit side-by-side on the subagent row; otherwise the badge sits
-   * alone on that row.
-   */
-  setSourceBadgeVisible(visible: boolean): void {
-    visible = visible || this.xcodeSession;
-    this.sourceBadgeVisible = visible;
-    const justCreated = visible && this.sourceText === null;
-    if (justCreated) {
-      this.sourceText = addCrispText(
-        this.scene,
-        this._x,
-        this._y + this.subagentOffsetY,
-        this.sourceLabel ?? this.source.toUpperCase(),
-        {
-          fontSize: '9px',
-          color: SOURCE_BADGE_COLOR[this.source],
-          fontFamily: 'monospace',
-          stroke: '#000000',
-          strokeThickness: 2,
-        },
-      );
-    }
-    if (this.sourceText !== null) {
-      this.sourceText.setVisible(visible);
-    }
-    this.layoutSubagentAndSource();
-    // A hero parked at its building has no active move tween, so the text
-    // would keep its default depth (0) and render behind buildings until the
-    // next move. Force a depth sweep so the new badge is visible immediately.
-    if (justCreated) this.updateDepth();
-  }
-
-  /**
-   * Position the subagent marker and source badge on the shared subagent row.
-   * When both are visible they sit side-by-side (centered as a pair); when
-   * only one is visible it sits centered on its own.
-   */
-  private layoutSubagentAndSource(): void {
-    const y = this._y + this.subagentOffsetY;
-    if (this.sourceBadgeVisible && this.isSubagent && this.subagentText !== null && this.sourceText !== null) {
-      this.subagentText.setOrigin(1, 0.5);
-      this.subagentText.setPosition(this._x - 3, y);
-      this.sourceText.setOrigin(0, 0.5);
-      this.sourceText.setPosition(this._x + 3, y);
-      return;
-    }
-    if (this.subagentText !== null) {
-      this.subagentText.setOrigin(0.5);
-      this.subagentText.setPosition(this._x, y);
-    }
-    if (this.sourceText !== null) {
-      this.sourceText.setOrigin(0.5);
-      this.sourceText.setPosition(this._x, y);
-    }
+  /** Center the subagent marker on its row. */
+  private layoutSubagent(): void {
+    if (this.subagentText === null) return;
+    this.subagentText.setOrigin(0.5);
+    this.subagentText.setPosition(this._x, this._y + this.subagentOffsetY);
   }
 
   /**
@@ -599,7 +530,7 @@ export class HeroSprite {
 
   /**
    * Context-window occupancy. The bar only appears when the window is known
-   * (Codex reports it; Claude's is configured or inferred) and the user hasn't
+   * (configured or inferred) and the user hasn't
    * hidden context bars. Critical occupancy (≥ 90%) pulses.
    */
   setContext(context: ContextUsage | undefined): void {
@@ -716,7 +647,7 @@ export class HeroSprite {
     // setText is guarded upstream, but skip the layout pass too when nothing changed.
     if (this.subagentText.text === label) return;
     this.subagentText.setText(label);
-    this.layoutSubagentAndSource();
+    this.layoutSubagent();
   }
 
   /** `⚑ N` next to the name: how many live subagents work for this hero. 0 hides it. */
@@ -757,7 +688,7 @@ export class HeroSprite {
   /** Re-place every label relative to the current position. */
   private layoutAll(): void {
     this.layoutNameRow();
-    this.layoutSubagentAndSource();
+    this.layoutSubagent();
     this.layoutActivityAndModel();
     this.layoutContextBar();
     if (this.skillText !== null) this.skillText.setPosition(this._x, this._y + this.skillOffsetY);
@@ -896,7 +827,6 @@ export class HeroSprite {
     this.sprite.destroy();
     this.nameText.destroy();
     if (this.subagentText !== null) this.subagentText.destroy();
-    if (this.sourceText !== null) this.sourceText.destroy();
     this.activityText.destroy();
     if (this.modelText !== null) this.modelText.destroy();
     if (this.skillText !== null) this.skillText.destroy();

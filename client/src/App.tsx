@@ -64,13 +64,6 @@ export default function App() {
     ? agents.find((a) => a.id === selectedAgentId) ?? null
     : null;
 
-  // Only show source badges when both providers have a LIVE agent — completed
-  // / error sessions don't count, otherwise the badge would linger after the
-  // last Codex hero finishes just because it's still in state.
-  const liveAgents = agents.filter((a) => a.status !== 'completed' && a.status !== 'error');
-  const showSourceBadge = liveAgents.some((a) => a.source === 'claude')
-    && liveAgents.some((a) => a.source === 'codex');
-
   const handleSelectAgent = useCallback((id: string | null) => {
     selectAgent(id);
   }, [selectAgent]);
@@ -152,7 +145,6 @@ export default function App() {
             agents={agents}
             selectedAgentId={selectedAgentId}
             onSelectAgent={handleSelectAgent}
-            showSourceBadge={showSourceBadge}
           />
           {selectedAgent !== null && (
             <DetailPanel
@@ -160,7 +152,6 @@ export default function App() {
               agents={agents}
               onClose={() => handleSelectAgent(null)}
               onSelectAgent={handleSelectAgent}
-              showSourceBadge={showSourceBadge}
             />
           )}
           <ActivityFeed
@@ -168,7 +159,6 @@ export default function App() {
             agents={agents}
             selectedAgentId={selectedAgentId}
             onSelectAgent={handleSelectAgent}
-            showSourceBadge={showSourceBadge}
           />
           <Toasts items={toasts} onActivate={handleSelectAgent} onDismiss={dismissToast} />
         </div>

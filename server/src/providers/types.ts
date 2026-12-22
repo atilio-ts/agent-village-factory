@@ -6,13 +6,13 @@ export interface SessionStartPayload {
   sessionId: string;
   configDir: string;
   events: ParsedEvent[];
-  /** Optional name override resolved by the provider (e.g. Claude subagent label, Codex agent nickname). */
+  /** Optional name override resolved by the provider (e.g. Claude subagent label). */
   nameOverride?: string;
-  /** True for subagent sessions (Claude `agent-*` transcripts, Codex `thread_source: 'subagent'` rollouts). */
+  /** True for subagent sessions (Claude `agent-*` transcripts). */
   isSubagent?: boolean;
   /** Session id of the parent agent, when the provider can derive it. */
   parentId?: string;
-  /** Subagent role: Claude meta.json `agentType`, or the basename of a Codex agent path. */
+  /** Subagent role: Claude meta.json `agentType`. */
   subagentType?: string;
   /** True for ultra-mode Workflow agents (transcripts under `subagents/workflows/wf_<runId>`). */
   isWorkflow?: boolean;

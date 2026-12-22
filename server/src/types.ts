@@ -13,7 +13,7 @@ export const HERO_COLORS = [
 export type HeroColor = (typeof HERO_COLORS)[number];
 
 // --- Agent source (which external agent produced this session) ---
-export const AGENT_SOURCES = ['claude', 'codex'] as const;
+export const AGENT_SOURCES = ['claude'] as const;
 export type AgentSource = (typeof AGENT_SOURCES)[number];
 
 // --- Agent activity (maps to village buildings) ---
@@ -112,18 +112,17 @@ export interface AgentState {
   currentTask?: string;   // current user prompt (from JSONL last-prompt) — what the agent is working on
   cwd: string;            // project working directory
   configDir: string;      // Config dir of the provider that produced the session (e.g. ~/.claude,
-                          // ~/.claude-work, ~/.codex) — identifies which installation
-  source: AgentSource;    // 'claude' | 'codex' — which CLI produced this session
+                          // ~/.claude-work) — identifies which installation
+  source: AgentSource;    // which CLI produced this session
   /**
    * Model id as emitted by Claude Code in `message.model` of assistant lines
-   * (e.g. `claude-opus-4-6`, `claude-sonnet-4-20250514`). Undefined for Codex
-   * sessions and for Claude sessions whose JSONL predates the field.
+   * (e.g. `claude-opus-4-6`, `claude-sonnet-4-20250514`). Undefined for
+   * sessions whose JSONL predates the field.
    */
   model?: string;
   /**
-   * True for subagents: Claude Code ones spawned via the Agent/Task tool
-   * (filename-derived `agent-` id) and Codex ones spawned via `spawn_agent`
-   * (rollouts with `thread_source: 'subagent'`). Drives the subagent lifecycle
+   * True for subagents spawned via the Agent/Task tool (filename-derived
+   * `agent-` id). Drives the subagent lifecycle
    * and lets the client suppress per-subagent notifications.
    */
   isSubagent: boolean;
@@ -133,18 +132,18 @@ export interface AgentState {
   skills: SkillUsage[];
   /** Plugins / MCP servers called this session. */
   plugins: PluginUsage[];
-  /** Skill the latest assistant message was attributed to (Claude) or the last one loaded in the turn (Codex). */
+  /** Skill the latest assistant message was attributed to. */
   activeSkill?: string;
   /** Session id of the parent agent, for subagents. */
   parentId?: string;
-  /** Subagent role, e.g. `Explore`, `general-purpose`, or a Codex agent path basename. */
+  /** Subagent role, e.g. `Explore` or `general-purpose`. */
   subagentType?: string;
   /** Estimated tokens the subagent's final result pushed into the parent context. */
   returnedTokens?: number;
 }
 
 // --- Session metadata from ~/.claude/sessions/<pid>.json
-//     (Claude Code only — Codex has no equivalent pidfile) ---
+//     (Claude Code pidfiles) ---
 export interface SessionMeta {
   pid: number;
   sessionId: string;

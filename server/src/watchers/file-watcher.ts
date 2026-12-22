@@ -10,7 +10,7 @@ export interface WatcherCallbacks {
 export interface WatcherOptions extends WatcherCallbacks {
   /** Skip JSONL files whose mtime is older than this (ms). Default: 30 minutes. */
   maxAgeMs?: number;
-  /** If omitted, discovers ~/.claude* and Xcode's Claude storage on macOS. */
+  /** If omitted, discovers ~/.claude*. */
   claudeDirs?: string[];
   discovery?: DiscoveryEnvironment;
 }
@@ -49,7 +49,7 @@ export class FileWatcher {
     if (this.claudeDirs.length === 0) {
       // Per-provider diagnostic only. If *both* providers end up empty, the
       // bootstrap in index.ts prints a single aggregated warning.
-      console.log('[ClaudeProvider] no session storage yet — waiting for Claude or Xcode');
+      console.log('[ClaudeProvider] no session storage yet — waiting for Claude');
     } else {
       console.log(`[ClaudeProvider] watching ${this.claudeDirs.length} config dir(s) every ${intervalMs}ms:`);
       for (const d of this.claudeDirs) console.log(`  - ${d}`);

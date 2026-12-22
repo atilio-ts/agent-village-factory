@@ -30,9 +30,7 @@ const defaultPidAlive: PidLivenessCheck = (pid) => {
 };
 
 export interface SessionRegistryOptions {
-  /** Claude Code config dirs to watch (each scanned under `<dir>/sessions/*.json`).
-   * Registry is Claude-only by design — the pidfile oracle is a Claude-specific
-   * signal. Codex liveness is inferred purely from rollout-file activity. */
+  /** Claude Code config dirs to watch (each scanned under `<dir>/sessions/*.json`). */
   configDirs: string[];
   /** Override for tests. Defaults to a real `process.kill(pid, 0)` probe. */
   pidAlive?: PidLivenessCheck;

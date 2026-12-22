@@ -7,7 +7,6 @@ import { SessionRegistry } from './session-registry';
 import { WebSocketServer } from './ws/websocket-server';
 import type { WsClient } from './ws/websocket-server';
 import { ClaudeProvider } from './providers/claude-provider';
-import { CodexProvider } from './providers/codex-provider';
 import type { ProviderHandlers, SessionStartPayload, SessionEventsPayload } from './providers/types';
 import type { ParsedEvent } from './parsers/session-parser';
 import type { AgentState } from './types';
@@ -86,8 +85,7 @@ function broadcastAgentEventSideEffects(event: ParsedEvent, agent: AgentState): 
     wsServer.broadcastActivityLog(event.sessionId, tc.name, detail, tc.timestamp);
   }
 
-  // Codex loads skills by reading SKILL.md through the shell — there is no
-  // Skill tool call to show, so synthesize the same feed row Claude gets.
+  // Skills loaded without a Skill tool call still get a feed row.
   if (event.skillInvocations !== undefined && !event.toolCalls.some((tc) => tc.name === 'Skill')) {
     for (const name of event.skillInvocations) {
       wsServer.broadcastActivityLog(event.sessionId, 'Skill', name, event.timestamp);
@@ -184,10 +182,9 @@ const providerHandlers: ProviderHandlers = {
 };
 
 const claudeProvider = new ClaudeProvider({ maxAgeMs: SESSION_MAX_AGE_MS });
-const codexProvider = new CodexProvider({ maxAgeMs: SESSION_MAX_AGE_MS });
 
 function allConfigDirs(): string[] {
-  return [...claudeProvider.getConfigDirs(), ...codexProvider.getConfigDirs()];
+  return claudeProvider.getConfigDirs();
 }
 
 // --- Lifecycle: active → idle (5m) → completed (30m) → removed (2h, keep min 5) ---
@@ -226,20 +223,14 @@ setInterval(() => {
 // of racing the async auto-discovery and incorrectly reporting "no agent
 // CLI install").
 await claudeProvider.start(providerHandlers);
-await codexProvider.start(providerHandlers);
 
-// If neither provider found anything on disk, emit a single aggregated
-// warning so the user sees one clear diagnostic line instead of per-provider
-// chatter. The client banner shows the equivalent message to the user.
 if (allConfigDirs().length === 0) {
-  console.warn('[Server] WARNING: no Claude Code or Codex install detected. Start a session with either to see heroes here.');
+  console.warn('[Server] WARNING: no Claude Code install detected. Start a session to see heroes here.');
 }
 
 // Seed the liveness registry with the same config dirs the watcher just
 // auto-discovered, then prime it synchronously so the first WS snapshot can
-// already filter out phantom sessions. Registry stays Claude-only by design —
-// the pidfile oracle is a Claude-specific signal; Codex liveness is inferred
-// purely from rollout-file activity.
+// already filter out phantom sessions.
 sessionRegistry.setConfigDirs(claudeProvider.getConfigDirs());
 await sessionRegistry.start(10_000);
 console.log(`[SessionRegistry] live session ids: ${sessionRegistry.snapshot().length}`);

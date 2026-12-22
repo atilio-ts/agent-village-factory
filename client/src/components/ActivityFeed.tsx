@@ -14,12 +14,11 @@ interface ActivityFeedProps {
   agents: AgentState[];
   selectedAgentId: string | null;
   onSelectAgent: (id: string) => void;
-  showSourceBadge: boolean;
 }
 
 const SCROLL_PIN_THRESHOLD_PX = 8;
 
-export function ActivityFeed({ log, agents, selectedAgentId, onSelectAgent, showSourceBadge }: ActivityFeedProps) {
+export function ActivityFeed({ log, agents, selectedAgentId, onSelectAgent }: ActivityFeedProps) {
   const [prefs, updatePrefs] = useFeedPrefs();
   const { foldState, activeHighlights, agentFilter } = prefs;
 
@@ -170,7 +169,7 @@ export function ActivityFeed({ log, agents, selectedAgentId, onSelectAgent, show
             {filtered.length === 0 ? (
               <div className="feed-empty">
                 <div>Waiting for agent activity...</div>
-                <div className="feed-empty-hint">Launch Claude Code or Codex in any project — it'll appear here.</div>
+                <div className="feed-empty-hint">Launch Claude Code in any project — it'll appear here.</div>
               </div>
             ) : (
               filtered.map((entry) => {
@@ -183,7 +182,6 @@ export function ActivityFeed({ log, agents, selectedAgentId, onSelectAgent, show
                     agentName={resolveName(entry.agentId)}
                     highlighted={shouldHighlight(entry)}
                     isSelected={entryKey === selectedEntryKey}
-                    showSourceBadge={showSourceBadge}
                     onSelectAgent={(id) => {
                       setSelectedEntry({ agentId: id, entryKey });
                       handleSelectAgent(id);

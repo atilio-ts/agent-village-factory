@@ -12,8 +12,6 @@ import type { ContextUsage } from '../types';
  *      the session's model family,
  *   4. the observed usage: anything above the 200k default proves a 1M window,
  *      and that inference sticks for the rest of the session.
- * Codex reports its window explicitly (`model_context_window`) and never goes
- * through this function.
  */
 export const DEFAULT_CLAUDE_CONTEXT_WINDOW = 200_000;
 export const LARGE_CLAUDE_CONTEXT_WINDOW = 1_000_000;

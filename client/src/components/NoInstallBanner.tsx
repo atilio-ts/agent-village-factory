@@ -10,10 +10,10 @@ interface Props {
 
 /**
  * Full-width banner shown when the WebSocket is connected AND the server
- * reported zero config dirs across both providers. Disambiguates the two
+ * reported zero config dirs. Disambiguates the two
  * empty-village states:
- *   - "Neither Claude Code nor Codex is installed"  → this banner
- *   - "At least one provider is installed but idle" → no banner
+ *   - "Claude Code is not installed"  → this banner
+ *   - "Claude Code is installed but idle" → no banner
  * Dismiss is persisted (with one-time migration from the old Claude-only key)
  * so returning users don't see it every load.
  */
@@ -21,7 +21,7 @@ export function NoInstallBanner({ configDirs, connected }: Props) {
   const [dismissed, setDismissedState] = useState<boolean>(() => isDismissed());
 
   // Reset dismissal if a config dir appears later (user installed Claude Code
-  // or Codex while the dashboard was open) — don't bury a helpful banner forever.
+  // while the dashboard was open) — don't bury a helpful banner forever.
   useEffect(() => {
     if (configDirs !== null && configDirs.length > 0 && dismissed) {
       resetDismissal();
@@ -43,10 +43,10 @@ export function NoInstallBanner({ configDirs, connected }: Props) {
     <div className="no-install-banner" role="status">
       <span className="no-install-icon" aria-hidden>⚠</span>
       <div className="no-install-body">
-        <div className="no-install-title">No Claude Code or Codex installation detected</div>
+        <div className="no-install-title">No Claude Code installation detected</div>
         <div className="no-install-text">
-          The server found no <code>~/.claude*</code> or <code>~/.codex</code> directory with session logs.
-          {' '}Start a Claude Code or Codex session to see heroes appear here.
+          The server found no <code>~/.claude*</code> directory with session logs.
+          {' '}Start a Claude Code session to see heroes appear here.
         </div>
       </div>
       <button

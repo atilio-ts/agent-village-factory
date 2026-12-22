@@ -422,15 +422,6 @@ export class VillageScene extends Phaser.Scene {
       return true;
     });
 
-    // Mixed-provider mode: show source badges only when both Claude and Codex
-    // have a LIVE hero. Completed/error sessions don't count, so the badge
-    // disappears the moment the last non-dormant Codex hero finishes. Mirrors
-    // the flag computed in App.tsx — keep these two in sync.
-    const liveAgents = agents.filter((a) => a.status !== 'completed' && a.status !== 'error');
-    const hasClaude = liveAgents.some((a) => a.source === 'claude');
-    const hasCodex = liveAgents.some((a) => a.source === 'codex');
-    const showSourceBadge = hasClaude && hasCodex;
-
     this.agentsById = new Map(agents.map((a) => [a.id, a]));
     // Live subagents per parent → the parent's `⚑ N` badge.
     const childCount = new Map<string, number>();
@@ -483,7 +474,6 @@ export class VillageScene extends Phaser.Scene {
           spawnAt.x,
           spawnAt.y,
           isSubagentAgent(agent),
-          agent.source,
         );
         hero.setHeroScale(this.heroScale);
         hero.setActivity(agent.currentActivity);
@@ -528,12 +518,6 @@ export class VillageScene extends Phaser.Scene {
           existing.setActivity(agent.currentActivity);
         }
       }
-    }
-
-    // Propagate mixed-mode state to every hero (including ones not touched by
-    // this update), so the badge flips on/off as the fleet composition changes.
-    for (const hero of this.heroes.values()) {
-      hero.setSourceBadgeVisible(showSourceBadge);
     }
 
     for (const buildingId of buildingsToReposition) {

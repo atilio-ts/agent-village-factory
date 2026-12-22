@@ -11,7 +11,7 @@ describe('WebSocketServer', () => {
     const server = new WebSocketServer();
     const sent: string[] = [];
     server.handleOpen(fakeClient(sent));
-    const dirs = ['/Synthetic/Library/Developer/Xcode/CodingAssistant/codex'];
+    const dirs = ['/Synthetic/.claude-work'];
     server.broadcastSnapshot([], dirs);
     expect(JSON.parse(sent[0]!)).toEqual({ type: 'snapshot', agents: [], configDirs: dirs });
   });

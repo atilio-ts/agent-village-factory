@@ -1,11 +1,10 @@
-import { isXcodeAgent, sourceBadgeLabel } from '../types/sessionIdentity';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { HeroAvatar } from './HeroAvatar';
 import { ContextMeter } from './ContextMeter';
 import { buildPartyTree } from './partyTree';
 import { usePartyPrefs } from '../hooks/usePartyPrefs';
 import {
-  HERO_LABEL_COLOR, SOURCE_BADGE_COLOR, modelBadge, displayActivity, isSubagentAgent, skillShortName,
+  HERO_LABEL_COLOR, modelBadge, displayActivity, isSubagentAgent, skillShortName,
   type AgentState, type HeroColor,
 } from '../types/agent';
 import './PartyBar.css';
@@ -14,7 +13,6 @@ interface PartyBarProps {
   agents: AgentState[];
   selectedAgentId: string | null;
   onSelectAgent: (id: string | null) => void;
-  showSourceBadge: boolean;
 }
 
 const AVATAR_SIZE = 66;
@@ -26,7 +24,6 @@ interface PartyRowProps {
   mode: 'full' | 'icons';
   isSelected: boolean;
   onClick: () => void;
-  showSourceBadge: boolean;
   /** Live subagents working for this agent (parent rows only). */
   childCount?: number;
   /** Rendered nested under a parent row. */
@@ -35,7 +32,7 @@ interface PartyRowProps {
   parentColor?: HeroColor;
 }
 
-function PartyRow({ agent, mode, isSelected, onClick, showSourceBadge, childCount = 0, isChild = false, parentColor }: PartyRowProps) {
+function PartyRow({ agent, mode, isSelected, onClick, childCount = 0, isChild = false, parentColor }: PartyRowProps) {
   const [flashing, setFlashing] = useState(false);
   const prevSelected = useRef(isSelected);
 
@@ -67,7 +64,7 @@ function PartyRow({ agent, mode, isSelected, onClick, showSourceBadge, childCoun
       type="button"
       className={classes}
       onClick={onClick}
-      aria-label={`Select ${agent.name}${showSourceBadge ? ` (${agent.source})` : ''}${role !== undefined ? `, ${role} subagent` : ''}, ${displayActivity(agent)}`}
+      aria-label={`Select ${agent.name}${role !== undefined ? `, ${role} subagent` : ''}, ${displayActivity(agent)}`}
       aria-current={isSelected ? 'true' : undefined}
       title={title}
     >
@@ -107,19 +104,6 @@ function PartyRow({ agent, mode, isSelected, onClick, showSourceBadge, childCoun
                 {'✦'} {skillShortName(agent.activeSkill)}
               </span>
             )}
-            {(showSourceBadge || isXcodeAgent(agent)) && (
-              <span
-                className="partybar-source-badge"
-                style={{
-                  color: SOURCE_BADGE_COLOR[agent.source],
-                  borderColor: `${SOURCE_BADGE_COLOR[agent.source]}80`,
-                  background: `${SOURCE_BADGE_COLOR[agent.source]}14`,
-                }}
-                aria-label={`source ${sourceBadgeLabel(agent)} · ${agent.source}`}
-              >
-                {sourceBadgeLabel(agent)}
-              </span>
-            )}
             {(() => {
               const badge = modelBadge(agent.model);
               if (badge === null) return null;
@@ -148,7 +132,7 @@ function PartyRow({ agent, mode, isSelected, onClick, showSourceBadge, childCoun
 
 const LIVE_STATUSES = new Set<AgentState['status']>(['active', 'waiting', 'idle']);
 
-export function PartyBar({ agents, selectedAgentId, onSelectAgent, showSourceBadge }: PartyBarProps) {
+export function PartyBar({ agents, selectedAgentId, onSelectAgent }: PartyBarProps) {
   const [prefs, updatePrefs] = usePartyPrefs();
   const mode: 'full' | 'icons' = prefs.foldState;
   const [showCompleted, setShowCompleted] = useState(false);
@@ -206,7 +190,6 @@ export function PartyBar({ agents, selectedAgentId, onSelectAgent, showSourceBad
               mode={mode}
               isSelected={node.agent.id === selectedAgentId}
               onClick={() => handleClick(node.agent.id)}
-              showSourceBadge={showSourceBadge}
               childCount={node.children.length}
             />
             {node.children.map((child) => (
@@ -216,7 +199,6 @@ export function PartyBar({ agents, selectedAgentId, onSelectAgent, showSourceBad
                 mode={mode}
                 isSelected={child.id === selectedAgentId}
                 onClick={() => handleClick(child.id)}
-                showSourceBadge={showSourceBadge}
                 isChild
                 parentColor={node.agent.heroColor}
               />
@@ -248,7 +230,6 @@ export function PartyBar({ agents, selectedAgentId, onSelectAgent, showSourceBad
                   mode={mode}
                   isSelected={agent.id === selectedAgentId}
                   onClick={() => handleClick(agent.id)}
-                  showSourceBadge={showSourceBadge}
                 />
               ))}
             </div>
