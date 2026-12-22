@@ -10,7 +10,7 @@ import { ensureAssetsLoaded } from '../data/asset-loader';
 import { buildRoadNetworkFromPaths, resetRoadNetwork } from '../data/road-network';
 import { NpcSprite } from '../entities/NpcSprite';
 import { isSubagentAgent, type AgentState } from '../../types/agent';
-import type { AssetManifest, MapConfig, BuildingPosition, NpcPlacement } from '../../editor/types/map';
+import type { AssetManifest, MapConfig, BuildingPosition, NpcPlacement } from '../data/map-types';
 import { SERVER_URL as API_BASE } from '../../config';
 import { getActiveTheme, rebaseSavedScale } from '../themes/registry';
 import { sceneRenderScale } from '../dpr';
