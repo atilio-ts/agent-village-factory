@@ -4,44 +4,11 @@ export const MAP_SCHEMA_VERSION = 1;
 
 export const TILE_SIZE = 64;
 
-export type UnitType = 'warrior' | 'archer' | 'pawn' | 'tnt' | 'torch';
-export type UnitColor = 'blue' | 'red' | 'black' | 'yellow' | 'purple';
-
-export interface NpcPlacement {
-  id: string;
-  unit: UnitType;
-  color: UnitColor;
-  x: number;
-  y: number;
-  scale: number;
-  wanderRadius: number;
-}
-
 export interface MapSettings {
   heroScale: number;
   /** Asset theme the map was authored against. Optional — absent value
    * falls back to the default theme. */
   theme?: string;
-}
-
-export interface NpcSpriteManifest {
-  unit: UnitType;
-  color: UnitColor;
-  idleKey: string;
-  runKey: string;
-  idlePath: string;
-  runPath: string;
-  idleFrames: number;
-  runFrames: number;
-  frameWidth: number;
-  frameHeight: number;
-  /** Optional explicit frame indices for the idle animation — used by
-   * themes (e.g. Tiny Swords CC0) whose sheets combine multiple
-   * animations on different rows. When absent, frames 0..idleFrames-1
-   * are assumed contiguous. */
-  idleFrameIndices?: number[];
-  /** Same for the run animation. */
-  runFrameIndices?: number[];
 }
 
 export interface SlotInfo {
@@ -108,7 +75,6 @@ export interface MapConfig {
   decorations: DecorationInstance[];
   paths: PathSegment[];
   buildings: BuildingPosition[];
-  npcs: NpcPlacement[];
   spawn?: SpawnPoint;
   settings: MapSettings;
   meta: {
@@ -174,5 +140,4 @@ export interface AssetManifest {
   tilesets: TilesetManifest[];
   decorations: DecorationManifest[];
   protectedBuildings: ProtectedBuildingManifest[];
-  npcSprites: NpcSpriteManifest[];
 }

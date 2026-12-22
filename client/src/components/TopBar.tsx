@@ -27,23 +27,9 @@ export function TopBar({ agents, connected, notifications }: TopBarProps) {
   const completed = agents.filter((a) => a.status === 'completed').length;
   const errors = agents.filter((a) => a.status === 'error').length;
 
-  const [nightOn, setNightOn] = useState(false);
-  const [rainOn, setRainOn] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [ctxOpen, setCtxOpen] = useState(false);
   const hamburgerRef = useRef<HTMLButtonElement>(null);
-
-  const toggleNight = () => {
-    const next = !nightOn;
-    setNightOn(next);
-    eventBridge.emit('effect:night:toggle', next);
-  };
-
-  const toggleRain = () => {
-    const next = !rainOn;
-    setRainOn(next);
-    eventBridge.emit('effect:rain:toggle', next);
-  };
 
   const closeMenu = () => {
     setMenuOpen(false);
@@ -141,20 +127,6 @@ export function TopBar({ agents, connected, notifications }: TopBarProps) {
               onActivate={notifications.onActivate}
               onClear={notifications.onClear}
             />
-            <button
-              className={`topbar-effect-btn ${nightOn ? 'active' : ''}`}
-              onClick={toggleNight}
-              title={nightOn ? 'Day mode' : 'Night mode'}
-            >
-              {nightOn ? '\u{1F319}' : '\u{2600}\u{FE0F}'}
-            </button>
-            <button
-              className={`topbar-effect-btn ${rainOn ? 'active' : ''}`}
-              onClick={toggleRain}
-              title={rainOn ? 'Stop rain' : 'Start rain'}
-            >
-              {'\u{1F327}\u{FE0F}'}
-            </button>
             <button
               className="topbar-effect-btn"
               onClick={() => eventBridge.emit('settings:open')}

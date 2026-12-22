@@ -7,9 +7,8 @@ import { BUILDING_DEFS, VILLAGE_GATE, WORLD_WIDTH, WORLD_HEIGHT, getBuildingForA
 import { renderMapConfig } from '../terrain/MapConfigRenderer';
 import { ensureAssetsLoaded } from '../data/asset-loader';
 import { buildRoadNetworkFromPaths } from '../data/road-network';
-import { NpcSprite } from '../entities/NpcSprite';
 import { isSubagentAgent, type AgentState } from '../../types/agent';
-import type { AssetManifest, MapConfig, BuildingPosition, NpcPlacement } from '../data/map-types';
+import type { AssetManifest, MapConfig, BuildingPosition } from '../data/map-types';
 import villageMap from '../data/village-map.json';
 import assetManifest from '../data/asset-manifest.json';
 import { getActiveTheme, rebaseSavedScale } from '../themes/registry';
@@ -49,18 +48,6 @@ export class VillageScene extends Phaser.Scene {
   private heroBuildingMap = new Map<string, string>();
 
   /** Atmospheric effects */
-  private nightOverlay: Phaser.GameObjects.Graphics | null = null;
-  private rainEmitter: Phaser.GameObjects.Particles.ParticleEmitter | null = null;
-  private rainEmitZone: Phaser.Geom.Rectangle | null = null;
-  private rainSplashEmitter: Phaser.GameObjects.Particles.ParticleEmitter | null = null;
-  private rainSplashZone: Phaser.Geom.Rectangle | null = null;
-  private rainDarkenOverlay: Phaser.GameObjects.Graphics | null = null;
-  private lightningTimer: Phaser.Time.TimerEvent | null = null;
-  private onNightToggle: ((on: unknown) => void) | null = null;
-  private onRainToggle: ((on: unknown) => void) | null = null;
-
-  /** Decorative NPCs placed via the map editor. */
-  private editorNpcs: NpcSprite[] = [];
 
   /** Latest agent state per id — child counts and parent lookups read from here. */
   private agentsById = new Map<string, AgentState>();
@@ -182,135 +169,6 @@ export class VillageScene extends Phaser.Scene {
       }
     });
 
-    // --- Night overlay ---
-    this.nightOverlay = this.add.graphics();
-    this.nightOverlay.fillStyle(0x000040, 0.35);
-    // Pad beyond world bounds so the overlay still covers the screen when the
-    // camera is zoomed out far enough to see past the map edges.
-    this.nightOverlay.fillRect(-WORLD_WIDTH, -WORLD_HEIGHT, WORLD_WIDTH * 3, WORLD_HEIGHT * 3);
-    // Depth must exceed the maximum Y-sorted sprite depth (~WORLD_HEIGHT) so
-     // buildings and decorations placed near the bottom of the map stay covered.
-    this.nightOverlay.setDepth(5000);
-    this.nightOverlay.setVisible(false);
-
-    this.onNightToggle = (on: unknown) => {
-      try { if (!this.sys.isActive()) return; } catch { return; }
-      this.nightOverlay?.setVisible(on as boolean);
-    };
-    eventBridge.on('effect:night:toggle', this.onNightToggle);
-
-    // --- Rain particle emitter ---
-    // Short thin raindrop texture with a soft gradient — small streaks feel
-    // more natural than long lines.
-    if (!this.textures.exists('raindrop')) {
-      const canvasTex = this.textures.createCanvas('raindrop', 2, 7);
-      if (canvasTex) {
-        const ctx = canvasTex.getContext();
-        const grad = ctx.createLinearGradient(0, 0, 0, 7);
-        grad.addColorStop(0, 'rgba(210, 225, 245, 0.0)');
-        grad.addColorStop(0.5, 'rgba(210, 225, 245, 0.7)');
-        grad.addColorStop(1, 'rgba(230, 240, 255, 0.9)');
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, 2, 7);
-        canvasTex.refresh();
-      }
-    }
-
-    // Ground splash texture — small bright dot that fades out
-    if (!this.textures.exists('rainsplash')) {
-      const splashTex = this.textures.createCanvas('rainsplash', 6, 6);
-      if (splashTex) {
-        const ctx = splashTex.getContext();
-        const g = ctx.createRadialGradient(3, 3, 0, 3, 3, 3);
-        g.addColorStop(0, 'rgba(220, 235, 255, 0.9)');
-        g.addColorStop(1, 'rgba(220, 235, 255, 0.0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, 6, 6);
-        splashTex.refresh();
-      }
-    }
-
-    // Emit above the current camera worldView; the Rectangle object is mutated
-    // each frame so the rain always covers whatever portion of the map the
-    // player is looking at (rain stays in world space, but tracks the camera).
-    this.rainEmitZone = new Phaser.Geom.Rectangle(0, 0, WORLD_WIDTH, 1);
-    // Drops fall across the entire viewport — lifespan calibrated to cover the
-    // full visible height at typical zoom without dying prematurely.
-    this.rainEmitter = this.add.particles(0, 0, 'raindrop', {
-      emitZone: { source: this.rainEmitZone as unknown as Phaser.Types.GameObjects.Particles.RandomZoneSource, type: 'random' },
-      speedY: { min: 650, max: 900 },
-      speedX: { min: 70, max: 130 },
-      lifespan: 2500,
-      alpha: { start: 0.8, end: 0.7 },
-      scale: { min: 0.7, max: 1.1 },
-      rotate: 8,
-      quantity: 7,
-      frequency: 10,
-      emitting: false,
-    });
-    this.rainEmitter.setDepth(5001);
-
-    // Ground splashes — short-lived puffs emitted across the viewport floor.
-    this.rainSplashZone = new Phaser.Geom.Rectangle(0, 0, WORLD_WIDTH, 1);
-    this.rainSplashEmitter = this.add.particles(0, 0, 'rainsplash', {
-      emitZone: { source: this.rainSplashZone as unknown as Phaser.Types.GameObjects.Particles.RandomZoneSource, type: 'random' },
-      speedY: { min: -30, max: -10 },
-      lifespan: 350,
-      alpha: { start: 0.6, end: 0 },
-      scale: { start: 0.4, end: 1.1 },
-      quantity: 2,
-      frequency: 45,
-      emitting: false,
-    });
-    this.rainSplashEmitter.setDepth(5000);
-
-    // Storm darkening overlay — activates with rain, independent from night mode.
-    this.rainDarkenOverlay = this.add.graphics();
-    this.rainDarkenOverlay.fillStyle(0x1a2a3a, 0.30);
-    this.rainDarkenOverlay.fillRect(-WORLD_WIDTH, -WORLD_HEIGHT, WORLD_WIDTH * 3, WORLD_HEIGHT * 3);
-    this.rainDarkenOverlay.setDepth(4997);
-    this.rainDarkenOverlay.setVisible(false);
-
-    // Keep emit zones aligned with the current camera worldView, but clamped
-    // to the world bounds so rain doesn't fall outside the map when zoomed out.
-    this.events.on('update', () => {
-      if (this.rainEmitZone !== null) {
-        const view = this.cameras.main.worldView;
-        const margin = 80;
-        // Drops drift right (~speedX.max * lifespan) after spawn — pull xEnd
-        // back so drifted drops still die inside the world bounds.
-        const driftCompensation = 325;
-        const xStart = Math.max(0, view.x - margin);
-        const xEnd = Math.min(WORLD_WIDTH - driftCompensation, view.x + view.width + margin);
-        this.rainEmitZone.setTo(xStart, view.y - margin, Math.max(0, xEnd - xStart), 1);
-      }
-      if (this.rainSplashZone !== null) {
-        const view = this.cameras.main.worldView;
-        const bandTop = view.y + view.height * 0.72;
-        const bandHeight = view.height * 0.26;
-        const xStart = Math.max(0, view.x);
-        const xEnd = Math.min(WORLD_WIDTH, view.x + view.width);
-        this.rainSplashZone.setTo(xStart, bandTop, Math.max(0, xEnd - xStart), bandHeight);
-      }
-    });
-
-    this.onRainToggle = (on: unknown) => {
-      try { if (!this.sys.isActive()) return; } catch { return; }
-      if (on as boolean) {
-        this.rainEmitter?.start();
-        this.rainSplashEmitter?.start();
-        this.rainDarkenOverlay?.setVisible(true);
-        this.scheduleLightning();
-      } else {
-        this.rainEmitter?.stop();
-        this.rainSplashEmitter?.stop();
-        this.rainDarkenOverlay?.setVisible(false);
-        this.lightningTimer?.remove();
-        this.lightningTimer = null;
-      }
-    };
-    eventBridge.on('effect:rain:toggle', this.onRainToggle);
-
     // Display preferences (context bars) pushed by React.
     this.onSettingsUpdated = (settings: unknown) => {
       try { if (!this.sys.isActive()) return; } catch { return; }
@@ -361,14 +219,6 @@ export class VillageScene extends Phaser.Scene {
         eventBridge.off('agents:updated', this.onAgentsUpdated);
         this.onAgentsUpdated = null;
       }
-      if (this.onNightToggle !== null) {
-        eventBridge.off('effect:night:toggle', this.onNightToggle);
-        this.onNightToggle = null;
-      }
-      if (this.onRainToggle !== null) {
-        eventBridge.off('effect:rain:toggle', this.onRainToggle);
-        this.onRainToggle = null;
-      }
       if (this.onCameraFollow !== null) {
         eventBridge.off('camera:follow', this.onCameraFollow);
         this.onCameraFollow = null;
@@ -386,8 +236,6 @@ export class VillageScene extends Phaser.Scene {
         this.onSettingsUpdated = null;
       }
       this.agentsById.clear();
-      this.lightningTimer?.remove();
-      this.lightningTimer = null;
       for (const hero of this.heroes.values()) {
         hero.destroy();
       }
@@ -395,8 +243,6 @@ export class VillageScene extends Phaser.Scene {
       this.buildings = [];
       this.buildingSlots.clear();
       this.heroBuildingMap.clear();
-      for (const npc of this.editorNpcs) npc.destroy();
-      this.editorNpcs = [];
     };
     this.events.on('shutdown', cleanup);
     this.events.on('destroy', cleanup);
@@ -420,7 +266,6 @@ export class VillageScene extends Phaser.Scene {
     this.heroSpawn = mapConfig.spawn
       ? { x: mapConfig.spawn.x, y: mapConfig.spawn.y }
       : { x: VILLAGE_GATE.x, y: VILLAGE_GATE.y };
-    if (mapConfig.npcs.length > 0) this.spawnEditorNpcs(mapConfig.npcs);
 
     // Buildings are now spawned — process any buffered agent updates
     this.buildingsReady = true;
@@ -470,30 +315,6 @@ export class VillageScene extends Phaser.Scene {
     return Math.max(cam.width / WORLD_WIDTH, cam.height / WORLD_HEIGHT);
   }
 
-  /** Queue the next lightning strike at a random interval while rain is on. */
-  private scheduleLightning(): void {
-    this.lightningTimer?.remove();
-    const delay = Phaser.Math.Between(5000, 13000);
-    this.lightningTimer = this.time.delayedCall(delay, () => {
-      this.triggerLightning();
-      // Reschedule only if rain is still active.
-      if (this.rainDarkenOverlay?.visible === true) this.scheduleLightning();
-    });
-  }
-
-  /** Fire a bright camera flash, occasionally followed by a dimmer afterflash. */
-  private triggerLightning(): void {
-    try { if (!this.sys.isActive()) return; } catch { return; }
-    const cam = this.cameras.main;
-    cam.flash(140, 225, 232, 255, true);
-    if (Math.random() < 0.55) {
-      this.time.delayedCall(180, () => {
-        try { if (!this.sys.isActive()) return; } catch { return; }
-        cam.flash(90, 200, 215, 255, true);
-      });
-    }
-  }
-
   private spawnBuildings(overrides: BuildingPosition[] | null): void {
     for (const def of BUILDING_DEFS) {
       const override = overrides?.find((p) => p.id === def.id);
@@ -501,22 +322,6 @@ export class VillageScene extends Phaser.Scene {
         ? { ...def, x: override.x, y: override.y }
         : def;
       this.buildings.push(new Building(this, resolved));
-    }
-  }
-
-  private spawnEditorNpcs(npcs: NpcPlacement[]): void {
-    for (const npc of npcs) {
-      const sprite = new NpcSprite(
-        this,
-        npc.unit,
-        npc.color,
-        npc.x,
-        npc.y,
-        npc.wanderRadius,
-        Math.floor(Math.random() * 10000),
-        rebaseSavedScale(npc.scale),
-      );
-      this.editorNpcs.push(sprite);
     }
   }
 
