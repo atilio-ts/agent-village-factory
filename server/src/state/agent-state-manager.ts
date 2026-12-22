@@ -835,7 +835,6 @@ export class AgentStateManager {
     skill.loads += 1;
     skill.loadTokens += estimateTokens(load.chars);
     if (event.timestamp > skill.lastUsedAt) skill.lastUsedAt = event.timestamp;
-    if (agent.source !== 'claude') agent.activeSkill = name;
     return true;
   }
 

@@ -22,15 +22,6 @@ export const WORLD_WIDTH = 2800;
 export const WORLD_HEIGHT = 1800;
 
 /**
- * Main village clear-zone (no forest inside here). Forest fills everything
- * outside this ellipse, with a secondary clearing around the NPC hamlet.
- */
-export const CITY_CLEAR = { x: 1400, y: 780, rx: 520, ry: 420 };
-
-/** Plaza/fountain anchor — drives road hub & heroes' visual centre. */
-export const PLAZA = { x: 1320, y: 790 };
-
-/**
  * Organic, non-symmetric placement of the 8 functional buildings. Kept tight
  * (≈700×550 spread) so the whole interactive map is readable without zoom-out.
  */
@@ -47,12 +38,6 @@ export const BUILDING_DEFS: BuildingDef[] = [
 
 /** South gate — where heroes first spawn before walking into the village. */
 export const VILLAGE_GATE = { x: 1400, y: 1130 };
-
-/**
- * Small purple NPC village tucked into the NE forest, visually separated
- * from the main village by a strip of woods.
- */
-export const NPC_VILLAGE = { x: 2420, y: 1430, radius: 180 };
 
 export function getBuildingForActivity(activity: AgentActivity): BuildingDef {
   const building = BUILDING_DEFS.find((b) => b.activity === activity);

@@ -46,6 +46,3 @@ CLAUDE.local.md
 docs/superpowers/
 docs/plans/
 
-# User map slots (template.json is shipped; slots are per-user state)
-server/data/maps/slot-*.json
-server/data/maps/active-slot.json

@@ -5,10 +5,6 @@ const THEMES: Record<ThemeId, ThemeManifest> = {
   'tiny-swords-cc0': tinySwordsCc0Theme,
 };
 
-export function getActiveThemeId(): ThemeId {
-  return 'tiny-swords-cc0';
-}
-
 export function getActiveTheme(): ThemeManifest {
   return THEMES['tiny-swords-cc0'];
 }

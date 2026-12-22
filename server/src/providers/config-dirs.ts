@@ -8,7 +8,7 @@ export interface DiscoveryEnvironment {
 }
 
 /** Keep display paths, but visit a directory only once even if a profile is a symlink. */
-export async function existingConfigDirs(candidates: readonly string[], subdir?: string): Promise<string[]> {
+async function existingConfigDirs(candidates: readonly string[], subdir?: string): Promise<string[]> {
   const seen = new Set<string>();
   const dirs: string[] = [];
   for (const dir of candidates) {

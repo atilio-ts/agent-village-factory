@@ -10,5 +10,4 @@ function resolveHost(): string {
 
 const host = resolveHost();
 
-export const SERVER_URL = import.meta.env.VITE_SERVER_URL ?? `http://${host}:4444`;
 export const WS_URL = import.meta.env.VITE_WS_URL ?? `ws://${host}:4444/ws`;

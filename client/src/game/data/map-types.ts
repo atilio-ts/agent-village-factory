@@ -1,7 +1,5 @@
 /** Data model of the village map in village-map.json. */
 
-export const MAP_SCHEMA_VERSION = 1;
-
 export const TILE_SIZE = 64;
 
 export interface MapSettings {
@@ -9,14 +7,6 @@ export interface MapSettings {
   /** Asset theme the map was authored against. Optional — absent value
    * falls back to the default theme. */
   theme?: string;
-}
-
-export interface SlotInfo {
-  slot: number;
-  name: string;
-  updatedAt: number | null;
-  isEmpty: boolean;
-  isActive: boolean;
 }
 
 export interface TileRef {

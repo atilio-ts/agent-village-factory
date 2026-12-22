@@ -79,7 +79,7 @@ export async function ensureAssetsLoaded(
   });
 }
 
-export function registerAnimations(scene: Phaser.Scene, manifest: AssetManifest): void {
+function registerAnimations(scene: Phaser.Scene, manifest: AssetManifest): void {
   for (const deco of manifest.decorations) {
     if (deco.animations === undefined) continue;
     if (!scene.textures.exists(deco.key)) continue;
