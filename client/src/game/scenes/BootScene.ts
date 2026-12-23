@@ -5,10 +5,14 @@ import { addCrispText } from '../text';
 import {
   AURA, CRITTER_SHEET, CRITTER_SIZE, FRAME_H, FRAME_W, PERSON_ROLES, STATIC_IMAGES, charSheetPath, charTextureKey,
 } from '../themes/village16';
+import { LOCAL_DIR, buildRoleSheet, localArt, setAvatarUrl, type PackCell, type Pixels } from '../themes/localArt';
+import type { PersonRole } from '../data/roles';
 import { groupMissingByCategory } from '../data/asset-diagnostics';
 import { sceneRenderScale } from '../dpr';
 
 
+
+const PACK_PREFIX = 'pack:';
 
 export class BootScene extends Phaser.Scene {
   private statusText!: Phaser.GameObjects.Text;
@@ -23,7 +27,9 @@ export class BootScene extends Phaser.Scene {
   preload(): void {
     setStartupStatus('Loading village assets…');
     this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, (file: Phaser.Loader.File) => {
-      this.missingAssets.push(file.src);
+      // A broken optional pack only falls back to the bundled art.
+      if (file.key.startsWith(PACK_PREFIX)) console.warn(`[art] optional pack file missing: ${file.src}`);
+      else this.missingAssets.push(file.src);
     });
 
     // Logo shown on the loading screen + reused by the React TopBar
@@ -35,9 +41,54 @@ export class BootScene extends Phaser.Scene {
     }
     this.load.spritesheet(CRITTER_SHEET.key, CRITTER_SHEET.path, { frameWidth: CRITTER_SIZE, frameHeight: CRITTER_SIZE });
     this.load.spritesheet(AURA.key, AURA.path, { frameWidth: AURA.frameWidth, frameHeight: AURA.frameHeight });
+    const pack = localArt();
+    for (const sheet of new Set(Object.values(pack?.roles ?? {}).map((c) => c.sheet))) {
+      this.load.image(PACK_PREFIX + sheet, `${LOCAL_DIR}/${encodeURIComponent(sheet)}`);
+    }
+  }
+
+  /** Swap in the optional pack's characters, re-laid in the bundled sheet layout; any failure keeps the bundled art. */
+  private applyLocalArt(): void {
+    const pack = localArt();
+    if (pack === null) return;
+    const read = (key: string): Pixels | null => {
+      if (!this.textures.exists(key)) return null;
+      const img = this.textures.get(key).getSourceImage() as CanvasImageSource & { width: number; height: number };
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext('2d');
+      if (ctx === null || img.width === 0 || img.height === 0) return null;
+      ctx.drawImage(img, 0, 0);
+      return { width: img.width, height: img.height, data: ctx.getImageData(0, 0, img.width, img.height).data };
+    };
+    const sheets = new Map<string, Pixels | null>();
+    for (const [role, cell] of Object.entries(pack.roles) as [PersonRole, PackCell][]) {
+      try {
+        if (!sheets.has(cell.sheet)) sheets.set(cell.sheet, read(PACK_PREFIX + cell.sheet));
+        const source = sheets.get(cell.sheet);
+        const base = read(charTextureKey(role));
+        if (source === null || source === undefined || base === null) continue;
+        const sheet = buildRoleSheet(role, source, cell, pack, base);
+        const canvas = document.createElement('canvas');
+        canvas.width = sheet.width;
+        canvas.height = sheet.height;
+        const ctx = canvas.getContext('2d');
+        if (ctx === null) continue;
+        ctx.putImageData(new ImageData(sheet.data, sheet.width, sheet.height), 0, 0);
+        this.textures.remove(charTextureKey(role));
+        // addSpriteSheet takes any image source; its type only lists HTMLImageElement.
+        this.textures.addSpriteSheet(charTextureKey(role), canvas as unknown as HTMLImageElement, { frameWidth: FRAME_W, frameHeight: FRAME_H });
+        setAvatarUrl(role, canvas.toDataURL());
+      } catch (error) {
+        console.warn(`[art] keeping the bundled ${role}:`, error);
+      }
+    }
+    for (const sheet of sheets.keys()) this.textures.remove(PACK_PREFIX + sheet);
   }
 
   create(): void {
+    this.applyLocalArt();
     this.cameras.main.setBackgroundColor('#1a1a2e');
 
     // The canvas backing store is at physical pixels (see dpr.ts). Lay the

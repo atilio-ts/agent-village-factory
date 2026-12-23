@@ -1,5 +1,6 @@
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { lookForAgent } from '../game/data/roles';
+import { avatarUrl } from '../game/themes/localArt';
 import {
   CRITTERS, CRITTER_SHEET, CRITTER_SIZE, FRAME_H, FRAME_W, ROWS_PER_COLOR, SHEET_COLS, charSheetPath, colorBlock,
 } from '../game/themes/village16';
@@ -35,7 +36,7 @@ export function avatarCrop(agent: AgentState): { url: string; sheetW: number; sh
   }
   const blocks = look.role === 'king' ? 1 : HERO_COLORS.length;
   return {
-    url: `/${charSheetPath(look.role)}`,
+    url: avatarUrl(look.role) ?? `/${charSheetPath(look.role)}`,
     sheetW: SHEET_COLS * FRAME_W,
     sheetH: blocks * ROWS_PER_COLOR * FRAME_H,
     x: 0,

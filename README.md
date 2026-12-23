@@ -113,7 +113,7 @@ ln -s "$PWD/bin/agentquest" ~/.local/bin/agentquest
 
 After the symlink you can run `agentquest` (alias of `bun start`) and `agentquest update` (alias of `git pull --ff-only && bun install`) from anywhere.
 
-Agent Quest ships with a bundled CC0 pixel-art sprite pack (under `client/public/assets/themes/tiny-swords-cc0/`), so there's nothing else to download.
+The village ships with a bundled CC0 16 px art set (under `client/public/assets/themes/village16/`), so there's nothing else to download. A nicer character pack can be added by hand, see [Optional art pack](#optional-art-pack).
 
 ### One-line install (macOS only)
 
@@ -210,16 +210,37 @@ For installed end-user copies that follow `main`, `agentquest update` runs the e
 
 ### Missing assets
 
-If you accidentally delete or move files under `client/public/assets/themes/tiny-swords-cc0/` (hero spritesheets, building PNGs, terrain, decorations), Agent Quest will tell you:
+If you accidentally delete or move files under `client/public/assets/themes/village16/` (village map, character sheets, critters, effects), the app will tell you:
 
-- The **main app** blocks at boot with a screen that lists the missing files grouped by category (hero / building / terrain / decoration) and suggests a restore command.
+- The **main app** blocks at boot with a screen that lists the missing files grouped by category (characters / village / logo) and suggests a restore command.
 - Run `bun run check:assets` any time to verify the whole bundled pack ahead of starting the app. Exits non-zero with a detailed list if anything is missing — good for CI or pre-commit.
 
 Restore with:
 
 ```bash
-git checkout -- client/public/assets/themes/tiny-swords-cc0/
+git checkout -- client/public/assets/themes/
 ```
+
+### Optional art pack
+
+The bundled characters are recolors of one CC0 base sprite. If you own the [Top-Down RPG NPC Pack](https://vectoraith.itch.io/top-down-rpg-npc-sprite-pack) by VectoRaith (16×32, 4 directions × 3 frames), the village can use it instead. Its license does not allow redistribution, so it never goes in the repo:
+
+1. Copy the pack's PNG sheets into `client/public/assets/local/vectoraith/` (ignored by git).
+2. Add `village16.json` next to them, saying which character plays each role. A character is a cell of `framesPerDirection` frames across by 4 direction rows down, so `col` and `row` count those cells, not frames: in a 144×256 sheet with 3 frames per direction, `col: 2, row: 1` is the character whose top-left pixel is at (96, 128).
+
+```json
+{
+  "framesPerDirection": 3,
+  "directions": { "down": 0, "left": 1, "right": 2, "up": 3 },
+  "walk": [0, 1, 2, 1],
+  "roles": {
+    "king": { "sheet": "royalty.png", "col": 0, "row": 0 },
+    "knight": { "sheet": "guards.png", "col": 1, "row": 0 }
+  }
+}
+```
+
+Roles are `king`, `knight`, `carpenter`, `blacksmith`, `scribe`, `guard`, `herald` and `peasant`; any role left out keeps the bundled sprite. Check the direction order against your sheets. The pack has no project colors, so each character gets a small colored mark at its feet. Reload the page to pick up changes; a missing or invalid file only falls back to the bundled art (the browser console says why). Vite copies the folder into `client/dist` when you build, so never publish or share `client/dist` with the pack installed.
 
 ## LAN access (view from your phone / iPad)
 
@@ -285,7 +306,7 @@ If Agent Quest makes your agents feel a little more alive, a beer is always welc
 
 ## Credits
 
-- Sprites, tiles, and decorations: [Tiny Swords](https://pixelfrog-assets.itch.io/tiny-swords) by Pixel Frog — licensed [CC0 1.0 Universal](client/public/assets/themes/tiny-swords-cc0/LICENSE.txt) (public domain dedication). Bundled under `client/public/assets/themes/tiny-swords-cc0/`.
+- Village, buildings and base character: [Zelda-like tilesets and sprites](https://opengameart.org/content/zelda-like-tilesets-and-sprites) by ArMM1998, CC0. Recolors, signs, props and critters drawn for this project are CC0 too. Bundled under `client/public/assets/themes/village16/` ([credits](client/public/assets/themes/village16/CREDITS.md)).
 
 ## License
 
