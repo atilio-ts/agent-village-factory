@@ -110,6 +110,7 @@ export class HeroSprite {
   private _y: number;
   private moveTween: Phaser.Tweens.Tween | null = null;
   private waitingTween: Phaser.Tweens.Tween | null = null;
+  private isActive = false;
   private errorTimer: Phaser.Time.TimerEvent | null = null;
   private idleKey: string;
   private runKey: string;
@@ -359,8 +360,14 @@ export class HeroSprite {
     this.refreshActivityVisual();
   }
 
+  /** True while the hero works, walks or shows a recent error, so the scene must keep drawing. */
+  get isBusy(): boolean {
+    return this.isActive || this.moveTween !== null || this.errorTimer !== null;
+  }
+
   /** Apply status-driven overlays (e.g. 'waiting' pulses gold). */
   setStatus(status: AgentState['status']): void {
+    this.isActive = status === 'active';
     const wantsWaiting = status === 'waiting';
     if (wantsWaiting && !this.isWaiting) {
       this.isWaiting = true;

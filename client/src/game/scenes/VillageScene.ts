@@ -68,6 +68,10 @@ export class VillageScene extends Phaser.Scene {
   /** True once bootstrapWorld() has finished spawning buildings. */
   private buildingsReady = false;
 
+  /** True after the first full frame of the village; the loop may sleep from then on. */
+  private villageReady = false;
+  private framesBeforeSleep = 0;
+
   /** Agent updates received before buildings were ready — replayed once ready. */
   private pendingAgentUpdate: AgentState[] | null = null;
 
@@ -101,6 +105,7 @@ export class VillageScene extends Phaser.Scene {
     // the zoom change keeps the map anchored in the middle of the new
     // viewport instead of drifting to the top-left.
     this.scale.on('resize', (gameSize: Phaser.Structs.Size) => {
+      this.wakeLoop();
       this.cameras.main.setViewport(0, 0, gameSize.width, gameSize.height);
       this.fitCamera();
       this.cameras.main.centerToBounds();
@@ -170,8 +175,11 @@ export class VillageScene extends Phaser.Scene {
       }
     });
 
+    this.sleepWhenIdle();
+
     // Display preferences (context bars) pushed by React.
     this.onSettingsUpdated = (settings: unknown) => {
+      this.wakeLoop();
       try { if (!this.sys.isActive()) return; } catch { return; }
       if (typeof settings !== 'object' || settings === null) return;
       const s = settings as { showContextBars?: unknown };
@@ -182,6 +190,7 @@ export class VillageScene extends Phaser.Scene {
 
     // Listen for agent updates from React
     this.onAgentsUpdated = (agents: unknown) => {
+      this.wakeLoop();
       try { if (!this.sys.isActive()) return; } catch { return; }
       this.handleAgentUpdate(agents as AgentState[]);
     };
@@ -189,6 +198,7 @@ export class VillageScene extends Phaser.Scene {
 
     // Pan the camera to a hero when an agent is selected from the UI.
     this.onCameraFollow = (agentId: unknown) => {
+      this.wakeLoop();
       if (typeof agentId !== 'string') return;
       try { if (!this.sys.isActive()) return; } catch { return; }
       const hero = this.heroes.get(agentId);
@@ -199,6 +209,7 @@ export class VillageScene extends Phaser.Scene {
 
     // Apply outline/tint to the selected hero whenever selection changes.
     this.onSelectionChanged = (agentId: unknown) => {
+      this.wakeLoop();
       const selectedId = typeof agentId === 'string' ? agentId : null;
       for (const [id, hero] of this.heroes) {
         hero.setSelected(id === selectedId);
@@ -278,6 +289,7 @@ export class VillageScene extends Phaser.Scene {
     // Assets and terrain are ready; keep covering the canvas until its first
     // complete frame has been rendered (create() runs before the async map load).
     const onRendered = () => {
+      this.villageReady = true;
       dismissStartupLoader();
       eventBridge.emit('village:ready');
     };
@@ -285,6 +297,43 @@ export class VillageScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.game.events.off(Phaser.Core.Events.POST_RENDER, onRendered);
     });
+  }
+
+  /** Stop the game loop after a frame in which nothing works, walks or is dragged; wakeLoop restarts it. */
+  private sleepWhenIdle(): void {
+    const canvas = this.game.canvas;
+    const wake = () => this.wakeLoop();
+    for (const type of ['pointerdown', 'pointermove', 'wheel'] as const) {
+      canvas.addEventListener(type, wake, { passive: true });
+    }
+    const onPostRender = () => {
+      if (!this.villageReady) return;
+      if (this.framesBeforeSleep > 0) {
+        this.framesBeforeSleep--;
+        return;
+      }
+      const busy = this.input.activePointer.isDown
+        || this.cameras.main.panEffect.isRunning
+        || [...this.heroes.values()].some((hero) => hero.isBusy);
+      if (!busy) this.game.loop.sleep();
+    };
+    this.game.events.on(Phaser.Core.Events.POST_RENDER, onPostRender);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.game.events.off(Phaser.Core.Events.POST_RENDER, onPostRender);
+      for (const type of ['pointerdown', 'pointermove', 'wheel'] as const) {
+        canvas.removeEventListener(type, wake);
+      }
+    });
+  }
+
+  private wakeLoop(): void {
+    // Callers wake before applying their change, so draw a couple of frames after it.
+    this.framesBeforeSleep = 2;
+    const loop = this.game.loop;
+    if (loop.running) return;
+    // Without the reset the first step after a long sleep gets a huge delta.
+    loop.resetDelta();
+    loop.wake();
   }
 
   /** Calculate zoom so the village area (~1100×700 centred at 1400,780) fills the viewport. */

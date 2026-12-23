@@ -52,6 +52,7 @@ export function PhaserGame() {
       resizeObserver.disconnect();
       dprQuery?.removeEventListener('change', onDprChange);
       game.destroy(true);
+      game.loop.wake(); // destroy runs on the next step, which a sleeping loop never takes
       gameRef.current = null;
     };
   }, []);
