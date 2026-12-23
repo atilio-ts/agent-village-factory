@@ -306,7 +306,7 @@ If Agent Quest makes your agents feel a little more alive, a beer is always welc
 
 ## Credits
 
-- Village, buildings and base character: [Zelda-like tilesets and sprites](https://opengameart.org/content/zelda-like-tilesets-and-sprites) by ArMM1998, CC0. Recolors, signs, props and critters drawn for this project are CC0 too. Bundled under `client/public/assets/themes/village16/` ([credits](client/public/assets/themes/village16/CREDITS.md)).
+- Village, buildings and base character: [Zelda-like tilesets and sprites](https://opengameart.org/content/zelda-like-tilesets-and-sprites) by ArMM1998, CC0. Recolors, signs, props and critters drawn for this project are CC0 too. Bundled under `client/public/assets/themes/village16/` ([credits](client/public/assets/themes/village16/CREDITS.md)) and rebuilt with [`tools/art`](tools/art/README.md).
 
 ## License
 

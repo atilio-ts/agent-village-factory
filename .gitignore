@@ -49,3 +49,6 @@ docs/plans/
 
 # Optional paid art packs, copied by hand (see README)
 client/public/assets/local/
+
+# Art build environment
+tools/art/.venv/
