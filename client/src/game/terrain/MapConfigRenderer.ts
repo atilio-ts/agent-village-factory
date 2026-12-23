@@ -97,7 +97,7 @@ function drawPath(
   const style = PATH_STYLES[path.style];
   if (path.points.length < 2) return;
 
-  const g = scene.add.graphics();
+  const g = scene.add.graphics({ miterLimit: 1 }); // beveled joins, as before Phaser 4.3
   // outer stroke (shadow)
   g.lineStyle(path.width + 6, style.stroke, style.strokeAlpha * 0.5);
   drawPolyline(g, path.points);
