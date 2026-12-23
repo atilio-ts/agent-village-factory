@@ -1,5 +1,5 @@
 import { isSubagentAgent, type AgentActivity, type AgentState, type HeroColor } from '../../types/agent';
-import type { BuildingId } from './building-layout';
+import { getBuildingForActivity, type BuildingId } from './building-layout';
 
 export type Profession = 'carpenter' | 'blacksmith' | 'scribe' | 'guard' | 'herald' | 'peasant';
 export type PersonRole = 'king' | 'knight' | Profession;
@@ -79,6 +79,31 @@ export function lookForAgent(agent: Pick<AgentState, 'id' | 'isSubagent' | 'dept
   }
   const role = hasOwn(PROFESSION_BY_TYPE, type) ? PROFESSION_BY_TYPE[type] : undefined;
   return { kind: 'person', role: role ?? 'peasant', color: agent.heroColor };
+}
+
+export interface Destination {
+  building: BuildingId;
+  /** Walk in and disappear at the door. */
+  inside: boolean;
+}
+
+/** Idle and finished agents rest in the tavern, waiting ones stand in the plaza, the rest go to work. */
+export function destinationFor(
+  agent: Pick<AgentState, 'status' | 'currentActivity'>,
+  look: HeroLook,
+  parentBuilding: BuildingId | undefined,
+): Destination {
+  if (agent.status === 'idle' || agent.status === 'completed' || agent.status === 'error') {
+    return { building: 'tavern', inside: true };
+  }
+  if (agent.status === 'waiting') return { building: 'plaza', inside: false };
+  if (look.kind === 'critter') {
+    // A critter still at work does not follow its parent into the tavern.
+    const follow = parentBuilding !== undefined && parentBuilding !== 'tavern' ? parentBuilding : undefined;
+    return { building: follow ?? getBuildingForActivity(agent.currentActivity), inside: false };
+  }
+  if (look.role === 'knight' || look.role === 'king') return { building: getBuildingForActivity(agent.currentActivity), inside: false };
+  return { building: PROFESSION_BUILDING[look.role], inside: false };
 }
 
 export function lookKey(look: HeroLook): string {

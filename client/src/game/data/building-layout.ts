@@ -23,7 +23,8 @@ const BUILDING_FOR_ACTIVITY: Record<AgentActivity, BuildingId> = {
   debugging: 'tower',
   reviewing: 'tower',
   git: 'stall',
-  idle: 'tavern',
+  // Status, not activity, sends agents to the tavern; an active knight between tools waits at the castle.
+  idle: 'castle',
 };
 
 export function getBuildingForActivity(activity: AgentActivity): BuildingId {

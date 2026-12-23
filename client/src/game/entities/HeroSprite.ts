@@ -79,6 +79,9 @@ export class HeroSprite {
   private isWaiting = false;
   private isErrorRecent = false;
   private errorTimer: Phaser.Time.TimerEvent | null = null;
+  /** Heading into a building: hide at the end of the walk. */
+  private inside = false;
+  private hidden = false;
   currentActivity: AgentActivity = 'idle';
 
   /** Grid base position, used for slot repositioning. */
@@ -110,7 +113,7 @@ export class HeroSprite {
 
   /** True while the hero works, walks or shows a recent error, so the scene must keep drawing. */
   get isBusy(): boolean {
-    return this.isActive || this.moveTween !== null || this.errorTimer !== null;
+    return this.isActive || this.moveTween !== null || (this.errorTimer !== null && !this.hidden);
   }
 
   setInteractiveForSelection(onClick: () => void): void {
@@ -128,6 +131,24 @@ export class HeroSprite {
       this.selection = this.scene.add.ellipse(this._x, this._y, 18, 7).setStrokeStyle(1, 0xffffff, 0.9);
       this.layoutAll();
     }
+  }
+
+  /** Rest inside (the tavern): the hero vanishes once it reaches the door and comes back out when it leaves. */
+  setInside(inside: boolean, alreadyThere = false): void {
+    this.inside = inside;
+    if (inside && alreadyThere && !this.hidden) this.setHidden(true);
+    if (!inside && this.hidden) this.setHidden(false);
+  }
+
+  get isHidden(): boolean {
+    return this.hidden;
+  }
+
+  private setHidden(hidden: boolean): void {
+    this.hidden = hidden;
+    if (hidden) this.sprite.disableInteractive();
+    else if (this.sprite.input) this.sprite.setInteractive();
+    this.layoutAll();
   }
 
   setActivity(activity: AgentActivity): void {
@@ -266,6 +287,10 @@ export class HeroSprite {
 
   private layoutAll(): void {
     const head = this.headY;
+    const visible = !this.hidden;
+    for (const part of [this.sprite, this.marker, this.anvil, this.aura, this.selection, this.contextTrack, this.contextFill]) {
+      part?.setVisible(visible);
+    }
     this.sprite.setPosition(this._x, this._y);
     this.selection?.setPosition(this._x, this._y);
     this.aura?.setPosition(this._x, this._y + 1);
@@ -305,6 +330,7 @@ export class HeroSprite {
     const next = path[0];
     if (next === undefined) {
       this.refreshPose();
+      if (this.inside && !this.hidden) this.setHidden(true);
       return;
     }
     const remaining = path.slice(1);

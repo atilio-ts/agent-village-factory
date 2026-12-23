@@ -3,10 +3,10 @@ import { dismissStartupLoader } from '../startupLoader';
 import { eventBridge } from '../EventBridge';
 import { HeroSprite } from '../entities/HeroSprite';
 import {
-  KING_SPOT, VILLAGE_GATE, WORLD_WIDTH, WORLD_HEIGHT, getBuildingDoor, getBuildingForActivity, type BuildingId,
+  KING_SPOT, VILLAGE_GATE, WORLD_WIDTH, WORLD_HEIGHT, getBuildingDoor, type BuildingId,
 } from '../data/building-layout';
 import type { AgentState } from '../../types/agent';
-import { PROFESSION_BUILDING, lookForAgent, lookKey, type HeroLook } from '../data/roles';
+import { destinationFor, lookForAgent, lookKey } from '../data/roles';
 import { charFrame, charTextureKey } from '../themes/village16';
 import { sceneRenderScale } from '../dpr';
 
@@ -24,6 +24,8 @@ function zoomAroundPointer(cam: Phaser.Cameras.Scene2D.Camera, sx: number, sy: n
 
 /** Hide agents idle for longer than this from the Phaser scene (kept in PartyBar). */
 const IDLE_HIDE_THRESHOLD_MS = 2 * 60 * 60 * 1000; // 2 hours
+/** Finished agents stay around this long, enough to watch them walk into the tavern. */
+const DONE_HIDE_THRESHOLD_MS = 5 * 60 * 1000;
 
 /** Grid spacing between heroes at the same building. */
 const GRID_SPACING_X = 18;
@@ -45,6 +47,8 @@ export class VillageScene extends Phaser.Scene {
   /** Latest agent state per id — child counts and parent lookups read from here. */
   private agentsById = new Map<string, AgentState>();
   private selectedId: string | null = null;
+  /** Re-runs the visibility filter when the next resting agent is due to leave the scene. */
+  private expiryTimer: ReturnType<typeof setTimeout> | null = null;
   private showContextBars = true;
   private onSettingsUpdated: ((settings: unknown) => void) | null = null;
 
@@ -222,6 +226,8 @@ export class VillageScene extends Phaser.Scene {
         this.onSettingsUpdated = null;
       }
       this.agentsById.clear();
+      if (this.expiryTimer !== null) clearTimeout(this.expiryTimer);
+      this.expiryTimer = null;
       for (const hero of this.heroes.values()) {
         hero.destroy();
       }
@@ -364,6 +370,14 @@ export class VillageScene extends Phaser.Scene {
     if (slots === undefined || slots.length === 0) return;
 
     const door = getBuildingDoor(buildingId);
+    if (buildingId === 'tavern') {
+      // Everyone walks in through the door; those already inside stay put.
+      for (const id of slots) {
+        const hero = this.heroes.get(id);
+        if (hero !== undefined && !hero.isHidden) hero.moveTo(door.x, door.y, hero.currentActivity);
+      }
+      return;
+    }
     const positions = this.calcGridPositions(door.x, door.y, slots.length);
 
     for (let i = 0; i < slots.length; i++) {
@@ -384,12 +398,13 @@ export class VillageScene extends Phaser.Scene {
   private handleAgentUpdate(agents: AgentState[]): void {
     const now = Date.now();
 
-    // Show active + idle-recent (< 2h), hide completed/error and idle > 2h
-    const visible = agents.filter((a) => {
-      if (a.status === 'completed' || a.status === 'error') return false;
-      if (a.status === 'idle' && now - a.lastEvent > IDLE_HIDE_THRESHOLD_MS) return false;
-      return true;
-    });
+    const hideAt = (a: AgentState): number | null => {
+      if (a.status === 'completed' || a.status === 'error') return a.lastEvent + DONE_HIDE_THRESHOLD_MS;
+      if (a.status === 'idle') return a.lastEvent + IDLE_HIDE_THRESHOLD_MS;
+      return null;
+    };
+    const visible = agents.filter((a) => (hideAt(a) ?? Infinity) >= now);
+    this.scheduleExpiry(agents, visible.map(hideAt).filter((t): t is number => t !== null));
 
     this.agentsById = new Map(agents.map((a) => [a.id, a]));
 
@@ -413,7 +428,8 @@ export class VillageScene extends Phaser.Scene {
     for (const agent of ordered) {
       let existing = this.heroes.get(agent.id);
       const look = lookForAgent(agent);
-      const buildingId = this.targetBuilding(agent, look);
+      const parentBuilding = agent.parentId === undefined ? undefined : this.heroBuildingMap.get(agent.parentId);
+      const { building: buildingId, inside } = destinationFor(agent, look, parentBuilding);
 
       // Look and color are baked into the sprite sheet. They change only when
       // a subagent's parent shows up after it (color adoption): rebuild in place.
@@ -428,7 +444,11 @@ export class VillageScene extends Phaser.Scene {
       }
 
       if (existing === undefined) {
+        // Already resting when first seen: start inside the tavern instead of walking there.
+        const startsInside = inside && spawnAt === this.heroSpawn;
+        if (startsInside) spawnAt = getBuildingDoor('tavern');
         const hero = new HeroSprite(this, agent.id, look, spawnAt.x, spawnAt.y);
+        hero.setInside(inside, startsInside);
         hero.setActivity(agent.currentActivity);
         hero.setStatus(agent.status);
         hero.setErrorTimestamp(agent.lastErrorAt);
@@ -445,6 +465,7 @@ export class VillageScene extends Phaser.Scene {
         continue;
       }
 
+      existing.setInside(inside);
       existing.setStatus(agent.status);
       existing.setErrorTimestamp(agent.lastErrorAt);
       existing.setContext(agent.context);
@@ -465,13 +486,16 @@ export class VillageScene extends Phaser.Scene {
     }
   }
 
-  /** Knights go where their tool is used, workers to their trade, critters after their parent. */
-  private targetBuilding(agent: AgentState, look: HeroLook): BuildingId {
-    if (look.kind === 'critter') {
-      const parentBuilding = agent.parentId === undefined ? undefined : this.heroBuildingMap.get(agent.parentId);
-      return parentBuilding ?? getBuildingForActivity(agent.currentActivity);
-    }
-    if (look.role === 'knight' || agent.currentActivity === 'idle') return getBuildingForActivity(agent.currentActivity);
-    return PROFESSION_BUILDING[look.role === 'king' ? 'peasant' : look.role];
+  /** Timers that work while the loop sleeps: Phaser's clock stops with it. */
+  private scheduleExpiry(agents: AgentState[], hideTimes: number[]): void {
+    if (this.expiryTimer !== null) clearTimeout(this.expiryTimer);
+    this.expiryTimer = null;
+    if (hideTimes.length === 0) return;
+    const delay = Math.max(0, Math.min(...hideTimes) - Date.now()) + 1000;
+    this.expiryTimer = setTimeout(() => {
+      this.expiryTimer = null;
+      this.wakeLoop();
+      this.handleAgentUpdate(agents);
+    }, delay);
   }
 }
