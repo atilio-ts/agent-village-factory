@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
- * Static verification that every asset path referenced by the active theme
- * + building layout actually exists under client/public/. Run in CI or
+ * Static verification that every asset path the village16 theme references
+ * actually exists under client/public/. Run in CI or
  * pre-commit to catch renames / missing files before a user sees the boot
  * error screen.
  *
@@ -16,7 +16,7 @@ import { existsSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { tinySwordsCc0Theme } from '../client/src/game/themes/tiny-swords-cc0';
+import { AURA, CRITTER_SHEET, PERSON_ROLES, STATIC_IMAGES, charSheetPath } from '../client/src/game/themes/village16';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = resolve(__dirname, '..', 'client', 'public');
@@ -27,17 +27,10 @@ interface Expected {
 }
 
 function collectExpected(): Expected[] {
-  const out: Expected[] = [];
-  const theme = tinySwordsCc0Theme;
-
-  out.push({ path: 'assets/logo.png', source: 'BootScene logo' });
-
-  out.push({ path: 'assets/themes/village16/village.png', source: 'village map' });
-
-  for (const e of theme.getHeroPreload()) {
-    out.push({ path: e.path, source: `hero:${e.key}` });
-  }
-
+  const out: Expected[] = [{ path: 'assets/logo.png', source: 'BootScene logo' }];
+  for (const [key, path] of Object.entries(STATIC_IMAGES)) out.push({ path, source: `image:${key}` });
+  for (const role of PERSON_ROLES) out.push({ path: charSheetPath(role), source: `char:${role}` });
+  out.push({ path: CRITTER_SHEET.path, source: 'critters' }, { path: AURA.path, source: 'aura' });
   return out;
 }
 

@@ -1,20 +1,16 @@
 import { useEffect, useRef, type CSSProperties } from 'react';
-import { getActiveTheme } from '../game/themes/registry';
-import { HERO_COLOR_SPRITE_BASE, type AgentState } from '../types/agent';
+import { lookForAgent } from '../game/data/roles';
+import {
+  CRITTERS, CRITTER_SHEET, CRITTER_SIZE, FRAME_H, FRAME_W, ROWS_PER_COLOR, SHEET_COLS, charSheetPath, colorBlock,
+} from '../game/themes/village16';
+import { HERO_COLORS, type AgentState } from '../types/agent';
 
 interface HeroAvatarProps {
   agent: AgentState;
   /**
    * Numeric pixel size, or 'inherit' to let the parent container drive
-   * width/height via CSS (the background-size then scales in percentages
-   * of that parent). Use 'inherit' when you want the avatar to respond
-   * to a CSS variable, e.g. inside a responsive grid cell.
-   *
-   * IMPORTANT: when `size="inherit"`, the parent element MUST have an
-   * explicit width AND height (either inline style or CSS). Without them
-   * the avatar renders 0×0 silently. The dev-mode warning below logs
-   * the failure once per element instance to surface layout mistakes
-   * before they ship.
+   * width/height via CSS. With 'inherit' the parent MUST have an explicit
+   * width AND height, otherwise the avatar renders 0×0 (warned in dev).
    */
   size?: number | 'inherit';
   className?: string;
@@ -22,20 +18,36 @@ interface HeroAvatarProps {
 }
 
 const DEFAULT_SIZE = 24;
+/** The face of a 16×32 frame starts this many pixels down. */
+const FACE_TOP = 8;
+
+/** A square crop (sheet size and crop origin, in sheet pixels) showing the agent's face. */
+export function avatarCrop(agent: AgentState): { url: string; sheetW: number; sheetH: number; x: number; y: number } {
+  const look = lookForAgent(agent);
+  if (look.kind === 'critter') {
+    return {
+      url: `/${CRITTER_SHEET.path}`,
+      sheetW: CRITTER_SIZE * 2,
+      sheetH: CRITTER_SIZE * CRITTERS.length,
+      x: 0,
+      y: CRITTERS.indexOf(look.critter) * CRITTER_SIZE,
+    };
+  }
+  const blocks = look.role === 'king' ? 1 : HERO_COLORS.length;
+  return {
+    url: `/${charSheetPath(look.role)}`,
+    sheetW: SHEET_COLS * FRAME_W,
+    sheetH: blocks * ROWS_PER_COLOR * FRAME_H,
+    x: 0,
+    y: colorBlock(look.role, look.color) * ROWS_PER_COLOR * FRAME_H + FACE_TOP,
+  };
+}
 
 export function HeroAvatar({ agent, size = DEFAULT_SIZE, className, title }: HeroAvatarProps) {
-  // Map expanded palette to the 5-color sprite set the theme actually ships.
-  // Extra palette colors (teal/orange/green) show up here untinted — the
-  // avatar is small enough that the Phaser-canvas tint would be invisible
-  // anyway, so we just fall back to the sprite base without distortion.
-  const preview = getActiveTheme().getHeroPreview(HERO_COLOR_SPRITE_BASE[agent.heroColor], agent.heroClass);
+  const crop = avatarCrop(agent);
+  const cell = FRAME_W;
   const inherit = size === 'inherit';
-  const backgroundSize = inherit
-    ? `${preview.sheetColumns * 100}% ${preview.sheetRows * 100}%`
-    : `${preview.sheetColumns * size}px ${preview.sheetRows * size}px`;
-  const sizeStyle: CSSProperties = inherit
-    ? { width: '100%', height: '100%' }
-    : { width: size, height: size };
+  const sizeStyle: CSSProperties = inherit ? { width: '100%', height: '100%' } : { width: size, height: size };
 
   const ref = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -52,17 +64,18 @@ export function HeroAvatar({ agent, size = DEFAULT_SIZE, className, title }: Her
     }
   }, [inherit]);
 
+  const pct = (offset: number, sheet: number) => (sheet === cell ? 0 : (offset / (sheet - cell)) * 100);
   return (
     <div
       ref={ref}
       className={className}
-      title={title ?? agent.heroClass}
+      title={title ?? agent.subagentType ?? agent.name}
       role="img"
-      aria-label={`${agent.heroClass} ${agent.name}`}
+      aria-label={agent.name}
       style={{
-        backgroundImage: `url('${preview.url}')`,
-        backgroundSize,
-        backgroundPosition: '0 0',
+        backgroundImage: `url('${crop.url}')`,
+        backgroundSize: `${(crop.sheetW / cell) * 100}% ${(crop.sheetH / cell) * 100}%`,
+        backgroundPosition: `${pct(crop.x, crop.sheetW)}% ${pct(crop.y, crop.sheetH)}%`,
         backgroundRepeat: 'no-repeat',
         imageRendering: 'pixelated',
         flexShrink: 0,

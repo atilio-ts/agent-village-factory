@@ -2,10 +2,7 @@ export const HERO_CLASSES = ['warrior', 'archer', 'pawn'] as const;
 export type HeroClass = (typeof HERO_CLASSES)[number];
 
 // Kept in sync with server/src/types.ts — the state manager assigns round-robin
-// across the full palette. The 5 original entries map 1:1 to Tiny Swords sprite
-// variants; the extra entries reuse an existing sprite base (see
-// `HERO_COLOR_SPRITE_BASE` below). Only the NAME LABEL gets the expanded color
-// — the sprite itself stays its base variant, untinted.
+// across the full palette. The order matches the color blocks of the character sheets.
 export const HERO_COLORS = [
   'blue', 'yellow', 'red', 'black', 'purple',
   'teal', 'orange', 'green',
@@ -29,23 +26,6 @@ export const HERO_LABEL_COLOR: Record<HeroColor, string> = {
   teal:   '#7ED9CF',
   orange: '#FF9F4A',
   green:  '#88E08A',
-};
-
-/**
- * Sprite variant to actually render for each HeroColor. The extra palette
- * entries (teal/orange/green) don't have their own sprite sheets — they
- * piggy-back on an existing one; only the name label reflects the expanded
- * palette, the sprite itself stays the base variant untouched.
- */
-export const HERO_COLOR_SPRITE_BASE: Record<HeroColor, 'blue' | 'yellow' | 'red' | 'black' | 'purple'> = {
-  blue:   'blue',
-  yellow: 'yellow',
-  red:    'red',
-  black:  'black',
-  purple: 'purple',
-  teal:   'blue',
-  orange: 'yellow',
-  green:  'yellow',
 };
 
 export type AgentActivity =

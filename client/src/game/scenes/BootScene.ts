@@ -2,7 +2,9 @@ import * as Phaser from 'phaser';
 import { dismissStartupLoader, setStartupStatus } from '../startupLoader';
 import { eventBridge } from '../EventBridge';
 import { addCrispText } from '../text';
-import { getActiveTheme } from '../themes/registry';
+import {
+  AURA, CRITTER_SHEET, CRITTER_SIZE, FRAME_H, FRAME_W, PERSON_ROLES, STATIC_IMAGES, charSheetPath, charTextureKey,
+} from '../themes/village16';
 import { groupMissingByCategory } from '../data/asset-diagnostics';
 import { sceneRenderScale } from '../dpr';
 
@@ -27,21 +29,12 @@ export class BootScene extends Phaser.Scene {
     // Logo shown on the loading screen + reused by the React TopBar
     this.load.image('logo', 'assets/logo.png');
 
-    this.load.image('village', 'assets/themes/village16/village.png');
-
-    // Hero spritesheets provided by the active theme. Each theme's manifest
-    // returns the (key → path, frame size) list needed for its variants.
-    // The CC0 pack ships one combined sheet per (color, unit) with
-    // multiple animations packed into rows.
-    const seen = new Set<string>();
-    for (const entry of getActiveTheme().getHeroPreload()) {
-      if (seen.has(entry.key)) continue;
-      seen.add(entry.key);
-      this.load.spritesheet(entry.key, entry.path, {
-        frameWidth: entry.frameWidth,
-        frameHeight: entry.frameHeight,
-      });
+    for (const [key, path] of Object.entries(STATIC_IMAGES)) this.load.image(key, path);
+    for (const role of PERSON_ROLES) {
+      this.load.spritesheet(charTextureKey(role), charSheetPath(role), { frameWidth: FRAME_W, frameHeight: FRAME_H });
     }
+    this.load.spritesheet(CRITTER_SHEET.key, CRITTER_SHEET.path, { frameWidth: CRITTER_SIZE, frameHeight: CRITTER_SIZE });
+    this.load.spritesheet(AURA.key, AURA.path, { frameWidth: AURA.frameWidth, frameHeight: AURA.frameHeight });
   }
 
   create(): void {

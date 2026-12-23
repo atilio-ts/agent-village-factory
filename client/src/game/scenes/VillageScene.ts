@@ -3,11 +3,11 @@ import { dismissStartupLoader } from '../startupLoader';
 import { eventBridge } from '../EventBridge';
 import { HeroSprite } from '../entities/HeroSprite';
 import {
-  VILLAGE_GATE, WORLD_WIDTH, WORLD_HEIGHT, getBuildingDoor, getBuildingForActivity, type BuildingId,
+  KING_SPOT, VILLAGE_GATE, WORLD_WIDTH, WORLD_HEIGHT, getBuildingDoor, getBuildingForActivity, type BuildingId,
 } from '../data/building-layout';
-import { buildPartyTree } from '../../components/partyTree';
-import { isSubagentAgent, type AgentState } from '../../types/agent';
-import { getActiveTheme } from '../themes/registry';
+import type { AgentState } from '../../types/agent';
+import { PROFESSION_BUILDING, lookForAgent, lookKey, type HeroLook } from '../data/roles';
+import { charFrame, charTextureKey } from '../themes/village16';
 import { sceneRenderScale } from '../dpr';
 
 /** Set `cam.zoom` to `newZoom` while keeping the world point currently
@@ -44,10 +44,10 @@ export class VillageScene extends Phaser.Scene {
 
   /** Latest agent state per id — child counts and parent lookups read from here. */
   private agentsById = new Map<string, AgentState>();
+  private selectedId: string | null = null;
   private showContextBars = true;
   private onSettingsUpdated: ((settings: unknown) => void) | null = null;
 
-  private heroScale = getActiveTheme().heroScale;
   private heroSpawn: { x: number; y: number } = { x: VILLAGE_GATE.x, y: VILLAGE_GATE.y };
 
   /** True after the first full frame of the village; the loop may sleep from then on. */
@@ -62,13 +62,15 @@ export class VillageScene extends Phaser.Scene {
     // Forest green, so the margins left when the whole village fits read as more woods.
     this.cameras.main.setBackgroundColor('#36a354');
     this.add.image(0, 0, 'village').setOrigin(0, 0).setDepth(-1);
+    // The king is the user: one, standing at the castle, never animated.
+    this.add.image(KING_SPOT.x, KING_SPOT.y, charTextureKey('king'), charFrame('king', 'purple', 0, 0))
+      .setOrigin(0.5, 1).setDepth(KING_SPOT.y);
     this.revealWhenRendered();
 
     // Set world bounds and fit the village into the viewport, then center the
     // map inside it. Anchoring on the world center (rather than a hardcoded
     // point near the gate) keeps the map visually centred regardless of the
     // fitted zoom level.
-    this.cameras.main.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
     this.fitCamera();
     this.cameras.main.centerToBounds();
 
@@ -121,6 +123,7 @@ export class VillageScene extends Phaser.Scene {
       const cam = this.cameras.main;
       const newZoom = Phaser.Math.Clamp(cam.zoom - deltaY * 0.001 * sceneRenderScale(this), this.minZoom(), this.maxZoom());
       zoomAroundPointer(cam, pointer.x, pointer.y, newZoom);
+      this.updateBounds();
     });
 
     // Pinch to zoom (touch) — anchored on the midpoint between the two
@@ -140,6 +143,7 @@ export class VillageScene extends Phaser.Scene {
           const mx = (p1.x + p2.x) / 2;
           const my = (p1.y + p2.y) / 2;
           zoomAroundPointer(this.cameras.main, mx, my, newZoom);
+          this.updateBounds();
         }
       } else {
         pinchStartDist = 0;
@@ -181,9 +185,9 @@ export class VillageScene extends Phaser.Scene {
     // Apply outline/tint to the selected hero whenever selection changes.
     this.onSelectionChanged = (agentId: unknown) => {
       this.wakeLoop();
-      const selectedId = typeof agentId === 'string' ? agentId : null;
+      this.selectedId = typeof agentId === 'string' ? agentId : null;
       for (const [id, hero] of this.heroes) {
-        hero.setSelected(id === selectedId);
+        hero.setSelected(id === this.selectedId);
       }
     };
     eventBridge.on('selection:changed', this.onSelectionChanged);
@@ -282,6 +286,15 @@ export class VillageScene extends Phaser.Scene {
   /** Show the whole village. */
   private fitCamera(): void {
     this.cameras.main.setZoom(this.minZoom());
+    this.updateBounds();
+  }
+
+  /** Pad the bounds while the village is smaller than the view, so it stays centred instead of stuck to a corner. */
+  private updateBounds(): void {
+    const cam = this.cameras.main;
+    const padX = Math.max(0, (cam.width / cam.zoom - WORLD_WIDTH) / 2);
+    const padY = Math.max(0, (cam.height / cam.zoom - WORLD_HEIGHT) / 2);
+    cam.setBounds(-padX, -padY, WORLD_WIDTH + padX * 2, WORLD_HEIGHT + padY * 2);
   }
 
   private maxZoom(): number {
@@ -379,8 +392,6 @@ export class VillageScene extends Phaser.Scene {
     });
 
     this.agentsById = new Map(agents.map((a) => [a.id, a]));
-    // Live descendants per top agent → its `⚑ N` badge, grouped like the Party Bar.
-    const childCount = new Map(buildPartyTree(visible).map((n) => [n.agent.id, n.children.length]));
 
     // Remove heroes no longer visible
     for (const [id, hero] of this.heroes) {
@@ -397,15 +408,17 @@ export class VillageScene extends Phaser.Scene {
     // Track which buildings need repositioning
     const buildingsToReposition = new Set<BuildingId>();
 
-    for (const agent of visible) {
+    // Parents first, so a critter can follow the building its parent just took.
+    const ordered = [...visible].sort((a, b) => (a.depth ?? 0) - (b.depth ?? 0));
+    for (const agent of ordered) {
       let existing = this.heroes.get(agent.id);
-      const buildingId = getBuildingForActivity(agent.currentActivity);
+      const look = lookForAgent(agent);
+      const buildingId = this.targetBuilding(agent, look);
 
-      // Class and color are baked into the sprite sheet. They change only when
-      // a subagent's parent shows up after it (color adoption) — rebuild the
-      // hero in place instead of showing stale art.
+      // Look and color are baked into the sprite sheet. They change only when
+      // a subagent's parent shows up after it (color adoption): rebuild in place.
       let spawnAt = this.heroSpawn;
-      if (existing !== undefined && (existing.heroClass !== agent.heroClass || existing.heroColor !== agent.heroColor)) {
+      if (existing !== undefined && lookKey(existing.look) !== lookKey(look)) {
         spawnAt = { x: existing.x, y: existing.y };
         const oldBuilding = this.removeFromSlot(agent.id);
         existing.destroy();
@@ -415,59 +428,35 @@ export class VillageScene extends Phaser.Scene {
       }
 
       if (existing === undefined) {
-        // New hero: spawn at configured spawn point then assign to building
-        const hero = new HeroSprite(
-          this,
-          agent.id,
-          agent.name,
-          agent.heroClass,
-          agent.heroColor,
-          spawnAt.x,
-          spawnAt.y,
-          isSubagentAgent(agent),
-        );
-        hero.setHeroScale(this.heroScale);
+        const hero = new HeroSprite(this, agent.id, look, spawnAt.x, spawnAt.y);
         hero.setActivity(agent.currentActivity);
         hero.setStatus(agent.status);
         hero.setErrorTimestamp(agent.lastErrorAt);
-        hero.updateDetail(agent.currentFile, agent.currentCommand);
-        hero.updateTask(agent.currentTask);
-        hero.setSessionIdentity(agent);
-        hero.setModel(agent.model);
         hero.setContextBarVisible(this.showContextBars);
-        this.applyTelemetryVisuals(hero, agent, childCount.get(agent.id) ?? 0);
+        hero.setContext(agent.context);
+        hero.setActiveSkill(agent.activeSkill);
         this.heroes.set(agent.id, hero);
+        hero.setSelected(agent.id === this.selectedId);
         hero.setInteractiveForSelection(() => {
           eventBridge.emit('hero:clicked', agent.id);
         });
         this.addToSlot(buildingId, agent.id);
         buildingsToReposition.add(buildingId);
-      } else {
-        // Always update detail text (file/command changes even without activity change)
-        existing.updateDetail(agent.currentFile, agent.currentCommand);
-        existing.updateTask(agent.currentTask);
-        existing.setStatus(agent.status);
-        existing.setErrorTimestamp(agent.lastErrorAt);
-        existing.setSessionIdentity(agent);
-        existing.setModel(agent.model);
-        this.applyTelemetryVisuals(existing, agent, childCount.get(agent.id) ?? 0);
+        continue;
+      }
 
-        const currentBuildingId = this.heroBuildingMap.get(agent.id);
-
-        if (currentBuildingId !== buildingId) {
-          // Hero changed building — update activity before repositioning
-          existing.setActivity(agent.currentActivity);
-          const oldBuilding = this.removeFromSlot(agent.id);
-          this.addToSlot(buildingId, agent.id);
-
-          if (oldBuilding !== undefined) {
-            buildingsToReposition.add(oldBuilding);
-          }
-          buildingsToReposition.add(buildingId);
-        } else if (existing.currentActivity !== agent.currentActivity) {
-          // Same building, different activity — update label
-          existing.setActivity(agent.currentActivity);
-        }
+      existing.setStatus(agent.status);
+      existing.setErrorTimestamp(agent.lastErrorAt);
+      existing.setContext(agent.context);
+      existing.setActiveSkill(agent.activeSkill);
+      if (this.heroBuildingMap.get(agent.id) !== buildingId) {
+        existing.setActivity(agent.currentActivity);
+        const oldBuilding = this.removeFromSlot(agent.id);
+        this.addToSlot(buildingId, agent.id);
+        if (oldBuilding !== undefined) buildingsToReposition.add(oldBuilding);
+        buildingsToReposition.add(buildingId);
+      } else if (existing.currentActivity !== agent.currentActivity) {
+        existing.setActivity(agent.currentActivity);
       }
     }
 
@@ -476,11 +465,13 @@ export class VillageScene extends Phaser.Scene {
     }
   }
 
-  /** Context bar, skill buff, subagent role tag and child badge — the telemetry layer of a hero. */
-  private applyTelemetryVisuals(hero: HeroSprite, agent: AgentState, liveChildren: number): void {
-    hero.setContext(agent.context);
-    hero.setActiveSkill(agent.activeSkill);
-    if (isSubagentAgent(agent)) hero.setSubagentRole(agent.subagentType);
-    hero.setChildCount(liveChildren);
+  /** Knights go where their tool is used, workers to their trade, critters after their parent. */
+  private targetBuilding(agent: AgentState, look: HeroLook): BuildingId {
+    if (look.kind === 'critter') {
+      const parentBuilding = agent.parentId === undefined ? undefined : this.heroBuildingMap.get(agent.parentId);
+      return parentBuilding ?? getBuildingForActivity(agent.currentActivity);
+    }
+    if (look.role === 'knight' || agent.currentActivity === 'idle') return getBuildingForActivity(agent.currentActivity);
+    return PROFESSION_BUILDING[look.role === 'king' ? 'peasant' : look.role];
   }
 }
