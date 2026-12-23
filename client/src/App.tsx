@@ -7,6 +7,7 @@ import { TopBar } from './components/TopBar';
 import { PartyBar } from './components/PartyBar';
 import { ActivityFeed } from './components/ActivityFeed';
 import { DetailPanel } from './components/DetailPanel';
+import { VillageTooltip } from './components/VillageTooltip';
 import { NoInstallBanner } from './components/NoInstallBanner';
 import { SettingsPanel } from './components/SettingsPanel';
 import { Toasts, type ToastItem } from './components/Toasts';
@@ -162,6 +163,7 @@ export default function App() {
             onSelectAgent={handleSelectAgent}
           />
           <Toasts items={toasts} onActivate={handleSelectAgent} onDismiss={dismissToast} />
+          <VillageTooltip agents={agents} />
         </div>
       )}
       {settingsOpen && (

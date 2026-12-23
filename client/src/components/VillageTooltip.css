@@ -1,0 +1,59 @@
+.village-tooltip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: max-content;
+  max-width: 280px;
+  overflow-wrap: anywhere;
+  padding: 6px 8px;
+  background: rgba(20, 20, 34, 0.92);
+  border: 1px solid #c4a35a;
+  border-radius: 4px;
+  font: 11px/1.35 monospace;
+  color: #c8d2e0;
+  pointer-events: none;
+  z-index: 30;
+}
+
+.village-tooltip-head {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+
+.village-tooltip-name {
+  font-weight: bold;
+  font-size: 12px;
+}
+
+.village-tooltip-model {
+  font-size: 10px;
+  font-weight: bold;
+}
+
+.village-tooltip-role,
+.village-tooltip-skill {
+  color: #8ea0b4;
+}
+
+.village-tooltip-task {
+  color: #9fb7d4;
+  font-style: italic;
+}
+
+.village-tooltip-context {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 2px;
+}
+
+.village-tooltip-bar {
+  flex: 1;
+  height: 4px;
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.village-tooltip-bar > div {
+  height: 100%;
+}

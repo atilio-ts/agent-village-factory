@@ -6,6 +6,7 @@ import {
   KING_SPOT, VILLAGE_GATE, WORLD_WIDTH, WORLD_HEIGHT, getBuildingDoor, type BuildingId,
 } from '../data/building-layout';
 import type { AgentState } from '../../types/agent';
+import { worldToViewport, type CanvasBox, type TooltipAnchor } from '../tooltipAnchor';
 import { destinationFor, lookForAgent, lookKey } from '../data/roles';
 import { charFrame, charTextureKey } from '../themes/village16';
 import { sceneRenderScale } from '../dpr';
@@ -47,6 +48,11 @@ export class VillageScene extends Phaser.Scene {
   /** Latest agent state per id — child counts and parent lookups read from here. */
   private agentsById = new Map<string, AgentState>();
   private selectedId: string | null = null;
+  private hoverId: string | null = null;
+  /** Last tooltip anchor sent to React, so a still frame sends nothing. */
+  private tooltipKey = '';
+  /** Canvas position in the page, re-read only when the window resizes or scrolls. */
+  private canvasBox: CanvasBox | null = null;
   /** Re-runs the visibility filter when the next resting agent is due to leave the scene. */
   private expiryTimer: ReturnType<typeof setTimeout> | null = null;
   private showContextBars = true;
@@ -83,6 +89,7 @@ export class VillageScene extends Phaser.Scene {
     // viewport instead of drifting to the top-left.
     this.scale.on('resize', (gameSize: Phaser.Structs.Size) => {
       this.wakeLoop();
+      this.canvasBox = null;
       this.cameras.main.setViewport(0, 0, gameSize.width, gameSize.height);
       this.fitCamera();
       this.cameras.main.centerToBounds();
@@ -155,6 +162,24 @@ export class VillageScene extends Phaser.Scene {
     });
 
     this.sleepWhenIdle();
+    const onRenderTooltip = () => this.emitTooltipAnchor();
+    // The canvas can move without resizing; drop the cached box and redraw so a pinned tooltip follows.
+    const onPageMoved = () => {
+      this.canvasBox = null;
+      this.wakeLoop();
+    };
+    this.game.events.on(Phaser.Core.Events.POST_RENDER, onRenderTooltip);
+    window.addEventListener('resize', onPageMoved);
+    window.addEventListener('scroll', onPageMoved, true);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.game.events.off(Phaser.Core.Events.POST_RENDER, onRenderTooltip);
+      window.removeEventListener('resize', onPageMoved);
+      window.removeEventListener('scroll', onPageMoved, true);
+      this.hoverId = null;
+      this.tooltipKey = '';
+      this.canvasBox = null;
+      eventBridge.emit('tooltip:anchor', null);
+    });
 
     // Display preferences (context bars) pushed by React.
     this.onSettingsUpdated = (settings: unknown) => {
@@ -457,9 +482,14 @@ export class VillageScene extends Phaser.Scene {
         hero.setActiveSkill(agent.activeSkill);
         this.heroes.set(agent.id, hero);
         hero.setSelected(agent.id === this.selectedId);
-        hero.setInteractiveForSelection(() => {
-          eventBridge.emit('hero:clicked', agent.id);
-        });
+        hero.setInteractiveForSelection(
+          () => eventBridge.emit('hero:clicked', agent.id),
+          (over) => {
+            if (over) this.hoverId = agent.id;
+            else if (this.hoverId === agent.id) this.hoverId = null;
+            this.wakeLoop();
+          },
+        );
         this.addToSlot(buildingId, agent.id);
         buildingsToReposition.add(buildingId);
         continue;
@@ -498,4 +528,29 @@ export class VillageScene extends Phaser.Scene {
       this.handleAgentUpdate(agents);
     }, delay);
   }
+
+  /** Hovered hero first, else the selected one; React draws the tooltip at this viewport point. */
+  private emitTooltipAnchor(): void {
+    // pointerout never fires for a sprite that is destroyed or hidden, so drop a stale hover here.
+    const hovered = this.hoverId === null ? undefined : this.heroes.get(this.hoverId);
+    if (hovered === undefined || hovered.isHidden) this.hoverId = null;
+    const hero = (this.hoverId !== null ? hovered : undefined)
+      ?? (this.selectedId === null ? undefined : this.heroes.get(this.selectedId));
+    let anchor: TooltipAnchor | null = null;
+    if (hero !== undefined) {
+      const cam = this.cameras.main;
+      if (this.canvasBox === null) {
+        const rect = this.game.canvas.getBoundingClientRect();
+        this.canvasBox = { left: rect.left, top: rect.top, width: rect.width };
+      }
+      const toView = (y: number) => worldToViewport({ x: hero.x, y }, cam.worldView, cam.zoom, this.canvasBox!, this.game.canvas.width);
+      const head = toView(hero.tooltipY);
+      anchor = { id: hero.id, x: head.x, y: head.y, bottom: toView(hero.y).y };
+    }
+    const key = anchor === null ? '' : `${anchor.id}:${anchor.x}:${anchor.y}`;
+    if (key === this.tooltipKey) return;
+    this.tooltipKey = key;
+    eventBridge.emit('tooltip:anchor', anchor);
+  }
+
 }

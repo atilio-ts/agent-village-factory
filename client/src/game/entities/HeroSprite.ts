@@ -116,11 +116,18 @@ export class HeroSprite {
     return this.isActive || this.moveTween !== null || (this.errorTimer !== null && !this.hidden);
   }
 
-  setInteractiveForSelection(onClick: () => void): void {
+  setInteractiveForSelection(onClick: () => void, onHover: (over: boolean) => void): void {
     if (!this.sprite.input || !this.sprite.input.enabled) {
       this.sprite.setInteractive({ useHandCursor: true });
     }
     this.sprite.on('pointerdown', onClick);
+    this.sprite.on('pointerover', () => onHover(true));
+    this.sprite.on('pointerout', () => onHover(false));
+  }
+
+  /** World point just above the head, where the tooltip hangs. */
+  get tooltipY(): number {
+    return this.headY - 16;
   }
 
   /** A static ring at the feet; nothing pulses, so it never keeps the loop awake. */
