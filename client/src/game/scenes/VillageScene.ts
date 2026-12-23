@@ -5,6 +5,7 @@ import { Building } from '../entities/Building';
 import { HeroSprite } from '../entities/HeroSprite';
 import { BUILDING_DEFS, VILLAGE_GATE, WORLD_WIDTH, WORLD_HEIGHT, getBuildingForActivity } from '../data/building-layout';
 import { renderMapConfig } from '../terrain/MapConfigRenderer';
+import { buildPartyTree } from '../../components/partyTree';
 import { ensureAssetsLoaded } from '../data/asset-loader';
 import { buildRoadNetworkFromPaths } from '../data/road-network';
 import { isSubagentAgent, type AgentState } from '../../types/agent';
@@ -422,13 +423,8 @@ export class VillageScene extends Phaser.Scene {
     });
 
     this.agentsById = new Map(agents.map((a) => [a.id, a]));
-    // Live subagents per parent → the parent's `⚑ N` badge.
-    const childCount = new Map<string, number>();
-    for (const a of visible) {
-      if (isSubagentAgent(a) && a.parentId !== undefined) {
-        childCount.set(a.parentId, (childCount.get(a.parentId) ?? 0) + 1);
-      }
-    }
+    // Live descendants per top agent → its `⚑ N` badge, grouped like the Party Bar.
+    const childCount = new Map(buildPartyTree(visible).map((n) => [n.agent.id, n.children.length]));
 
     // Remove heroes no longer visible
     for (const [id, hero] of this.heroes) {

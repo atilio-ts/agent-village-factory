@@ -1035,6 +1035,17 @@ describe('AgentStateManager review fixes', () => {
   }
   const usage = (used: number, output = 500) => ({ input: 10, output, cacheRead: used - 10 - output, cacheWrite: 0 });
 
+  test('answering a question takes the agent out of waiting before the next reply', () => {
+    const mgr = new AgentStateManager();
+    mgr.processEvent(makeEvent({ kind: 'task', currentTask: 'go', toolCalls: [], activity: 'thinking', timestamp: T0 }));
+    const ask = { id: 'tu-ask', name: 'AskUserQuestion', timestamp: T0, input: {} };
+    expect(mgr.processEvent(asst({ toolCalls: [ask], isTurnEnd: true, timestamp: T0 + 1 }))!.agent.status).toBe('waiting');
+    const r = mgr.processEvent(telem({ toolResults: [{ toolUseId: 'tu-ask', chars: 10 }], timestamp: T0 + 2 }))!;
+    expect(r.agent.status).toBe('active');
+    mgr.refreshAll();
+    expect(mgr.getAgent('sess-1')!.status).toBe('active');
+  });
+
   test('one real compaction (marker, zero sample, second marker, small sample) counts once and the bar never shows 0', () => {
     const mgr = new AgentStateManager();
     mgr.processEvent(makeEvent({ kind: 'task', currentTask: 'go', toolCalls: [], activity: 'thinking' }));
@@ -1144,6 +1155,16 @@ describe('hero class and color by role', () => {
     expect([worker.depth, critter.depth]).toEqual([1, 2]);
     expect(critter.parentId).toBe('agent-wwwwwwwwwwwwwwww');
     expect(critter.heroColor).toBe(king.heroColor);
+  });
+
+  test('a subagent first seen without meta.json moves under its real parent later', () => {
+    const mgr = new AgentStateManager();
+    const king = mgr.processEvent(ev('main-3'))!.agent;
+    mgr.processEvent(ev('agent-wwwwwwwwwwwwwwww'), { isSubagent: true, parentId: 'main-3', depth: 1 });
+    mgr.processEvent(ev('agent-kkkkkkkkkkkkkkkk'), { isSubagent: true, parentId: 'main-3', depth: 1 });
+    mgr.processEvent(ev('agent-kkkkkkkkkkkkkkkk'), { isSubagent: true, parentId: 'agent-wwwwwwwwwwwwwwww', depth: 2 });
+    const critter = mgr.getAgent('agent-kkkkkkkkkkkkkkkk')!;
+    expect([critter.parentId, critter.depth, critter.heroColor]).toEqual(['agent-wwwwwwwwwwwwwwww', 2, king.heroColor]);
   });
 
   test('a nested subagent discovered first is recolored when its ancestors appear', () => {

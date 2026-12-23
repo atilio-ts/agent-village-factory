@@ -365,6 +365,35 @@ describe('parseJsonlLine', () => {
     expect(parseJsonlLine(line)!.isTurnEnd).toBe(true);
   });
 
+  test('text with a missing stop_reason still ends the turn; pause_turn does not', () => {
+    const line = (stop?: string) => JSON.stringify({
+      type: 'assistant', uuid: 'x', parentUuid: null, timestamp: '2026-04-15T17:25:00.000Z', sessionId: 'sess-1',
+      message: { role: 'assistant', ...(stop !== undefined ? { stop_reason: stop } : {}), content: [{ type: 'text', text: 'Hi' }] },
+    });
+    expect(parseJsonlLine(line())!.isTurnEnd).toBe(true);
+    expect(parseJsonlLine(line('end_turn'))!.isTurnEnd).toBe(true);
+    expect(parseJsonlLine(line('pause_turn'))!.isTurnEnd).toBe(false);
+  });
+
+  test('a question to the user becomes the last message', () => {
+    const line = JSON.stringify({
+      type: 'assistant', uuid: 'ask-2', parentUuid: null, timestamp: '2026-04-15T17:25:00.000Z', sessionId: 'sess-1',
+      message: {
+        role: 'assistant',
+        content: [{ type: 'tool_use', id: 'tu-ask', name: 'AskUserQuestion', input: { questions: [{ question: 'Commit now?' }] } }],
+      },
+    });
+    expect(parseJsonlLine(line)!.lastMessage).toBe('Commit now?');
+  });
+
+  test('ExitPlanMode waits for the user', () => {
+    const line = JSON.stringify({
+      type: 'assistant', uuid: 'plan', parentUuid: null, timestamp: '2026-04-15T17:25:00.000Z', sessionId: 'sess-1',
+      message: { role: 'assistant', content: [{ type: 'tool_use', id: 'tu-plan', name: 'ExitPlanMode', input: {} }] },
+    });
+    expect(parseJsonlLine(line)!.isTurnEnd).toBe(true);
+  });
+
   test('does NOT mark isTurnEnd when assistant message includes tool_use', () => {
     const line = JSON.stringify({
       type: 'assistant',

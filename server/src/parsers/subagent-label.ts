@@ -160,7 +160,7 @@ export async function resolveSubagentInfo(filePath: string): Promise<SubagentInf
   const meta = await readSubagentMeta(filePath);
   const base: SubagentInfo = {
     parentId: meta.parentAgentId !== undefined ? `agent-${meta.parentAgentId}` : sessionId,
-    depth: meta.spawnDepth ?? 1,
+    depth: meta.spawnDepth ?? (meta.parentAgentId !== undefined ? 2 : 1),
     agentType: meta.agentType,
     toolUseId: meta.toolUseId,
     isWorkflow,

@@ -1,6 +1,6 @@
 import type { AgentSource, AgentState, ContextUsage, HeroClass, HeroColor, PluginUsage, SkillUsage } from '../types';
 import { HERO_COLORS, estimateTokens } from '../types';
-import type { ParsedEvent } from '../parsers/session-parser';
+import { USER_INPUT_TOOLS, type ParsedEvent } from '../parsers/session-parser';
 import { resolveContextWindow } from './context-window';
 
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'NotebookEdit']);
@@ -180,6 +180,8 @@ interface AgentTelemetry {
    * them, which would otherwise count the same compaction 2-3 times.
    */
   compactionPending: boolean;
+  /** AskUserQuestion / ExitPlanMode tool_use ids still waiting for the user's answer. */
+  pendingUserInput: Set<string>;
 }
 
 /** Telemetry that arrived before the session's first real event. */
@@ -267,6 +269,7 @@ export class AgentStateManager {
       return recolored.length > 0 ? { agent, isNew: true, alsoChanged: recolored } : { agent, isNew: true };
     }
 
+    const relinked = this.relinkParent(existing, meta);
     if (event.kind === 'task') {
       this.applyTaskUpdate(existing, event);
       this.applyDerivedStatus(existing);
@@ -276,7 +279,21 @@ export class AgentStateManager {
       this.applyTurnAndError(existing, event);
       this.applyLivenessOverride(existing);
     }
-    return { agent: existing, isNew: false };
+    return relinked.length > 0 ? { agent: existing, isNew: false, alsoChanged: relinked } : { agent: existing, isNew: false };
+  }
+
+  /**
+   * A subagent can be seen before its meta.json names a parent subagent: move
+   * it under the parent it reports now and recolor its family. Returns the
+   * descendants that changed color.
+   */
+  private relinkParent(agent: AgentState, meta: SessionMeta): AgentState[] {
+    if (!agent.isSubagent || meta.parentId === undefined || meta.parentId === agent.parentId) return [];
+    agent.parentId = meta.parentId;
+    if (meta.depth !== undefined) agent.depth = meta.depth;
+    const parent = this.agents.get(meta.parentId);
+    if (parent !== undefined) agent.heroColor = parent.heroColor;
+    return this.adoptChildren(agent);
   }
 
   /** Re-run derived status on every tracked agent. Call after the liveness oracle refreshes. */
@@ -635,6 +652,7 @@ export class AgentStateManager {
       toolUseIndex: new Map(),
       pendingSkillLoads: [],
       compactionPending: false,
+      pendingUserInput: new Set(),
     });
     return agent;
   }
@@ -642,7 +660,7 @@ export class AgentStateManager {
   private telemetryFor(agent: AgentState): AgentTelemetry {
     let t = this.telemetry.get(agent.id);
     if (t === undefined) {
-      t = { toolUseIndex: new Map(), pendingSkillLoads: [], compactionPending: false };
+      t = { toolUseIndex: new Map(), pendingSkillLoads: [], compactionPending: false, pendingUserInput: new Set() };
       this.telemetry.set(agent.id, t);
     }
     return t;
@@ -766,6 +784,7 @@ export class AgentStateManager {
     }
     for (const tc of event.toolCalls) {
       if (AGENT_TOOLS.has(tc.name)) this.indexToolUse(t, tc.id, { isAgent: true });
+      if (USER_INPUT_TOOLS.has(tc.name)) t.pendingUserInput.add(tc.id);
     }
     if (event.skillLoad !== undefined) this.applySkillLoad(agent, event);
   }
@@ -923,6 +942,13 @@ export class AgentStateManager {
     if (event.skillLoad !== undefined && this.applySkillLoad(agent, event)) changed.add(agent);
     for (const result of event.toolResults ?? []) {
       for (const a of this.applyToolResult(agent, result.toolUseId, result.chars)) changed.add(a);
+      if (this.telemetryFor(agent).pendingUserInput.delete(result.toolUseId) && agent.status === 'waiting') {
+        // The user answered: the model is working again.
+        agent.status = 'active';
+        agent.currentActivity = 'thinking';
+        agent.busy = true;
+        changed.add(agent);
+      }
     }
     if (event.taskNotification !== undefined) {
       // The notification carries the subagent's actual report; it replaces the

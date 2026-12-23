@@ -193,6 +193,12 @@ describe('resolveSubagentLabel', () => {
     expect(info?.depth).toBe(2);
   });
 
+  test('a subagent with a parent subagent but no spawnDepth is at depth 2', async () => {
+    await writeFile(subagentPath, jsonline({ type: 'user', message: { role: 'user', content: 'Check X' } }));
+    await writeFile(subagentPath.replace('.jsonl', '.meta.json'), JSON.stringify({ description: 'Check X', parentAgentId: 'a11e10f18fbe1d08d' }));
+    expect(await resolveSubagentInfo(subagentPath)).toMatchObject({ parentId: 'agent-a11e10f18fbe1d08d', depth: 2 });
+  });
+
   test('a direct subagent hangs from the session at depth 1', async () => {
     await writeFile(subagentPath, jsonline({ type: 'user', message: { role: 'user', content: 'Check X' } }));
     await writeFile(subagentPath.replace('.jsonl', '.meta.json'), JSON.stringify({ description: 'Check X', spawnDepth: 1 }));

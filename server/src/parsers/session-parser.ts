@@ -67,7 +67,18 @@ export function extractFileFromToolUse(
 }
 
 /** Tools that stop the turn until the user answers. */
-const USER_INPUT_TOOLS = new Set(['AskUserQuestion', 'ExitPlanMode']);
+export const USER_INPUT_TOOLS = new Set(['AskUserQuestion', 'ExitPlanMode']);
+
+/** Stop reasons that mean the message continues after this line. */
+const CONTINUING_STOP_REASONS = new Set(['tool_use', 'pause_turn']);
+
+/** First question of an AskUserQuestion call, shown as the agent's last message. */
+function askedQuestion(toolCalls: ToolCall[]): string | undefined {
+  const ask = toolCalls.find((tc) => tc.name === 'AskUserQuestion');
+  const questions = ask?.input['questions'];
+  const first = Array.isArray(questions) ? (questions[0] as { question?: unknown } | undefined) : undefined;
+  return typeof first?.question === 'string' && first.question.length > 0 ? first.question : undefined;
+}
 
 export interface ParsedEvent {
   sessionId: string;
@@ -385,8 +396,11 @@ export function parseJsonlLine(raw: string): ParsedEvent | null {
   }
 
   // Turn end: text with no tool call still to come, or a tool that asks the user.
-  const isTurnEnd = (toolCalls.length === 0 && lastMessage !== undefined && asst.message.stop_reason !== 'tool_use')
+  // A missing stop_reason (older transcripts) keeps the text-only rule.
+  const stopReason = asst.message.stop_reason ?? undefined;
+  const isTurnEnd = (toolCalls.length === 0 && lastMessage !== undefined && (stopReason === undefined || !CONTINUING_STOP_REASONS.has(stopReason)))
     || toolCalls.some((tc) => USER_INPUT_TOOLS.has(tc.name));
+  if (lastMessage === undefined) lastMessage = askedQuestion(toolCalls);
 
   const model = typeof asst.message.model === 'string' && asst.message.model.length > 0
     ? asst.message.model
