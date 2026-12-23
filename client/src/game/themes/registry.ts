@@ -8,13 +8,3 @@ const THEMES: Record<ThemeId, ThemeManifest> = {
 export function getActiveTheme(): ThemeManifest {
   return THEMES['tiny-swords-cc0'];
 }
-
-/**
- * Scale values stored in a MapConfig (hero-scale, per-NPC scale) are
- * absolute numbers authored against the Tiny Swords baseline (0.5).
- * Kept as a passthrough so future themes with different native sizes
- * can rebase without migrating every stored MapConfig.
- */
-export function rebaseSavedScale(savedScale: number): number {
-  return savedScale;
-}

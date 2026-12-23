@@ -290,7 +290,7 @@ export class HeroSprite {
     this.taskOffsetY = halfH + 26;
   }
 
-  /** Override the default hero scale (e.g. from MapConfig settings). */
+  /** Override the default hero scale. */
   setHeroScale(scale: number): void {
     this.applyScale(scale);
     this.computeOffsets();

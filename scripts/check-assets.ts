@@ -17,7 +17,6 @@ import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { tinySwordsCc0Theme } from '../client/src/game/themes/tiny-swords-cc0';
-import { BUILDING_DEFS } from '../client/src/game/data/building-layout';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = resolve(__dirname, '..', 'client', 'public');
@@ -33,20 +32,10 @@ function collectExpected(): Expected[] {
 
   out.push({ path: 'assets/logo.png', source: 'BootScene logo' });
 
-  for (const def of BUILDING_DEFS) {
-    out.push({ path: theme.getBuildingImage(def.id), source: `building:${def.id}` });
-  }
+  out.push({ path: 'assets/themes/village16/village.png', source: 'village map' });
 
   for (const e of theme.getHeroPreload()) {
     out.push({ path: e.path, source: `hero:${e.key}` });
-  }
-
-  if (theme.terrain !== undefined) {
-    out.push({ path: theme.terrain.path, source: `terrain:${theme.terrain.tilesetKey}` });
-  }
-
-  for (const e of theme.getStaticAssetPreload()) {
-    out.push({ path: e.path, source: `static:${e.key}` });
   }
 
   return out;
@@ -76,7 +65,7 @@ function main(): number {
   for (const m of missing) {
     console.error(`  [${m.source}] ${m.path}`);
   }
-  console.error('\nRestore with:  git checkout -- client/public/assets/themes/tiny-swords-cc0/');
+  console.error('\nRestore with:  git checkout -- client/public/assets/themes/');
   return 1;
 }
 

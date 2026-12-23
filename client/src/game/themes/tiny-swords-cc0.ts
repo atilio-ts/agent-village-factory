@@ -1,5 +1,4 @@
-import type * as Phaser from 'phaser';
-import type { HeroPreview, HeroSpriteConfig, PreloadEntry, StaticAssetEntry, ThemeManifest, UnitColor, UnitType } from './types';
+import type { HeroPreview, HeroSpriteConfig, PreloadEntry, ThemeManifest, UnitColor, UnitType } from './types';
 
 /**
  * Tiny Swords CC0 (Update 010) — bundled redistributable theme.
@@ -137,8 +136,8 @@ const runKey = (color: UnitColor, unit: UnitType): string =>
 export const tinySwordsCc0Theme: ThemeManifest = {
   id: 'tiny-swords-cc0',
   name: 'Tiny Swords (CC0)',
-  // Same frame size as the default theme (192 px) → same scale.
-  heroScale: 0.55,
+  // 192 px frames shrunk to the 16 px village until the role sprites replace them.
+  heroScale: 0.2,
 
   getHeroPreload(): PreloadEntry[] {
     const entries: PreloadEntry[] = [];
@@ -184,123 +183,4 @@ export const tinySwordsCc0Theme: ThemeManifest = {
       frameHeight: 192,
     };
   },
-
-  terrain: {
-    tilesetKey: 'terrain-tileset-cc0',
-    path: 'assets/themes/tiny-swords-cc0/Terrain/Ground/Tilemap_Flat.png',
-    tileSize: 64,
-    // 10×4 grid — left half (cols 0-4) is grass, right half (cols 5-9) is
-    // sand. Frame 0 is the plain mid-green grass square used as ground fill.
-    grassFrame: 0,
-  },
-
-  getBuildingImage(id: string): string {
-    return CC0_BUILDINGS[id]?.path ?? `assets/buildings/${id}.png`;
-  },
-
-  getBuildingScale(id: string): number | undefined {
-    return CC0_BUILDINGS[id]?.scale;
-  },
-
-  getStaticAssetPreload(): StaticAssetEntry[] {
-    const entries: StaticAssetEntry[] = [];
-    const DECO = 'assets/themes/tiny-swords-cc0/Deco';
-    const RES_TREES = 'assets/themes/tiny-swords-cc0/Resources/Trees';
-    const KNIGHTS_BUILD = 'assets/themes/tiny-swords-cc0/Factions/Knights/Buildings';
-
-    // Bush/Rock/Stump: map each slot to a distinct Deco 64×64 prop.
-    // Deco/01-15 are 64×64, 16-17 are 64×128 (signposts/pillars — would
-    // render as tall sticks when used as stumps), 18 is 192×192. We keep
-    // every slot inside the 64×64 range for consistent scale with the
-    // TerrainRenderer.placeBushes / placeStumps code.
-    const bushDeco = [1, 2, 3, 4];
-    const rockDeco = [9, 10, 11, 12];
-    const stumpDeco = [5, 6, 7, 8];
-    for (let i = 0; i < 4; i++) {
-      entries.push({ key: `bush-${i + 1}`, path: `${DECO}/${String(bushDeco[i]).padStart(2, '0')}.png` });
-      entries.push({ key: `rock-${i + 1}`, path: `${DECO}/${String(rockDeco[i]).padStart(2, '0')}.png` });
-      entries.push({ key: `stump-${i + 1}`, path: `${DECO}/${String(stumpDeco[i]).padStart(2, '0')}.png` });
-    }
-
-    // Trees: Tree.png is a 768×576 atlas (4×3 grid of 192-px frames).
-    // Load the whole atlas once; postLoadHook slices frames 0-3 into
-    // tree-1..4 textures so existing TerrainRenderer callsites keep
-    // working unchanged.
-    entries.push({
-      key: 'cc0-trees-atlas',
-      path: `${RES_TREES}/Tree.png`,
-      frameWidth: 192,
-      frameHeight: 192,
-    });
-
-    // Decorative coloured houses — 5 colours × 4 kinds. CC0 has 4 colours;
-    // black falls back to purple. Four "kinds" map to House / House
-    // Construction / House Destroyed / Tower of the same colour.
-    const colorToCc0: Record<string, UnitColor> = {
-      blue: 'blue', yellow: 'yellow', red: 'red', purple: 'purple', black: 'purple',
-    };
-    for (const logical of ['blue', 'yellow', 'red', 'purple', 'black'] as const) {
-      const cc0Color = colorToCc0[logical]!;
-      const Cc0 = cap(cc0Color);
-      entries.push({ key: `house-${logical}-house1`, path: `${KNIGHTS_BUILD}/House/House_${Cc0}.png` });
-      entries.push({ key: `house-${logical}-house2`, path: `${KNIGHTS_BUILD}/House/House_Construction.png` });
-      entries.push({ key: `house-${logical}-house3`, path: `${KNIGHTS_BUILD}/House/House_Destroyed.png` });
-      entries.push({ key: `house-${logical}-tower`,  path: `${KNIGHTS_BUILD}/Tower/Tower_${Cc0}.png` });
-    }
-
-    return entries;
-  },
-
-  postLoadHook(scene: Phaser.Scene): void {
-    // Slice the tree atlas into 4 separate textures named tree-1..4 so
-    // TerrainRenderer.drawForestTrees can pick them at random without
-    // knowing we sourced them from a single sheet.
-    if (!scene.textures.exists('cc0-trees-atlas')) return;
-    const source = scene.textures.get('cc0-trees-atlas').getSourceImage() as HTMLImageElement | HTMLCanvasElement;
-    for (let i = 1; i <= 4; i++) {
-      const key = `tree-${i}`;
-      if (scene.textures.exists(key)) continue;
-      const canvas = document.createElement('canvas');
-      canvas.width = 192;
-      canvas.height = 192;
-      const ctx = canvas.getContext('2d');
-      if (ctx === null) continue;
-      // Draw frame (i-1) of the atlas — row 0, column (i-1).
-      ctx.drawImage(source, -(i - 1) * 192, 0);
-      scene.textures.addCanvas(key, canvas);
-    }
-  },
-};
-
-/**
- * CC0 building mapping. The pack ships only Castle / House / Tower / Goblin
- * House, so we reuse each artwork across multiple activities by varying
- * the color (House_Blue as Library, House_Red as Forge…) and repurposing
- * the Goblin House for the ramshackle Alchemist feel.
- *
- * Scale overrides:
- *   - Castle is 320×256 native, Tower_Blue is 128×256 native; scales
- *     below are chosen against those sizes.
- *   - Tower_Red → arena is rendered at 0.55 (larger than other towers)
- *     because the sprite silhouette is narrower than a purpose-built
- *     arena — the extra size compensates.
- *   - All four Houses (library/forge/tavern/chapel) share a 128×192
- *     native size but get different scales (0.85 / 0.65 / 0.75 / 0.55)
- *     on purpose, to give a visual hierarchy where library is the
- *     biggest and chapel the smallest.
- */
-const CUSTOM_BUILDINGS_BASE = 'assets/themes/tiny-swords-cc0/BuildingsCustom';
-
-const CC0_BUILDINGS: Record<string, { path: string; scale: number }> = {
-  // User-authored custom builds — detailed silhouettes replace all eight
-  // activity buildings. Scales chosen to approximate the previous rendered
-  // footprint; tune per-building in the editor Inspector.
-  castle:     { path: `${CUSTOM_BUILDINGS_BASE}/Castle.png`,       scale: 0.45 },
-  library:    { path: `${CUSTOM_BUILDINGS_BASE}/Library.png`,      scale: 0.40 },
-  forge:      { path: `${CUSTOM_BUILDINGS_BASE}/Forge.png`,        scale: 0.40 },
-  tavern:     { path: `${CUSTOM_BUILDINGS_BASE}/Tavern.png`,       scale: 0.40 },
-  chapel:     { path: `${CUSTOM_BUILDINGS_BASE}/Chapel.png`,       scale: 0.35 },
-  watchtower: { path: `${CUSTOM_BUILDINGS_BASE}/Tower.png`,        scale: 0.35 },
-  arena:      { path: `${CUSTOM_BUILDINGS_BASE}/Arena.png`,        scale: 0.35 },
-  alchemist:  { path: `${CUSTOM_BUILDINGS_BASE}/Alchemist.png`,    scale: 0.35 },
 };

@@ -1,7 +1,6 @@
 import * as Phaser from 'phaser';
 import { dismissStartupLoader, setStartupStatus } from '../startupLoader';
 import { eventBridge } from '../EventBridge';
-import { BUILDING_DEFS } from '../data/building-layout';
 import { addCrispText } from '../text';
 import { getActiveTheme } from '../themes/registry';
 import { groupMissingByCategory } from '../data/asset-diagnostics';
@@ -28,13 +27,7 @@ export class BootScene extends Phaser.Scene {
     // Logo shown on the loading screen + reused by the React TopBar
     this.load.image('logo', 'assets/logo.png');
 
-    // Functional building images — path comes from the active theme.
-    // The CC0 theme remaps each activity id to a specific Knights or
-    // Goblins building PNG via getBuildingImage().
-    const theme = getActiveTheme();
-    for (const def of BUILDING_DEFS) {
-      this.load.image(def.imageKey, theme.getBuildingImage(def.id));
-    }
+    this.load.image('village', 'assets/themes/village16/village.png');
 
     // Hero spritesheets provided by the active theme. Each theme's manifest
     // returns the (key → path, frame size) list needed for its variants.
@@ -49,40 +42,9 @@ export class BootScene extends Phaser.Scene {
         frameHeight: entry.frameHeight,
       });
     }
-
-    // Terrain tileset comes from the active theme; TerrainRenderer keys off
-    // the same config to pick the grass frame. Themes without a terrain
-    // section get the procedural fallback tile from TerrainRenderer.
-    const terrain = getActiveTheme().terrain;
-    if (terrain !== undefined) {
-      this.load.spritesheet(terrain.tilesetKey, terrain.path, {
-        frameWidth: terrain.tileSize,
-        frameHeight: terrain.tileSize,
-      });
-    }
-
-    // Ground decorations, trees, stumps, decorative houses — all delegated
-    // to the active theme so swapping themes swaps their PNGs end-to-end.
-    // The CC0 pack ships static 64×64 props + a tree atlas that
-    // postLoadHook slices into per-frame textures.
-    for (const entry of getActiveTheme().getStaticAssetPreload()) {
-      if (entry.frameWidth !== undefined && entry.frameHeight !== undefined) {
-        this.load.spritesheet(entry.key, entry.path, {
-          frameWidth: entry.frameWidth,
-          frameHeight: entry.frameHeight,
-        });
-      } else {
-        this.load.image(entry.key, entry.path);
-      }
-    }
   }
 
   create(): void {
-    // Themes can post-process loaded assets (e.g. slice a combined tree
-    // atlas into per-variant textures). Runs once here before any scene
-    // that consumes those textures starts.
-    getActiveTheme().postLoadHook?.(this);
-
     this.cameras.main.setBackgroundColor('#1a1a2e');
 
     // The canvas backing store is at physical pixels (see dpr.ts). Lay the
@@ -123,9 +85,7 @@ export class BootScene extends Phaser.Scene {
         wordWrap: { width: Math.min(vw * 0.8, 640) },
       }).setOrigin(0.5);
 
-      // Per-category breakdown so the user can tell at a glance whether
-      // heroes, buildings, terrain, or decorations were affected — each
-      // class of asset has a different visual impact once we render.
+      // Per-category breakdown: characters, village or logo.
       const summaryLines = grouped.categories
         .map((c) => `  • ${c.label}: ${c.count}`)
         .join('\n');
@@ -154,7 +114,7 @@ export class BootScene extends Phaser.Scene {
       }).setOrigin(0.5, 0);
 
       const hintText =
-        'Restore with:\n   git checkout -- client/public/assets/themes/tiny-swords-cc0/\n' +
+        'Restore with:\n   git checkout -- client/public/assets/themes/\n' +
         'or re-clone the repository.';
       const hint = addCrispText(this, cx, sample.y + sample.displayHeight + 20, hintText, {
         fontSize: '12px',

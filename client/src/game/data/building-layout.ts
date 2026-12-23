@@ -1,45 +1,31 @@
 import type { AgentActivity } from '../../types/agent';
+import type { Point } from './road-network';
+import layout from './village-layout.json';
 
-export interface BuildingDef {
-  id: string;
-  label: string;
-  activity: AgentActivity;
-  x: number;
-  y: number;
-  imageKey: string;
-  scale: number;
-  description: string;
-  toolCalls: string[];
+export type BuildingId = keyof typeof layout.buildings;
+
+export const WORLD_WIDTH = layout.width;
+export const WORLD_HEIGHT = layout.height;
+
+/** South gate, where heroes first appear before walking into the village. */
+export const VILLAGE_GATE: Point = layout.spawn;
+export const KING_SPOT: Point = layout.king;
+
+export function getBuildingDoor(id: BuildingId): Point {
+  return layout.buildings[id].door;
 }
 
-/**
- * World is much larger (2800x1800) so we can render a thick decorative forest
- * around the village. The **interactive** village itself stays compact — all
- * buildings fit inside a ~1100×700 area centred at (1400, 720) — so every
- * functional target remains on-screen at default zoom.
- */
-export const WORLD_WIDTH = 2800;
-export const WORLD_HEIGHT = 1800;
+const BUILDING_FOR_ACTIVITY: Record<AgentActivity, BuildingId> = {
+  thinking: 'castle',
+  editing: 'workshop',
+  bash: 'forge',
+  reading: 'library',
+  debugging: 'tower',
+  reviewing: 'tower',
+  git: 'stall',
+  idle: 'tavern',
+};
 
-/**
- * Organic, non-symmetric placement of the 8 functional buildings. Kept tight
- * (≈700×550 spread) so the whole interactive map is readable without zoom-out.
- */
-export const BUILDING_DEFS: BuildingDef[] = [
-  { id: 'library',    label: 'Library',    activity: 'reading',   x: 1060, y: 600,  imageKey: 'building-library',    scale: 0.52, description: 'Agents come here to read and search code',                toolCalls: ['Read', 'Grep', 'Glob'] },
-  { id: 'alchemist',  label: 'Alchemist',  activity: 'debugging', x: 1210, y: 460,  imageKey: 'building-alchemist',  scale: 0.50, description: 'Agents come here to debug and fix errors',                toolCalls: ['(fixing after errors)'] },
-  { id: 'castle',     label: 'Castle',     activity: 'thinking',  x: 1430, y: 430,  imageKey: 'building-castle',     scale: 0.46, description: 'Agents come here to think and reason',                    toolCalls: ['(AI thinking/planning)'] },
-  { id: 'watchtower', label: 'Watchtower', activity: 'reviewing', x: 1650, y: 470,  imageKey: 'building-watchtower', scale: 0.42, description: 'Agents come here to review code and dispatch subagents',  toolCalls: ['Agent', 'review'] },
-  { id: 'chapel',     label: 'Chapel',     activity: 'git',       x: 1790, y: 610,  imageKey: 'building-chapel',     scale: 0.38, description: 'Agents come here to commit and push code',                toolCalls: ['git commit', 'git push', 'git merge'] },
-  { id: 'tavern',     label: 'Tavern',     activity: 'idle',      x: 1510, y: 810,  imageKey: 'building-tavern',     scale: 0.50, description: 'Agents rest here while waiting for user input',           toolCalls: ['(idle/waiting)'] },
-  { id: 'forge',      label: 'Forge',      activity: 'editing',   x: 1150, y: 970,  imageKey: 'building-forge',      scale: 0.42, description: 'Agents come here to write and edit code',                 toolCalls: ['Edit', 'Write'] },
-  { id: 'arena',      label: 'Arena',      activity: 'bash',      x: 1700, y: 970,  imageKey: 'building-arena',      scale: 0.42, description: 'Agents come here to run commands and tests',              toolCalls: ['Bash'] },
-];
-
-/** South gate — where heroes first spawn before walking into the village. */
-export const VILLAGE_GATE = { x: 1400, y: 1130 };
-
-export function getBuildingForActivity(activity: AgentActivity): BuildingDef {
-  const building = BUILDING_DEFS.find((b) => b.activity === activity);
-  return building ?? BUILDING_DEFS.find((b) => b.activity === 'idle')!;
+export function getBuildingForActivity(activity: AgentActivity): BuildingId {
+  return BUILDING_FOR_ACTIVITY[activity];
 }

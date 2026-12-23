@@ -1,118 +1,40 @@
+import layout from './village-layout.json';
+
 export interface Point {
   x: number;
   y: number;
 }
 
-/**
- * Compact organic village waypoints. The interactive map hugs a ~750×550
- * area centred near (1400, 720) — all agents' functional targets are within
- * view at default zoom.
- */
-const DEFAULT_WAYPOINTS: Point[] = [
-  { x: 1400, y: 1130 }, // 0  gate
-  { x: 1400, y: 1000 }, // 1  south-junction
-  { x: 1320, y: 790 },  // 2  plaza
-  { x: 1430, y: 560 },  // 3  north-junction
-  { x: 1130, y: 790 },  // 4  west-junction
-  { x: 1680, y: 790 },  // 5  east-junction
-  { x: 1150, y: 560 },  // 6  nw-corner
-  { x: 1660, y: 560 },  // 7  ne-corner
-  { x: 1150, y: 1000 }, // 8  sw-corner
-  { x: 1680, y: 1000 }, // 9  se-corner
-  { x: 1040, y: 680 },  // 10 library-access
-  { x: 1790, y: 680 },  // 11 chapel-access
-  { x: 1430, y: 490 },  // 12 castle-access
-];
-
-const DEFAULT_EDGES: [number, number][] = [
-  // N-S main spine
-  [0, 1], [1, 2], [2, 3],
-  // E-W through plaza
-  [2, 4], [2, 5],
-  // Corner diagonals (non-grid feel)
-  [1, 8], [1, 9],
-  [3, 6], [3, 7],
-  [4, 6], [4, 8],
-  [5, 7], [5, 9],
-  // Short spurs
-  [6, 10], [4, 10],
-  [7, 11], [5, 11],
-  [3, 12],
-];
-
-// ---------------------------------------------------------------------------
-// Mutable active graph — swapped when a MapConfig is loaded
-// ---------------------------------------------------------------------------
+/** Legs longer than this get subdivided so heroes walk in small steps instead of one long glide. */
+const SUBDIVIDE_ABOVE = 40;
+/** Target spacing between interpolated waypoints along a long leg. */
+const SUBDIVIDE_STEP = 25;
 
 function buildAdjacency(waypoints: Point[], edges: [number, number][]): Map<number, number[]> {
   const adj: Map<number, number[]> = new Map();
   for (let i = 0; i < waypoints.length; i++) adj.set(i, []);
   for (const [a, b] of edges) {
-    if (!adj.has(a)) adj.set(a, []);
-    if (!adj.has(b)) adj.set(b, []);
-    adj.get(a)!.push(b);
-    adj.get(b)!.push(a);
+    adj.get(a)?.push(b);
+    adj.get(b)?.push(a);
   }
   return adj;
 }
 
-let activeWaypoints: Point[] = DEFAULT_WAYPOINTS;
-let activeEdges: [number, number][] = DEFAULT_EDGES;
-let activeAdjacency: Map<number, number[]> = buildAdjacency(DEFAULT_WAYPOINTS, DEFAULT_EDGES);
+let activeWaypoints: Point[] = [];
+let activeAdjacency: Map<number, number[]> = new Map();
 
-function setRoadNetwork(waypoints: Point[], edges: [number, number][]): void {
+/** Replace the walkable graph; the village layout is loaded by default. */
+export function setRoadNetwork(waypoints: Point[], edges: [number, number][]): void {
+  if (waypoints.length === 0) throw new Error('Road network needs at least one waypoint');
+  for (const [a, b] of edges) {
+    if (!(a in waypoints) || !(b in waypoints)) throw new Error(`Road edge ${a}-${b} points to a missing waypoint`);
+  }
   activeWaypoints = waypoints;
-  activeEdges = edges;
   activeAdjacency = buildAdjacency(waypoints, edges);
 }
 
-/** Restore the default hardcoded road network (procedural terrain). */
-export function resetRoadNetwork(): void {
-  setRoadNetwork(DEFAULT_WAYPOINTS, DEFAULT_EDGES);
-}
+setRoadNetwork(layout.waypoints, layout.edges as [number, number][]);
 
-// ---------------------------------------------------------------------------
-// Build a dynamic road network from editor paths + building positions
-// ---------------------------------------------------------------------------
-
-const MERGE_DIST = 15;
-/** How close a path endpoint must be to another path's segment to auto-connect. Euclidean px. */
-const STITCH_DIST = 40;
-/** Polyline legs longer than this get subdivided so heroes walk in small steps
- *  instead of teleporting across the whole segment in a single tween. */
-const SUBDIVIDE_ABOVE = 40;
-/** Target spacing between interpolated waypoints along a long leg. */
-const SUBDIVIDE_STEP = 25;
-
-function distEuclidean(a: Point, b: Point): number {
-  const dx = a.x - b.x;
-  const dy = a.y - b.y;
-  return Math.sqrt(dx * dx + dy * dy);
-}
-
-/**
- * Perpendicular distance from point p to segment [a,b], and the clamped
- * parameter t ∈ [0,1] of the projection along the segment.
- */
-function projectOntoSegment(p: Point, a: Point, b: Point): { dist: number; t: number } {
-  const ax = b.x - a.x;
-  const ay = b.y - a.y;
-  const lenSq = ax * ax + ay * ay;
-  if (lenSq < 1e-6) return { dist: distEuclidean(p, a), t: 0 };
-  let t = ((p.x - a.x) * ax + (p.y - a.y) * ay) / lenSq;
-  t = Math.max(0, Math.min(1, t));
-  const projX = a.x + t * ax;
-  const projY = a.y + t * ay;
-  const dx = p.x - projX;
-  const dy = p.y - projY;
-  return { dist: Math.sqrt(dx * dx + dy * dy), t };
-}
-
-/**
- * Return the points to append after `a` to reach `b`, subdividing the segment
- * into evenly-spaced waypoints when it exceeds SUBDIVIDE_ABOVE. Always ends
- * with `b` itself so the original vertex is preserved.
- */
 function interpolateSegment(a: Point, b: Point): Point[] {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
@@ -126,110 +48,6 @@ function interpolateSegment(a: Point, b: Point): Point[] {
   }
   return out;
 }
-
-/**
- * Construct a road-network graph from the editor's drawn paths and the
- * (possibly repositioned) building positions.  Each path polyline vertex
- * becomes a waypoint, consecutive vertices become edges, and each building
- * door is connected to the nearest path waypoint.
- *
- * Also auto-stitches path endpoints that are close to another path's segment
- * but don't share a vertex with it — keeps the routing graph connected when
- * users draw paths that visually meet but don't exactly touch.
- */
-export function buildRoadNetworkFromPaths(
-  paths: Array<{ points: Array<{ x: number; y: number }> }>,
-  buildings: Array<{ id: string; x: number; y: number }>,
-): void {
-  const waypoints: Point[] = [];
-  const edges: [number, number][] = [];
-
-  function addWaypoint(p: Point): number {
-    for (let i = 0; i < waypoints.length; i++) {
-      if (dist(waypoints[i]!, p) <= MERGE_DIST) return i;
-    }
-    waypoints.push(p);
-    return waypoints.length - 1;
-  }
-
-  // 1. Path polyline vertices → waypoints, consecutive pairs → edges.
-  //    Track which waypoints belong to each path so we can stitch endpoints later.
-  const pathWaypointIndices: number[][] = [];
-  for (const path of paths) {
-    const indices: number[] = [];
-    let prevIdx = -1;
-    for (const pt of path.points) {
-      const idx = addWaypoint({ x: pt.x, y: pt.y });
-      if (prevIdx !== -1 && prevIdx !== idx) {
-        edges.push([prevIdx, idx]);
-      }
-      indices.push(idx);
-      prevIdx = idx;
-    }
-    pathWaypointIndices.push(indices);
-  }
-
-  // 2. Stitch path endpoints (first / last vertex) to the nearest segment of any
-  //    OTHER path if their perpendicular distance is under STITCH_DIST.
-  //    Connect to the nearer of the two segment endpoints.
-  for (let pi = 0; pi < pathWaypointIndices.length; pi++) {
-    const indices = pathWaypointIndices[pi]!;
-    if (indices.length < 1) continue;
-    const endpointIdxs: number[] = [];
-    endpointIdxs.push(indices[0]!);
-    const last = indices[indices.length - 1]!;
-    if (last !== indices[0]) endpointIdxs.push(last);
-
-    for (const endIdx of endpointIdxs) {
-      const endP = waypoints[endIdx]!;
-      let best: { dist: number; nearestWp: number } | null = null;
-      for (let pj = 0; pj < pathWaypointIndices.length; pj++) {
-        if (pj === pi) continue;
-        const other = pathWaypointIndices[pj]!;
-        for (let k = 0; k < other.length - 1; k++) {
-          const aIdx = other[k]!;
-          const bIdx = other[k + 1]!;
-          if (aIdx === endIdx || bIdx === endIdx) continue;
-          const proj = projectOntoSegment(endP, waypoints[aIdx]!, waypoints[bIdx]!);
-          if (proj.dist < STITCH_DIST && (best === null || proj.dist < best.dist)) {
-            best = { dist: proj.dist, nearestWp: proj.t < 0.5 ? aIdx : bIdx };
-          }
-        }
-      }
-      if (best !== null && best.nearestWp !== endIdx) {
-        edges.push([endIdx, best.nearestWp]);
-      }
-    }
-  }
-
-  // 3. Building doors → waypoints, each connected to nearest path waypoint
-  const pathWaypointCount = waypoints.length;
-  for (const b of buildings) {
-    const doorPoint: Point = { x: b.x, y: b.y + 5 };
-    const doorIdx = addWaypoint(doorPoint);
-    let bestIdx = -1;
-    let bestDist = Infinity;
-    for (let i = 0; i < pathWaypointCount; i++) {
-      const d = dist(waypoints[i]!, doorPoint);
-      if (d < bestDist) { bestDist = d; bestIdx = i; }
-    }
-    if (bestIdx !== -1) {
-      edges.push([doorIdx, bestIdx]);
-    }
-  }
-
-  // If no paths at all, fall back to defaults so heroes can still move
-  if (waypoints.length === 0) {
-    resetRoadNetwork();
-    return;
-  }
-
-  setRoadNetwork(waypoints, edges);
-}
-
-// ---------------------------------------------------------------------------
-// Pathfinding (reads from active graph)
-// ---------------------------------------------------------------------------
 
 function dist(a: Point, b: Point): number {
   return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
@@ -264,37 +82,17 @@ function bfs(startIdx: number, endIdx: number): number[] {
 }
 
 export function findRoadPath(from: Point, to: Point): Point[] {
-  const startIdx = nearestWaypoint(from);
-  const endIdx = nearestWaypoint(to);
-  const waypointPath = bfs(startIdx, endIdx);
+  const waypointPath = bfs(nearestWaypoint(from), nearestWaypoint(to));
   const coarse: Point[] = [from];
   for (const idx of waypointPath) {
     const wp = activeWaypoints[idx]!;
-    const lastPoint = coarse[coarse.length - 1]!;
-    if (dist(lastPoint, wp) > 10) coarse.push(wp);
+    if (dist(coarse[coarse.length - 1]!, wp) > 10) coarse.push(wp);
   }
-  const lastCoarse = coarse[coarse.length - 1]!;
-  if (dist(lastCoarse, to) > 10) coarse.push(to);
+  if (dist(coarse[coarse.length - 1]!, to) > 10) coarse.push(to);
 
-  // Interpolate long legs into short steps so moveAlongPath emits many short
-  // tweens instead of one long glide across the whole segment. Graph itself
-  // stays coarse — only the path returned to the hero is denser.
   const out: Point[] = [coarse[0]!];
   for (let i = 1; i < coarse.length; i++) {
-    for (const step of interpolateSegment(coarse[i - 1]!, coarse[i]!)) {
-      out.push(step);
-    }
+    out.push(...interpolateSegment(coarse[i - 1]!, coarse[i]!));
   }
   return out;
-}
-
-/** Exposed so TerrainRenderer can paint roads along the same network. */
-export function getRoadSegments(): Array<{ a: Point; b: Point; main: boolean }> {
-  const mainEdges = new Set(['0-1', '1-2', '2-3']);
-  const result: Array<{ a: Point; b: Point; main: boolean }> = [];
-  for (const [a, b] of activeEdges) {
-    const key = `${Math.min(a, b)}-${Math.max(a, b)}`;
-    result.push({ a: activeWaypoints[a]!, b: activeWaypoints[b]!, main: mainEdges.has(key) });
-  }
-  return result;
 }

@@ -1,16 +1,11 @@
 /**
- * Shared categorisation for asset-load failures. Used by BootScene (fatal
- * error screen) and EditorBootScene (non-blocking banner) so both surfaces
- * show the same labels and counts.
- *
- * Categories are chosen to map to user intent: "did I break heroes, buildings,
- * terrain, or decorations?" — which is far more actionable than a raw list of
- * 40 missing PNG paths.
+ * Categorisation of asset-load failures for the BootScene error screen:
+ * "did I break the characters or the village?" reads better than a raw path list.
  */
 
 export interface AssetCategorySummary {
   /** Stable id used by callers that want to style categories differently. */
-  id: 'hero' | 'building' | 'terrain' | 'decoration' | 'ui' | 'other';
+  id: 'hero' | 'village' | 'ui' | 'other';
   /** Human-readable label for the boot screen / editor banner. */
   label: string;
   count: number;
@@ -38,29 +33,23 @@ function normalisePath(raw: string): string {
 
 function classify(path: string): AssetCategorySummary['id'] {
   const p = path.toLowerCase();
-  if (p.includes('/troops/')) return 'hero';
-  if (p.includes('/buildingscustom/') || p.includes('/buildings/')) return 'building';
-  if (p.includes('/terrain/')) return 'terrain';
-  if (p.includes('/deco/') || p.includes('/resources/') || p.includes('/trees/')) return 'decoration';
-  if (p.includes('/ui/') || p.endsWith('logo.png')) return 'ui';
+  if (p.includes('/troops/') || p.includes('/chars/') || p.endsWith('critters.png')) return 'hero';
+  if (p.includes('/village16/')) return 'village';
+  if (p.endsWith('logo.png')) return 'ui';
   return 'other';
 }
 
 const CATEGORY_ORDER: AssetCategorySummary['id'][] = [
   'hero',
-  'building',
-  'terrain',
-  'decoration',
+  'village',
   'ui',
   'other',
 ];
 
 const CATEGORY_LABEL: Record<AssetCategorySummary['id'], string> = {
-  hero: 'Hero sprites',
-  building: 'Buildings',
-  terrain: 'Terrain tiles',
-  decoration: 'Decorations (trees, rocks, bushes)',
-  ui: 'UI / logo',
+  hero: 'Characters',
+  village: 'Village map and effects',
+  ui: 'Logo',
   other: 'Other',
 };
 

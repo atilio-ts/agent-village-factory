@@ -1,18 +1,13 @@
 import * as Phaser from 'phaser';
-import { dismissStartupLoader, setStartupStatus } from '../startupLoader';
+import { dismissStartupLoader } from '../startupLoader';
 import { eventBridge } from '../EventBridge';
-import { Building } from '../entities/Building';
 import { HeroSprite } from '../entities/HeroSprite';
-import { BUILDING_DEFS, VILLAGE_GATE, WORLD_WIDTH, WORLD_HEIGHT, getBuildingForActivity } from '../data/building-layout';
-import { renderMapConfig } from '../terrain/MapConfigRenderer';
+import {
+  VILLAGE_GATE, WORLD_WIDTH, WORLD_HEIGHT, getBuildingDoor, getBuildingForActivity, type BuildingId,
+} from '../data/building-layout';
 import { buildPartyTree } from '../../components/partyTree';
-import { ensureAssetsLoaded } from '../data/asset-loader';
-import { buildRoadNetworkFromPaths } from '../data/road-network';
 import { isSubagentAgent, type AgentState } from '../../types/agent';
-import type { AssetManifest, MapConfig, BuildingPosition } from '../data/map-types';
-import villageMap from '../data/village-map.json';
-import assetManifest from '../data/asset-manifest.json';
-import { getActiveTheme, rebaseSavedScale } from '../themes/registry';
+import { getActiveTheme } from '../themes/registry';
 import { sceneRenderScale } from '../dpr';
 
 /** Set `cam.zoom` to `newZoom` while keeping the world point currently
@@ -31,11 +26,10 @@ function zoomAroundPointer(cam: Phaser.Cameras.Scene2D.Camera, sx: number, sy: n
 const IDLE_HIDE_THRESHOLD_MS = 2 * 60 * 60 * 1000; // 2 hours
 
 /** Grid spacing between heroes at the same building. */
-const GRID_SPACING_X = 40;
-const GRID_SPACING_Y = 35;
+const GRID_SPACING_X = 18;
+const GRID_SPACING_Y = 14;
 
 export class VillageScene extends Phaser.Scene {
-  private buildings: Building[] = [];
   private heroes = new Map<string, HeroSprite>();
   private onAgentsUpdated: ((agents: unknown) => void) | null = null;
   private onCameraFollow: ((agentId: unknown) => void) | null = null;
@@ -43,55 +37,32 @@ export class VillageScene extends Phaser.Scene {
   private onBackgroundPointerDown: ((pointer: Phaser.Input.Pointer, hits: Phaser.GameObjects.GameObject[]) => void) | null = null;
 
   /** Tracks which hero IDs are at each building, in arrival order. */
-  private buildingSlots = new Map<string, string[]>();
+  private buildingSlots = new Map<BuildingId, string[]>();
 
   /** Tracks which building each hero is currently assigned to. */
-  private heroBuildingMap = new Map<string, string>();
-
-  /** Atmospheric effects */
+  private heroBuildingMap = new Map<string, BuildingId>();
 
   /** Latest agent state per id — child counts and parent lookups read from here. */
   private agentsById = new Map<string, AgentState>();
   private showContextBars = true;
   private onSettingsUpdated: ((settings: unknown) => void) | null = null;
 
-  /** Hero sprite scale — overridden by MapConfig settings if available. */
-  /** Hero sprite scale — defaults to the active theme's baseline (0.5 for
-   * Tiny Swords / CC0 edition). MapConfig-saved overrides are rebased
-   * through `rebaseSavedScale` so they're stored once against the Tiny
-   * Swords baseline and render proportionally under any theme. */
   private heroScale = getActiveTheme().heroScale;
-
-  /** Spawn point used for new heroes. Overridden by MapConfig.spawn when present. */
   private heroSpawn: { x: number; y: number } = { x: VILLAGE_GATE.x, y: VILLAGE_GATE.y };
-
-  /** True once bootstrapWorld() has finished spawning buildings. */
-  private buildingsReady = false;
 
   /** True after the first full frame of the village; the loop may sleep from then on. */
   private villageReady = false;
   private framesBeforeSleep = 0;
-
-  /** Agent updates received before buildings were ready — replayed once ready. */
-  private pendingAgentUpdate: AgentState[] | null = null;
 
   constructor() {
     super({ key: 'VillageScene' });
   }
 
   create(): void {
-    // Out-of-map background: black so the area beyond world bounds reads as
-    // empty space instead of a green field. The actual map fills the world
-    // rect with its own ground layer (MapConfig tileset), so
-    // this colour is only visible past the map edges or during zoom-out.
-    this.cameras.main.setBackgroundColor('#000000');
-
-    // Fire-and-forget: the rest of create() (input, overlays, listeners)
-    // doesn't depend on the map's assets being loaded.
-    void this.bootstrapWorld().catch((error: unknown) => {
-      console.error('[VillageScene] World initialization failed', error);
-      setStartupStatus('Unable to load the village. Please reload the page to try again.');
-    });
+    // Forest green, so the margins left when the whole village fits read as more woods.
+    this.cameras.main.setBackgroundColor('#36a354');
+    this.add.image(0, 0, 'village').setOrigin(0, 0).setDepth(-1);
+    this.revealWhenRendered();
 
     // Set world bounds and fit the village into the viewport, then center the
     // map inside it. Anchoring on the world center (rather than a hardcoded
@@ -251,7 +222,6 @@ export class VillageScene extends Phaser.Scene {
         hero.destroy();
       }
       this.heroes.clear();
-      this.buildings = [];
       this.buildingSlots.clear();
       this.heroBuildingMap.clear();
     };
@@ -259,35 +229,8 @@ export class VillageScene extends Phaser.Scene {
     this.events.on('destroy', cleanup);
   }
 
-  // ---------------------------------------------------------------------------
-  // World bootstrap — fixed village map bundled with the client
-  // ---------------------------------------------------------------------------
-
-  private async bootstrapWorld(): Promise<void> {
-    const mapConfig = villageMap as MapConfig;
-    const manifest = assetManifest as AssetManifest;
-    await ensureAssetsLoaded(this, manifest, mapConfig);
-    try { if (!this.sys.isActive()) return; } catch { return; }
-    renderMapConfig(this, mapConfig, manifest);
-    this.spawnBuildings(mapConfig.buildings);
-    buildRoadNetworkFromPaths(mapConfig.paths, mapConfig.buildings);
-    if (mapConfig.settings?.heroScale) {
-      this.heroScale = rebaseSavedScale(mapConfig.settings.heroScale);
-    }
-    this.heroSpawn = mapConfig.spawn
-      ? { x: mapConfig.spawn.x, y: mapConfig.spawn.y }
-      : { x: VILLAGE_GATE.x, y: VILLAGE_GATE.y };
-
-    // Buildings are now spawned — process any buffered agent updates
-    this.buildingsReady = true;
-    if (this.pendingAgentUpdate !== null) {
-      const pending = this.pendingAgentUpdate;
-      this.pendingAgentUpdate = null;
-      this.handleAgentUpdate(pending);
-    }
-
-    // Assets and terrain are ready; keep covering the canvas until its first
-    // complete frame has been rendered (create() runs before the async map load).
+  private revealWhenRendered(): void {
+    // Keep the startup loader over the canvas until the village's first frame is drawn.
     const onRendered = () => {
       this.villageReady = true;
       dismissStartupLoader();
@@ -336,42 +279,19 @@ export class VillageScene extends Phaser.Scene {
     loop.wake();
   }
 
-  /** Calculate zoom so the village area (~1100×700 centred at 1400,780) fills the viewport. */
+  /** Show the whole village. */
   private fitCamera(): void {
-    const cam = this.cameras.main;
-    const villageW = 1100;
-    const villageH = 700;
-    const zoomX = cam.width / villageW;
-    const zoomY = cam.height / villageH;
-    cam.setZoom(Phaser.Math.Clamp(Math.min(zoomX, zoomY) * 0.85, this.minZoom(), this.maxZoom()));
+    this.cameras.main.setZoom(this.minZoom());
   }
 
-  /** Upper zoom bound. 1.5 was tuned for a 1:1 (CSS pixel) framebuffer; the
-   * canvas now renders at physical pixels (see dpr.ts), so camera zoom values
-   * carry an extra devicePixelRatio factor and the cap scales with it to keep
-   * the same apparent maximum magnification. */
   private maxZoom(): number {
-    return 1.5 * sceneRenderScale(this);
+    return this.minZoom() * 4;
   }
 
-  /** Lower zoom bound: the larger of the two viewport/world ratios, so the
-   * world always fully covers the viewport — zooming out past this would
-   * expose the canvas background past the tile grid, which the user has
-   * asked to avoid. */
+  /** Zooming out stops once the whole village fits in the viewport. */
   private minZoom(): number {
     const cam = this.cameras.main;
-    if (WORLD_WIDTH <= 0 || WORLD_HEIGHT <= 0) return 0.35;
-    return Math.max(cam.width / WORLD_WIDTH, cam.height / WORLD_HEIGHT);
-  }
-
-  private spawnBuildings(overrides: BuildingPosition[] | null): void {
-    for (const def of BUILDING_DEFS) {
-      const override = overrides?.find((p) => p.id === def.id);
-      const resolved = override !== undefined
-        ? { ...def, x: override.x, y: override.y }
-        : def;
-      this.buildings.push(new Building(this, resolved));
-    }
+    return Math.min(cam.width / WORLD_WIDTH, cam.height / WORLD_HEIGHT);
   }
 
   // ---------------------------------------------------------------------------
@@ -401,7 +321,7 @@ export class VillageScene extends Phaser.Scene {
   // Slot management
   // ---------------------------------------------------------------------------
 
-  private addToSlot(buildingId: string, heroId: string): void {
+  private addToSlot(buildingId: BuildingId, heroId: string): void {
     let slots = this.buildingSlots.get(buildingId);
     if (slots === undefined) {
       slots = [];
@@ -413,7 +333,7 @@ export class VillageScene extends Phaser.Scene {
     this.heroBuildingMap.set(heroId, buildingId);
   }
 
-  private removeFromSlot(heroId: string): string | undefined {
+  private removeFromSlot(heroId: string): BuildingId | undefined {
     const oldBuildingId = this.heroBuildingMap.get(heroId);
     if (oldBuildingId !== undefined) {
       const slots = this.buildingSlots.get(oldBuildingId);
@@ -426,18 +346,12 @@ export class VillageScene extends Phaser.Scene {
     return oldBuildingId;
   }
 
-  private repositionBuilding(buildingId: string): void {
+  private repositionBuilding(buildingId: BuildingId): void {
     const slots = this.buildingSlots.get(buildingId);
     if (slots === undefined || slots.length === 0) return;
 
-    const buildingDef = BUILDING_DEFS.find((b) => b.id === buildingId);
-    if (buildingDef === undefined) return;
-
-    const building = this.buildings.find((b) => b.def.id === buildingId);
-    const doorX = building?.doorX ?? buildingDef.x;
-    const doorY = building?.doorY ?? buildingDef.y + 60;
-
-    const positions = this.calcGridPositions(doorX, doorY, slots.length);
+    const door = getBuildingDoor(buildingId);
+    const positions = this.calcGridPositions(door.x, door.y, slots.length);
 
     for (let i = 0; i < slots.length; i++) {
       const hero = this.heroes.get(slots[i]!);
@@ -455,13 +369,6 @@ export class VillageScene extends Phaser.Scene {
   // ---------------------------------------------------------------------------
 
   private handleAgentUpdate(agents: AgentState[]): void {
-    // Defer processing until buildings are spawned — otherwise heroes walk
-    // to the hardcoded BUILDING_DEFS positions instead of the map overrides.
-    if (!this.buildingsReady) {
-      this.pendingAgentUpdate = agents;
-      return;
-    }
-
     const now = Date.now();
 
     // Show active + idle-recent (< 2h), hide completed/error and idle > 2h
@@ -488,11 +395,11 @@ export class VillageScene extends Phaser.Scene {
     }
 
     // Track which buildings need repositioning
-    const buildingsToReposition = new Set<string>();
+    const buildingsToReposition = new Set<BuildingId>();
 
     for (const agent of visible) {
       let existing = this.heroes.get(agent.id);
-      const buildingDef = getBuildingForActivity(agent.currentActivity);
+      const buildingId = getBuildingForActivity(agent.currentActivity);
 
       // Class and color are baked into the sprite sheet. They change only when
       // a subagent's parent shows up after it (color adoption) — rebuild the
@@ -533,8 +440,8 @@ export class VillageScene extends Phaser.Scene {
         hero.setInteractiveForSelection(() => {
           eventBridge.emit('hero:clicked', agent.id);
         });
-        this.addToSlot(buildingDef.id, agent.id);
-        buildingsToReposition.add(buildingDef.id);
+        this.addToSlot(buildingId, agent.id);
+        buildingsToReposition.add(buildingId);
       } else {
         // Always update detail text (file/command changes even without activity change)
         existing.updateDetail(agent.currentFile, agent.currentCommand);
@@ -547,16 +454,16 @@ export class VillageScene extends Phaser.Scene {
 
         const currentBuildingId = this.heroBuildingMap.get(agent.id);
 
-        if (currentBuildingId !== buildingDef.id) {
+        if (currentBuildingId !== buildingId) {
           // Hero changed building — update activity before repositioning
           existing.setActivity(agent.currentActivity);
           const oldBuilding = this.removeFromSlot(agent.id);
-          this.addToSlot(buildingDef.id, agent.id);
+          this.addToSlot(buildingId, agent.id);
 
           if (oldBuilding !== undefined) {
             buildingsToReposition.add(oldBuilding);
           }
-          buildingsToReposition.add(buildingDef.id);
+          buildingsToReposition.add(buildingId);
         } else if (existing.currentActivity !== agent.currentActivity) {
           // Same building, different activity — update label
           existing.setActivity(agent.currentActivity);
