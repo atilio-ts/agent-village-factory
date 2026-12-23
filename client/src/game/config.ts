@@ -22,5 +22,6 @@ export const gameConfig: Phaser.Types.Core.GameConfig = {
     touch: true,
     mouse: true,
   },
+  fps: { limit: 30 },
   banner: false,
 };
