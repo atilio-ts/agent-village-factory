@@ -19,6 +19,8 @@ const CONTEXT_BAR_W = 14;
 const CONTEXT_BAR_H = 2;
 /** Gap between the top of the head and the icons above it. */
 const HEAD_GAP = 3;
+/** Heroes leaving the tavern together come out one after another, so they never look like one. */
+export const TAVERN_EXIT_STAGGER_MS = 400;
 
 function hexToNumber(hex: string): number {
   return Number.parseInt(hex.replace('#', ''), 16);
@@ -82,6 +84,10 @@ export class HeroSprite {
   /** Heading into a building: hide at the end of the walk. */
   private inside = false;
   private hidden = false;
+  /** Out of the tavern but still hidden until its walk starts. */
+  private leaving = false;
+  /** When a leaving hero may come out (ms since epoch); 0 when not set. */
+  private exitAt = 0;
   currentActivity: AgentActivity = 'idle';
 
   constructor(scene: Phaser.Scene, id: string, look: HeroLook, x: number, y: number) {
@@ -142,8 +148,15 @@ export class HeroSprite {
   /** Rest inside (the tavern): the hero vanishes once it reaches the door and comes back out when it leaves. */
   setInside(inside: boolean, alreadyThere = false): void {
     this.inside = inside;
+    // Called back in before its delayed walk out started: drop that walk, it is still at the door.
+    if (inside && this.leaving) {
+      this.moveTween?.stop();
+      this.moveTween = null;
+      this.exitAt = 0;
+      this.refreshPose();
+    }
+    this.leaving = !inside && this.hidden;
     if (inside && alreadyThere && !this.hidden) this.setHidden(true);
-    if (!inside && this.hidden) this.setHidden(false);
   }
 
   get isHidden(): boolean {
@@ -333,18 +346,46 @@ export class HeroSprite {
     this.refreshPose();
   }
 
-  moveTo(targetX: number, targetY: number, activity: AgentActivity): void {
+  moveTo(targetX: number, targetY: number, activity: AgentActivity, delayMs = 0): void {
     this.currentActivity = activity;
+    if (this.leaving) {
+      // A later reshuffle must not cut short the turn this hero waits to come out.
+      this.exitAt = Math.max(this.exitAt, Date.now() + delayMs);
+      delayMs = Math.max(0, this.exitAt - Date.now());
+    }
     this.moveTween?.stop();
     this.moveTween = null;
     const path = findRoadPath({ x: this._x, y: this._y }, { x: targetX, y: targetY });
     if (path.length > 1) path.shift();
-    this.moveAlongPath(path);
+    this.moveAlongPath(path, delayMs);
   }
 
-  private moveAlongPath(path: Point[]): void {
+  private comeOut(): void {
+    if (!this.leaving) return;
+    this.leaving = false;
+    this.exitAt = 0;
+    this.setHidden(false);
+  }
+
+  private moveAlongPath(path: Point[], delayMs = 0): void {
     const next = path[0];
     if (next === undefined) {
+      if (this.leaving && delayMs > 0) {
+        // Already on its spot: it still waits its turn to come out.
+        this.moveTween = this.scene.tweens.add({
+          targets: { t: 0 },
+          t: 1,
+          duration: 1,
+          delay: delayMs,
+          onStart: () => this.comeOut(),
+          onComplete: () => {
+            this.moveTween = null;
+            this.moveAlongPath([]);
+          },
+        });
+        return;
+      }
+      this.comeOut();
       this.refreshPose();
       if (this.inside && !this.hidden) this.setHidden(true);
       return;
@@ -357,7 +398,7 @@ export class HeroSprite {
       this._x = next.x;
       this._y = next.y;
       this.layoutAll();
-      this.moveAlongPath(remaining);
+      this.moveAlongPath(remaining, delayMs);
       return;
     }
     const dir: Direction = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
@@ -370,7 +411,9 @@ export class HeroSprite {
       x: next.x,
       y: next.y,
       duration: (distance / MOVE_SPEED) * 1000,
+      delay: delayMs,
       ease: 'Linear',
+      onStart: () => this.comeOut(),
       onUpdate: (_tween, target: { x: number; y: number }) => {
         this._x = target.x;
         this._y = target.y;

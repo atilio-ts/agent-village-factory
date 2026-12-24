@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { beforeEach, describe, expect, test } from 'bun:test';
 import type * as Phaser from 'phaser';
 import { HeroSprite } from './HeroSprite';
 import type { HeroLook } from '../data/roles';
@@ -14,12 +14,20 @@ function fakeObject(): unknown {
   return obj;
 }
 
+interface TweenConfig { delay?: number; onStart?: () => void; onComplete?: () => void }
+const tweenConfigs: TweenConfig[] = [];
+
+function addTween(config: TweenConfig): { stop: () => void } {
+  tweenConfigs.push(config);
+  return { stop: () => undefined };
+}
+
 function fakeScene(): Phaser.Scene {
   return {
     anims: { exists: () => true, create: () => undefined, generateFrameNumbers: () => [] },
     add: { sprite: fakeObject, image: fakeObject, ellipse: fakeObject, rectangle: fakeObject },
     time: { delayedCall: () => ({ remove: () => undefined }) },
-    tweens: { add: () => ({ stop: () => undefined }) },
+    tweens: { add: addTween },
   } as unknown as Phaser.Scene;
 }
 
@@ -34,6 +42,10 @@ function hero(look: HeroLook, status: 'active' | 'idle', activity: 'thinking' | 
 }
 
 describe('HeroSprite.isBusy', () => {
+  beforeEach(() => {
+    tweenConfigs.length = 0;
+  });
+
   test('a knight thinking in place lets the loop sleep', () => {
     expect(hero(knight, 'active', 'thinking').isBusy).toBe(false);
   });
@@ -71,5 +83,46 @@ describe('HeroSprite.isBusy', () => {
     h.moveTo(200, 0, 'idle');
     h.placeAt(40, 20);
     expect([h.x, h.y, h.isBusy]).toEqual([40, 20, false]);
+  });
+
+  test('a hero leaving the tavern stays hidden until its delayed walk starts', () => {
+    const h = hero(knight, 'idle', 'idle');
+    h.setInside(true, true);
+    h.setInside(false);
+    h.moveTo(200, 0, 'idle', 800);
+    const walk = tweenConfigs[tweenConfigs.length - 1]!;
+    expect([walk.delay, h.isHidden]).toEqual([800, true]);
+    walk.onStart?.();
+    expect(h.isHidden).toBe(false);
+  });
+
+  test('a hero called back in before its walk out starts stays hidden at the door', () => {
+    const h = hero(knight, 'idle', 'idle');
+    h.setInside(true, true);
+    h.setInside(false);
+    h.moveTo(200, 0, 'idle', 800);
+    h.setInside(true);
+    expect([h.x, h.isHidden, h.isBusy]).toEqual([0, true, false]);
+  });
+
+  test('a later reshuffle keeps the turn of a hero waiting to come out', () => {
+    const h = hero(knight, 'idle', 'idle');
+    h.setInside(true, true);
+    h.setInside(false);
+    h.moveTo(200, 0, 'idle', 800);
+    h.moveTo(200, 0, 'idle');
+    expect(tweenConfigs[tweenConfigs.length - 1]!.delay).toBeGreaterThan(700);
+  });
+
+  test('a leaver already on its spot still waits its turn', () => {
+    const h = hero(knight, 'idle', 'idle');
+    h.setInside(true, true);
+    h.setInside(false);
+    h.moveTo(0, 0, 'idle', 800);
+    const wait = tweenConfigs[tweenConfigs.length - 1]!;
+    expect([wait.delay, h.isHidden]).toEqual([800, true]);
+    wait.onStart?.();
+    wait.onComplete?.();
+    expect([h.isHidden, h.isBusy]).toEqual([false, false]);
   });
 });

@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { dismissStartupLoader } from '../startupLoader';
 import { eventBridge } from '../EventBridge';
-import { HeroSprite } from '../entities/HeroSprite';
+import { HeroSprite, TAVERN_EXIT_STAGGER_MS } from '../entities/HeroSprite';
 import {
   KING_SPOT, VILLAGE_GATE, WORLD_WIDTH, WORLD_HEIGHT, getBuildingDoor, getBuildingSlots, type BuildingId,
 } from '../data/building-layout';
@@ -374,7 +374,11 @@ export class VillageScene extends Phaser.Scene {
     return oldBuildingId;
   }
 
-  private repositionBuilding(buildingId: BuildingId, placeNow: ReadonlySet<string> = new Set()): void {
+  private repositionBuilding(
+    buildingId: BuildingId,
+    placeNow: ReadonlySet<string> = new Set(),
+    exitDelays: ReadonlyMap<string, number> = new Map(),
+  ): void {
     const slots = this.buildingSlots.get(buildingId);
     if (slots === undefined || slots.length === 0) return;
 
@@ -396,7 +400,7 @@ export class VillageScene extends Phaser.Scene {
       const spot = spots[i % spots.length] ?? door;
       const x = spot.x + Math.floor(i / Math.max(1, spots.length)) * 4;
       if (placeNow.has(hero.id)) hero.placeAt(x, spot.y);
-      else hero.moveTo(x, spot.y, hero.currentActivity);
+      else hero.moveTo(x, spot.y, hero.currentActivity, exitDelays.get(hero.id) ?? 0);
     }
   }
 
@@ -436,6 +440,7 @@ export class VillageScene extends Phaser.Scene {
     const firstLoad = !this.placedFirstAgents;
     this.placedFirstAgents = true;
     const placeNow = new Set<string>();
+    const exitDelays = new Map<string, number>();
     const ordered = [...visible].sort((a, b) => (a.depth ?? 0) - (b.depth ?? 0));
     for (const agent of ordered) {
       let existing = this.heroes.get(agent.id);
@@ -483,6 +488,7 @@ export class VillageScene extends Phaser.Scene {
         continue;
       }
 
+      if (existing.isHidden && !inside) exitDelays.set(agent.id, exitDelays.size * TAVERN_EXIT_STAGGER_MS);
       existing.setInside(inside);
       existing.setStatus(agent.status);
       existing.setErrorTimestamp(agent.lastErrorAt);
@@ -500,7 +506,7 @@ export class VillageScene extends Phaser.Scene {
     }
 
     for (const buildingId of buildingsToReposition) {
-      this.repositionBuilding(buildingId, placeNow);
+      this.repositionBuilding(buildingId, placeNow, exitDelays);
     }
   }
 
