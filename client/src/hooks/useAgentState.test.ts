@@ -1,0 +1,26 @@
+import { describe, expect, test } from 'bun:test';
+import { statusEntry } from './useAgentState';
+import type { AgentState } from '../types/agent';
+
+const agent = (over: Partial<AgentState>): AgentState => ({
+  id: 's', name: 'village', status: 'active', isSubagent: false, errors: [], ...over,
+} as AgentState);
+
+describe('statusEntry', () => {
+  test('a session that starts waiting logs the first line of its last message', () => {
+    const e = statusEntry(agent({}), agent({ status: 'waiting', lastMessage: '\nShall I commit?\nDetails…' }), 5);
+    expect(e).toEqual({ agentId: 's', action: 'Waiting', detail: 'Shall I commit?', timestamp: 5 });
+  });
+
+  test('errors log the last error and completed sessions log Done', () => {
+    expect(statusEntry(agent({}), agent({ status: 'error', errors: ['a', 'exit 1'] }), 1)?.detail).toBe('exit 1');
+    expect(statusEntry(agent({}), agent({ status: 'completed' }), 1)?.action).toBe('Done');
+  });
+
+  test('nothing for first sight, unchanged status, idle, or subagents', () => {
+    expect(statusEntry(undefined, agent({ status: 'waiting' }), 1)).toBeNull();
+    expect(statusEntry(agent({ status: 'waiting' }), agent({ status: 'waiting' }), 1)).toBeNull();
+    expect(statusEntry(agent({}), agent({ status: 'idle' }), 1)).toBeNull();
+    expect(statusEntry(agent({ id: 'agent-x', isSubagent: true }), agent({ id: 'agent-x', isSubagent: true, status: 'waiting' }), 1)).toBeNull();
+  });
+});

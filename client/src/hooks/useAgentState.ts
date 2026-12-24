@@ -1,10 +1,12 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
-import type { AgentState, WsEvent, ActivityLogEntry } from '../types/agent';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { isSubagentAgent, type AgentState, type WsEvent, type ActivityLogEntry } from '../types/agent';
 import { eventBridge } from '../game/EventBridge';
 import { WS_URL } from '../config';
 
 const RECONNECT_DELAY_MS = 3000;
-const MAX_LOG_ENTRIES = 200;
+const MAX_LOG_ENTRIES = 100;
+/** Status lines are few and matter most, so tool lines never push them out. */
+const MAX_STATUS_ENTRIES = 30;
 
 export interface AgentStateHook {
   agents: AgentState[];
@@ -16,53 +18,76 @@ export interface AgentStateHook {
   configDirs: string[] | null;
 }
 
+const STATUS_ACTION: Partial<Record<AgentState['status'], string>> = { waiting: 'Waiting', error: 'Error', completed: 'Done' };
+
+/** A feed line for a session that started waiting, failed or finished; null for anything else. */
+export function statusEntry(before: AgentState | undefined, after: AgentState, now: number): ActivityLogEntry | null {
+  if (before === undefined || before.status === after.status || isSubagentAgent(after)) return null;
+  const action = STATUS_ACTION[after.status];
+  if (action === undefined) return null;
+  const detail = after.status === 'waiting' ? (after.lastMessage ?? '').trim().split('\n')[0] ?? ''
+    : after.status === 'error' ? after.errors[after.errors.length - 1] ?? ''
+    : '';
+  return { agentId: after.id, action, detail, timestamp: now };
+}
+
+const pushEntry = (prev: ActivityLogEntry[], entry: ActivityLogEntry, max = MAX_LOG_ENTRIES) => [entry, ...prev].slice(0, max);
+
 export function useAgentState(): AgentStateHook {
   const [agents, setAgents] = useState<AgentState[]>([]);
-  const [activityLog, setActivityLog] = useState<ActivityLogEntry[]>([]);
+  const [toolLog, setToolLog] = useState<ActivityLogEntry[]>([]);
+  const [statusLog, setStatusLog] = useState<ActivityLogEntry[]>([]);
   const [connected, setConnected] = useState(false);
   const [configDirs, setConfigDirs] = useState<string[] | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Last known state per agent, to turn status changes into feed lines; reset on every snapshot, so changes while disconnected are not logged.
+  const known = useRef(new Map<string, AgentState>());
+
+  const track = useCallback((after: AgentState) => {
+    const entry = statusEntry(known.current.get(after.id), after, Date.now());
+    known.current.set(after.id, after);
+    if (entry !== null) setStatusLog((prev) => pushEntry(prev, entry, MAX_STATUS_ENTRIES));
+  }, []);
 
   const handleEvent = useCallback((event: WsEvent) => {
     switch (event.type) {
       case 'snapshot':
+        known.current = new Map(event.agents.map((a) => [a.id, a]));
         setAgents(event.agents);
         setConfigDirs(event.configDirs);
         break;
 
       case 'agent:new':
+        known.current.set(event.agent.id, event.agent);
         setAgents((prev) => [...prev, event.agent]);
         break;
 
       case 'agent:update':
+        track(event.agent);
         setAgents((prev) =>
           prev.map((a) => (a.id === event.agent.id ? event.agent : a)),
         );
         break;
 
-      case 'agent:complete':
+      case 'agent:complete': {
+        const before = known.current.get(event.id);
+        if (before !== undefined) track({ ...before, status: 'completed', currentActivity: 'idle' });
         setAgents((prev) =>
           prev.map((a) =>
             a.id === event.id ? { ...a, status: 'completed' as const, currentActivity: 'idle' as const } : a,
           ),
         );
         break;
+      }
 
-      case 'activity:log':
-        setActivityLog((prev) => {
-          const entry: ActivityLogEntry = {
-            agentId: event.agentId,
-            action: event.action,
-            detail: event.detail,
-            timestamp: event.timestamp,
-          };
-          const next = [entry, ...prev];
-          return next.length > MAX_LOG_ENTRIES ? next.slice(0, MAX_LOG_ENTRIES) : next;
-        });
+      case 'activity:log': {
+        const { agentId, action, detail, timestamp } = event;
+        setToolLog((prev) => pushEntry(prev, { agentId, action, detail, timestamp }));
         break;
+      }
     }
-  }, []);
+  }, [track]);
 
   const connect = useCallback(() => {
     if (wsRef.current?.readyState === WebSocket.OPEN) return;
@@ -108,6 +133,11 @@ export function useAgentState(): AgentStateHook {
       wsRef.current?.close();
     };
   }, [connect]);
+
+  const activityLog = useMemo(
+    () => [...statusLog, ...toolLog].sort((a, b) => b.timestamp - a.timestamp),
+    [statusLog, toolLog],
+  );
 
   return { agents, activityLog, connected, configDirs };
 }

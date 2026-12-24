@@ -29,6 +29,8 @@
 .village-tooltip-model {
   font-size: 10px;
   font-weight: bold;
+  flex-shrink: 0;
+  overflow-wrap: normal;
 }
 
 .village-tooltip-role,
