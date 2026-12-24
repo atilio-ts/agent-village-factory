@@ -77,42 +77,6 @@
 .partybar-list::-webkit-scrollbar-thumb { background: rgba(196, 163, 90, 0.4); border-radius: 3px; }
 .partybar-list::-webkit-scrollbar-track { background: transparent; }
 
-/* === Completed section === */
-.partybar-completed {
-  flex-shrink: 0;
-  border-top: 1px solid rgba(196, 163, 90, 0.25);
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-.partybar-completed-header {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  padding: 6px 10px;
-  background: rgba(255, 255, 255, 0.03);
-  border: none;
-  cursor: pointer;
-  color: #9a937e;
-  font-family: 'Cinzel', serif;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  text-align: left;
-}
-.partybar-completed-header:hover { background: rgba(196, 163, 90, 0.1); color: #C4A35A; }
-.partybar.mode-icons .partybar-completed-header { justify-content: center; }
-.partybar-completed-caret { font-size: 9px; color: #C4A35A; }
-.partybar-completed-count { color: #888; }
-.partybar-completed-list {
-  max-height: 220px;
-}
-/* Finished sessions read as dimmed until hovered/selected. */
-.partybar-completed-list .partybar-agent { opacity: 0.6; }
-.partybar-completed-list .partybar-agent:hover,
-.partybar-completed-list .partybar-agent.selected { opacity: 1; }
-
 /* === Row === */
 .partybar-agent {
   display: flex;
@@ -219,17 +183,6 @@
   white-space: nowrap;
   max-width: 160px;
 }
-.partybar-model-badge {
-  font-family: 'Fira Code', monospace;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  border: 1px solid transparent;
-  padding: 1px 5px;
-  border-radius: 3px;
-  flex-shrink: 0;
-  line-height: 1.2;
-}
 .partybar-dot {
   width: 6px;
   height: 6px;
@@ -258,7 +211,7 @@
   flex: 1;
   min-width: 0;
 }
-/* Notable states render as a pill (matching the source/model badge style) so
+/* Notable states render as a pill so
    they stand out from the plain activity text. Waiting is the loudest. */
 .partybar-activity.status-waiting,
 .partybar-activity.status-completed,
@@ -353,34 +306,6 @@
   padding: 0 5px;
   flex-shrink: 0;
   line-height: 1.4;
-}
-
-/* === Skill chip + context meter === */
-.partybar-skill-chip {
-  font-family: 'Fira Code', monospace;
-  font-size: 9.5px;
-  font-weight: 700;
-  color: #7BD4C5;
-  background: rgba(123, 212, 197, 0.12);
-  border: 1px solid rgba(123, 212, 197, 0.45);
-  border-radius: 3px;
-  padding: 1px 5px;
-  flex-shrink: 1;
-  min-width: 0;
-  max-width: 110px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  line-height: 1.2;
-}
-.partybar-row-body > .ctx-meter { margin-top: 1px; }
-.partybar-ctx-micro {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -6px;
-  display: block;
-  line-height: 0;
 }
 
 /* Subagent rows: italic name, like the label on the map. */

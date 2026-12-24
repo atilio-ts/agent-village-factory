@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { HeroAvatar } from './HeroAvatar';
-import { ContextMeter } from './ContextMeter';
 import { buildPartyTree } from './partyTree';
 import { usePartyPrefs } from '../hooks/usePartyPrefs';
 import {
-  HERO_LABEL_COLOR, modelBadge, displayActivity, isSubagentAgent, sessionLabel, skillShortName,
+  HERO_LABEL_COLOR, displayActivity, isSubagentAgent, sessionLabel,
   type AgentState, type HeroColor,
 } from '../types/agent';
 import './PartyBar.css';
@@ -75,7 +74,6 @@ function PartyRow({ agent, mode, isSelected, onClick, childCount = 0, isChild = 
       <span className="partybar-avatar-wrap">
         <HeroAvatar agent={agent} size={isChild ? CHILD_AVATAR_SIZE : AVATAR_SIZE} />
         <span className={`partybar-status-overlay ${agent.status}`} aria-hidden="true" />
-        {mode === 'icons' && <span className="partybar-ctx-micro"><ContextMeter context={agent.context} size="micro" /></span>}
       </span>
       {mode === 'full' && (
         <span className="partybar-row-body">
@@ -103,31 +101,7 @@ function PartyRow({ agent, mode, isSelected, onClick, childCount = 0, isChild = 
           )}
           <span className="partybar-row-bottom">
             <span className={`partybar-activity status-${agent.status}`}>{displayActivity(agent)}</span>
-            {agent.activeSkill !== undefined && (
-              <span className="partybar-skill-chip" title={agent.activeSkill}>
-                {'✦'} {skillShortName(agent.activeSkill)}
-              </span>
-            )}
-            {(() => {
-              const badge = modelBadge(agent.model);
-              if (badge === null) return null;
-              return (
-                <span
-                  className="partybar-model-badge"
-                  style={{
-                    color: badge.color,
-                    borderColor: `${badge.color}80`,
-                    background: `${badge.color}14`,
-                  }}
-                  aria-label={`model ${agent.model ?? ''}`}
-                  title={agent.model}
-                >
-                  {badge.short}
-                </span>
-              );
-            })()}
           </span>
-          <ContextMeter context={agent.context} size="mini" />
         </span>
       )}
     </button>
@@ -139,7 +113,6 @@ const LIVE_STATUSES = new Set<AgentState['status']>(['active', 'waiting', 'idle'
 export function PartyBar({ agents, selectedAgentId, onSelectAgent }: PartyBarProps) {
   const [prefs, updatePrefs] = usePartyPrefs();
   const mode: 'full' | 'icons' = prefs.foldState;
-  const [showCompleted, setShowCompleted] = useState(false);
 
   // Live roster: active + waiting + idle. 'waiting' must be here — with sticky
   // waiting on the server a finished-turn agent stays 'waiting', and dropping it
@@ -147,19 +120,6 @@ export function PartyBar({ agents, selectedAgentId, onSelectAgent }: PartyBarPro
   const live = agents.filter((a) => LIVE_STATUSES.has(a.status));
   // Subagents nest under their (live) parent; everything else is a root.
   const tree = buildPartyTree(live);
-  const activeCount = live.filter((a) => a.status === 'active').length;
-  const waitingCount = live.filter((a) => a.status === 'waiting').length;
-  const idleCount = live.filter((a) => a.status === 'idle').length;
-
-  // Completed sessions, most recently finished first — shown in a collapsible
-  // section so finished work stays reviewable instead of just disappearing.
-  const completed = agents
-    .filter((a) => a.status === 'completed')
-    .sort((a, b) => b.lastEvent - a.lastEvent);
-
-  const headerParts = [`${activeCount} active`];
-  if (waitingCount > 0) headerParts.push(`${waitingCount} waiting`);
-  headerParts.push(`${idleCount} idle`);
 
   const toggleFold = useCallback(() => {
     updatePrefs({ foldState: mode === 'full' ? 'icons' : 'full' });
@@ -173,7 +133,7 @@ export function PartyBar({ agents, selectedAgentId, onSelectAgent }: PartyBarPro
     <div className={`partybar mode-${mode}`} role="list" aria-label="Party">
       <div className="partybar-header">
         {mode === 'full' ? (
-          <span className="partybar-title">Party ({headerParts.join(', ')})</span>
+          <span className="partybar-title">Party</span>
         ) : (
           <span className="partybar-title-compact">{live.length}</span>
         )}
@@ -211,37 +171,6 @@ export function PartyBar({ agents, selectedAgentId, onSelectAgent }: PartyBarPro
           </div>
         ))}
       </div>
-
-      {completed.length > 0 && (
-        <div className="partybar-completed">
-          <button
-            type="button"
-            className="partybar-completed-header"
-            aria-expanded={showCompleted}
-            onClick={() => setShowCompleted((v) => !v)}
-            title={`${completed.length} completed session${completed.length === 1 ? '' : 's'}`}
-          >
-            <span className="partybar-completed-caret" aria-hidden="true">{showCompleted ? '▾' : '▸'}</span>
-            {mode === 'full'
-              ? <span>Completed ({completed.length})</span>
-              : <span className="partybar-completed-count">{completed.length}✓</span>}
-          </button>
-          {showCompleted && (
-            <div className="partybar-list partybar-completed-list">
-              {completed.map((agent) => (
-                <PartyRow
-                  key={agent.id}
-                  agent={agent}
-                  mode={mode}
-                  isSelected={agent.id === selectedAgentId}
-                  onClick={() => handleClick(agent.id)}
-                  label={sessionLabel(agent, agents)}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-      )}
     </div>
   );
 }
