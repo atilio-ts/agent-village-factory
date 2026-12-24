@@ -48,13 +48,18 @@ export function tooltipContent(agent: AgentState): TooltipContent {
   };
 }
 
-/** Above the hero, flipped below it near the top edge, and kept inside the window. */
+let topBar: Element | null = null;
+
+/** Above the hero, flipped below it near the top bar, and kept inside the window. */
 function place(el: HTMLDivElement, a: TooltipAnchor): void {
   const w = el.offsetWidth;
   const h = el.offsetHeight;
   const x = Math.min(Math.max(a.x - w / 2, GAP), window.innerWidth - w - GAP);
+  // The top bar covers the canvas top, so a tooltip that would land under it flips below the hero.
+  topBar ??= document.querySelector('.topbar');
+  const top = (topBar?.getBoundingClientRect().bottom ?? 0) + GAP;
   const above = a.y - h - GAP;
-  const y = above >= GAP ? above : Math.min(a.bottom + GAP, window.innerHeight - h - GAP);
+  const y = above >= top ? above : Math.min(a.bottom + GAP, window.innerHeight - h - GAP);
   el.style.left = `${Math.round(x)}px`;
   el.style.top = `${Math.round(y)}px`;
 }

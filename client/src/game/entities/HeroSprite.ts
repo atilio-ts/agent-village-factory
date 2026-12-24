@@ -19,6 +19,8 @@ const CONTEXT_BAR_W = 14;
 const CONTEXT_BAR_H = 2;
 /** Gap between the top of the head and the icons above it. */
 const HEAD_GAP = 3;
+/** Empty rows under the feet in a frame, so the selection ring sits on the shadow. */
+const FEET_GAP = { person: 4, critter: 2 } as const;
 /** Heroes leaving the tavern together come out one after another, so they never look like one. */
 export const TAVERN_EXIT_STAGGER_MS = 400;
 
@@ -140,7 +142,7 @@ export class HeroSprite {
     this.selection?.destroy();
     this.selection = null;
     if (selected) {
-      this.selection = this.scene.add.ellipse(this._x, this._y, 18, 7).setStrokeStyle(1, 0xffffff, 0.9);
+      this.selection = this.scene.add.ellipse(this._x, this._y - FEET_GAP[this.look.kind], 18, 7).setStrokeStyle(1, 0xffffff, 0.9);
       this.layoutAll();
     }
   }
@@ -311,7 +313,7 @@ export class HeroSprite {
       part?.setVisible(visible);
     }
     this.sprite.setPosition(this._x, this._y);
-    this.selection?.setPosition(this._x, this._y);
+    this.selection?.setPosition(this._x, this._y - FEET_GAP[this.look.kind]);
     this.aura?.setPosition(this._x, this._y + 1);
     this.anvil?.setPosition(this._x + 5, this._y + 2);
     let top = head;
