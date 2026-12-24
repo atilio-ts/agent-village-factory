@@ -420,8 +420,8 @@ describe('AgentStateManager', () => {
   test('assigns colors cyclically and the knight class to every main agent', () => {
     const mgr = new AgentStateManager();
     const r1 = mgr.processEvent(makeEvent({ sessionId: 'sess-1' }));
-    const r2 = mgr.processEvent(makeEvent({ sessionId: 'sess-2', slug: 'another-slug' }));
-    const r3 = mgr.processEvent(makeEvent({ sessionId: 'sess-3', slug: 'third-slug' }));
+    const r2 = mgr.processEvent(makeEvent({ sessionId: 'sess-2', slug: 'another-slug', cwd: '/other' }));
+    const r3 = mgr.processEvent(makeEvent({ sessionId: 'sess-3', slug: 'third-slug', cwd: '/third' }));
 
     expect(r1!.agent.heroClass).toBe('warrior');
     expect(r2!.agent.heroClass).toBe('warrior');
@@ -1125,6 +1125,46 @@ describe('hero class and color by role', () => {
     const c = mgr.processEvent(ev('main-3'))!.agent;
     expect([a.heroClass, b.heroClass, c.heroClass]).toEqual(['warrior', 'warrior', 'warrior']);
     expect(new Set([a.heroColor, b.heroColor, c.heroColor]).size).toBe(3);
+  });
+
+  test('sessions of the same project share a color and other projects get another one', () => {
+    const mgr = new AgentStateManager();
+    const a = mgr.processEvent(makeEvent({ sessionId: 'main-1', timestamp: T0, slug: 'one', cwd: '/p/x' }))!.agent;
+    const b = mgr.processEvent(makeEvent({ sessionId: 'main-2', timestamp: T0, slug: 'two', cwd: '/p/x' }))!.agent;
+    const c = mgr.processEvent(makeEvent({ sessionId: 'main-3', timestamp: T0, slug: 'three', cwd: '/p/y' }))!.agent;
+    expect(b.heroColor).toBe(a.heroColor);
+    expect(c.heroColor).not.toBe(a.heroColor);
+  });
+
+  test('a trailing slash does not make another project', () => {
+    const mgr = new AgentStateManager();
+    const a = mgr.processEvent(makeEvent({ sessionId: 'main-1', timestamp: T0, cwd: '/p/x' }))!.agent;
+    const b = mgr.processEvent(makeEvent({ sessionId: 'main-2', timestamp: T0, cwd: '/p/x/' }))!.agent;
+    expect(b.heroColor).toBe(a.heroColor);
+  });
+
+  test('sessions without a cwd are each their own project', () => {
+    const mgr = new AgentStateManager();
+    const a = mgr.processEvent(makeEvent({ sessionId: 'main-1', timestamp: T0, cwd: undefined }))!.agent;
+    const b = mgr.processEvent(makeEvent({ sessionId: 'main-2', timestamp: T0, cwd: undefined }))!.agent;
+    expect(b.heroColor).not.toBe(a.heroColor);
+  });
+
+  test('every project gets its own color until all of them are taken, then they repeat', () => {
+    const mgr = new AgentStateManager();
+    const colors = Array.from({ length: 9 }, (_, i) =>
+      mgr.processEvent(makeEvent({ sessionId: `main-${i}`, timestamp: T0, cwd: `/p/${i}` }))!.agent.heroColor);
+    expect(new Set(colors.slice(0, 8)).size).toBe(8);
+    expect(colors.slice(0, 8)).toContain(colors[8]!);
+  });
+
+  test('a subagent does not claim a project color', () => {
+    const mgr = new AgentStateManager();
+    const parent = mgr.processEvent(makeEvent({ sessionId: 'main-1', timestamp: T0, cwd: '/p/x' }))!.agent;
+    mgr.processEvent(makeEvent({ sessionId: 'agent-aaaaaaaaaaaaaaaa', timestamp: T0, cwd: '/p/y' }));
+    const other = mgr.processEvent(makeEvent({ sessionId: 'main-2', timestamp: T0, cwd: '/p/y' }))!.agent;
+    expect(other.heroColor).not.toBe(parent.heroColor);
+    expect(mgr.getAgent('agent-aaaaaaaaaaaaaaaa')!.isSubagent).toBe(true);
   });
 
   test('subagents are pawns, workflow agents are archers, and both inherit the parent color', () => {

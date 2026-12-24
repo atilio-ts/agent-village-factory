@@ -61,6 +61,11 @@ function heroClassFor(isSubagent: boolean, isWorkflow: boolean): HeroClass {
   return isWorkflow ? 'archer' : 'pawn';
 }
 
+/** A cwd with or without a trailing slash is the same project. */
+function projectKey(cwd: string): string {
+  return cwd.replace(/\/+$/, '');
+}
+
 /** Real API model ids only — Claude Code writes `<synthetic>` on lines it fabricates (errors, retries). */
 function isRealModelId(model: string | undefined): model is string {
   return model !== undefined && model.length > 0 && !model.startsWith('<');
@@ -588,17 +593,14 @@ export class AgentStateManager {
     return color;
   }
 
-  /**
-   * Pick a color that no other currently-tracked agent with the same name owns.
-   * This keeps the name labels in the Activity Feed / Party Bar distinguishable
-   * when several Claude sessions run in the same project (they all derive the
-   * same name from slug/cwd). Falls back to the plain round-robin once all
-   * five colors are already in use for that name.
-   */
-  private pickUnusedColorFor(name: string): HeroColor {
+  /** Sessions of one project share a color; a new project (or one without cwd) takes a color no other project uses. */
+  private pickProjectColor(cwd: string): HeroColor {
+    const project = projectKey(cwd);
     const used = new Set<HeroColor>();
     for (const a of this.agents.values()) {
-      if (a.name === name) used.add(a.heroColor);
+      if (a.isSubagent) continue;
+      if (project.length > 0 && projectKey(a.cwd) === project) return a.heroColor;
+      used.add(a.heroColor);
     }
     for (let i = 0; i < HERO_COLORS.length; i++) {
       const color = HERO_COLORS[(this.colorIndex + i) % HERO_COLORS.length]!;
@@ -616,13 +618,13 @@ export class AgentStateManager {
       : deriveAgentName(event.slug, event.cwd, event.sessionId);
     const isSubagent = meta.isSubagent ?? isSubagentSessionId(event.sessionId);
     // Subagents wear their parent's color (when the parent is already known);
-    // main agents pick a color no same-named hero is using.
+    // main agents wear their project's color.
     const parent = isSubagent && meta.parentId !== undefined ? this.agents.get(meta.parentId) : undefined;
     const agent: AgentState = {
       id: event.sessionId,
       name,
       heroClass: heroClassFor(isSubagent, meta.isWorkflow === true),
-      heroColor: parent !== undefined ? parent.heroColor : this.pickUnusedColorFor(name),
+      heroColor: parent !== undefined ? parent.heroColor : this.pickProjectColor(event.cwd ?? ''),
       status: 'active',
       currentActivity: event.activity,
       currentFile: event.file,
