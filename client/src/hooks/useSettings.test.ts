@@ -44,8 +44,8 @@ describe('parseSettings', () => {
 
 describe('mergeSettings', () => {
   it('overlays partial onto base', () => {
-    const merged = mergeSettings(DEFAULT_SETTINGS, { doNotDisturb: true });
-    expect(merged.doNotDisturb).toBe(true);
+    const merged = mergeSettings(DEFAULT_SETTINGS, { soundEnabled: false });
+    expect(merged.soundEnabled).toBe(false);
   });
 
   it('clamps volume on merge', () => {
@@ -55,15 +55,15 @@ describe('mergeSettings', () => {
 });
 
 describe('context display settings', () => {
-  it('default to showing context bars and context alerts', () => {
+  it('default to showing context bars', () => {
     expect(DEFAULT_SETTINGS.showContextBars).toBe(true);
-    expect(DEFAULT_SETTINGS.notifyContext).toBe(true);
   });
 
   it('parses explicit false values and falls back to defaults when missing or invalid', () => {
-    const parsed = parseSettings(JSON.stringify({ showContextBars: false, notifyContext: 'nope' }));
+    const parsed = parseSettings(JSON.stringify({ showContextBars: false, notifyError: 'nope' }));
     expect(parsed.showContextBars).toBe(false);
-    expect(parsed.notifyContext).toBe(true);
+    expect(parsed.notifyError).toBe(true);
+    expect('notifyContext' in parseSettings(JSON.stringify({ notifyContext: false }))).toBe(false);
     const legacy = parseSettings(JSON.stringify({ v: 1, notificationsEnabled: true, showSubagentLinks: false }));
     expect(legacy.showContextBars).toBe(true);
     expect('showSubagentLinks' in legacy).toBe(false);

@@ -34,7 +34,6 @@
 
 .toast-waiting   { border-left-color: #FFD700; }
 .toast-error     { border-left-color: #FF6B6B; }
-.toast-completed { border-left-color: #9a9a9a; }
 
 .toast-body-btn {
   flex: 1;

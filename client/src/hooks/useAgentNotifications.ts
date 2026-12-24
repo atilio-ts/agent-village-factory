@@ -17,8 +17,6 @@ function categoryEnabled(s: AppSettings, c: ChimeKind): boolean {
   switch (c) {
     case 'waiting': return s.notifyWaiting;
     case 'error': return s.notifyError;
-    case 'completed': return s.notifyCompleted;
-    case 'context': return s.notifyContext;
   }
 }
 
@@ -26,8 +24,6 @@ function titleFor(a: AgentAlert): string {
   switch (a.category) {
     case 'waiting': return `${a.name} — your turn`;
     case 'error': return `${a.name} — error`;
-    case 'completed': return `${a.name} — done`;
-    case 'context': return `${a.name} — context nearly full`;
   }
 }
 
@@ -35,8 +31,6 @@ function bodyFor(a: AgentAlert): string {
   switch (a.category) {
     case 'waiting': return 'Finished its turn and is waiting for you.';
     case 'error': return 'Hit an error.';
-    case 'completed': return 'Session completed.';
-    case 'context': return 'Context window is above 85% — expect a compaction soon.';
   }
 }
 
@@ -97,7 +91,7 @@ export function useAgentNotifications(
 
   // Tab-title unread badge.
   const badgeRef = useRef(0);
-  const baseTitleRef = useRef<string>(typeof document !== 'undefined' ? document.title : 'Agent Quest');
+  const baseTitleRef = useRef<string>(typeof document !== 'undefined' ? document.title : 'Agent Village');
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -114,7 +108,6 @@ export function useAgentNotifications(
   // Fire all enabled channels for a confirmed alert + bump the tab badge.
   const fire = (alert: AgentAlert): void => {
     const s = settingsRef.current;
-    if (s.doNotDisturb) return;
     if (!categoryEnabled(s, alert.category)) return;
     if (s.notificationsEnabled) showDesktopNotification(alert, onActivateRef.current);
     if (s.soundEnabled) playChime(alert.category, s.volume);
@@ -149,12 +142,6 @@ export function useAgentNotifications(
     }
 
     for (const alert of alerts) {
-      if (alert.category === 'completed' || alert.category === 'context') {
-        // Completed is terminal and authoritative; context saturation is a
-        // measured value, not an inference — both fire right away.
-        fire(alert);
-        continue;
-      }
       // waiting → debounce: only a turn-end that *sticks* is a real "your move".
       if (pendingRef.current.has(alert.agentId)) continue;
       const timer = setTimeout(() => {

@@ -3,7 +3,6 @@
  * no dependencies. Each alert category gets a short, recognizable motif so you
  * can tell what happened without looking:
  *   - waiting   → a gentle rising two-note "ready for you" ding
- *   - completed → a soft descending two-note "done" chime
  *   - error     → a low, blunt double buzz
  *
  * The AudioContext is created lazily and reused. Browsers suspend audio until a
@@ -11,7 +10,7 @@
  * can't play (e.g. before any interaction) is simply silent rather than throwing.
  */
 
-export type ChimeKind = 'waiting' | 'completed' | 'error' | 'context';
+export type ChimeKind = 'waiting' | 'error';
 
 interface Note {
   /** Frequency in Hz. */
@@ -29,19 +28,9 @@ const MOTIFS: Record<ChimeKind, Note[]> = {
     { freq: 660, at: 0,    dur: 0.14, type: 'sine' },
     { freq: 880, at: 0.12, dur: 0.20, type: 'sine' },
   ],
-  completed: [
-    { freq: 784, at: 0,    dur: 0.14, type: 'sine' },
-    { freq: 523, at: 0.12, dur: 0.22, type: 'sine' },
-  ],
   error: [
     { freq: 196, at: 0,    dur: 0.16, type: 'square' },
     { freq: 165, at: 0.18, dur: 0.20, type: 'square' },
-  ],
-  // Context nearly full: a softer two-note warning, rising so it reads as
-  // "heads up" rather than the error motif's "something broke".
-  context: [
-    { freq: 440, at: 0,    dur: 0.12, type: 'triangle' },
-    { freq: 554, at: 0.14, dur: 0.18, type: 'triangle' },
   ],
 };
 

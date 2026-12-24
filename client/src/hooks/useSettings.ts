@@ -22,16 +22,10 @@ export interface AppSettings {
   soundEnabled: boolean;
   /** Notification sound volume, 0..1. */
   volume: number;
-  /** Temporarily suppress every notification + sound without losing prefs. */
-  doNotDisturb: boolean;
   /** Notify when a (main) agent finishes its turn and awaits the user. */
   notifyWaiting: boolean;
   /** Notify when a (main) agent hits an error. */
   notifyError: boolean;
-  /** Notify when a (main) agent session completes. */
-  notifyCompleted: boolean;
-  /** Notify when a (main) agent's context window passes 85% (re-arms below 70%). */
-  notifyContext: boolean;
   /** Draw the context-occupancy bar above each hero on the map. */
   showContextBars: boolean;
 }
@@ -41,11 +35,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   inAppToasts: true,           // on by default — reliable everywhere, no permission
   soundEnabled: true,
   volume: 0.5,
-  doNotDisturb: false,
   notifyWaiting: true,
   notifyError: true,
-  notifyCompleted: false,
-  notifyContext: true,
   showContextBars: true,
 };
 
@@ -75,11 +66,8 @@ export function parseSettings(raw: string | null): AppSettings {
     inAppToasts: isBool(o.inAppToasts) ? o.inAppToasts : DEFAULT_SETTINGS.inAppToasts,
     soundEnabled: isBool(o.soundEnabled) ? o.soundEnabled : DEFAULT_SETTINGS.soundEnabled,
     volume: clampVolume(o.volume),
-    doNotDisturb: isBool(o.doNotDisturb) ? o.doNotDisturb : DEFAULT_SETTINGS.doNotDisturb,
     notifyWaiting: isBool(o.notifyWaiting) ? o.notifyWaiting : DEFAULT_SETTINGS.notifyWaiting,
     notifyError: isBool(o.notifyError) ? o.notifyError : DEFAULT_SETTINGS.notifyError,
-    notifyCompleted: isBool(o.notifyCompleted) ? o.notifyCompleted : DEFAULT_SETTINGS.notifyCompleted,
-    notifyContext: isBool(o.notifyContext) ? o.notifyContext : DEFAULT_SETTINGS.notifyContext,
     showContextBars: isBool(o.showContextBars) ? o.showContextBars : DEFAULT_SETTINGS.showContextBars,
   };
 }

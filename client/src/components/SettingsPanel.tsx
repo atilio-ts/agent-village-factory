@@ -86,7 +86,7 @@ export function SettingsPanel({ settings, onChange, onClose }: SettingsPanelProp
   const sendTestNotification = useCallback(() => {
     try {
       if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-        new Notification('Agent Quest', { body: 'Notifications are working \u{1F514}', tag: 'agentquest:test' });
+        new Notification('Agent Village', { body: 'Notifications are working \u{1F514}', tag: 'agentquest:test' });
       }
     } catch { /* ignore */ }
     if (settings.soundEnabled) playChime('waiting', settings.volume);
@@ -163,26 +163,12 @@ export function SettingsPanel({ settings, onChange, onClose }: SettingsPanelProp
             disabled={!anyChannel}
             onToggle={(v) => onChange({ notifyError: v })}
           />
-          <Toggle
-            label="Session completed"
-            hint="Agent session ended"
-            checked={settings.notifyCompleted}
-            disabled={!anyChannel}
-            onToggle={(v) => onChange({ notifyCompleted: v })}
-          />
-          <Toggle
-            label="Context nearly full"
-            hint="Main agent's context window passed 85% — a compaction is coming"
-            checked={settings.notifyContext}
-            disabled={!anyChannel}
-            onToggle={(v) => onChange({ notifyContext: v })}
-          />
         </div>
 
         <div className="settings-section-label">Map</div>
         <Toggle
           label="Context bars"
-          hint="Show each hero's context-window occupancy above its name"
+          hint="Show each hero's context-window occupancy above its head"
           checked={settings.showContextBars}
           onToggle={(v) => onChange({ showContextBars: v })}
         />
@@ -209,14 +195,6 @@ export function SettingsPanel({ settings, onChange, onClose }: SettingsPanelProp
           />
           <span className="settings-volume-value">{Math.round(settings.volume * 100)}%</span>
         </div>
-
-        <div className="settings-section-label">Do not disturb</div>
-        <Toggle
-          label="Mute everything"
-          hint="Temporarily silence all notifications and sounds"
-          checked={settings.doNotDisturb}
-          onToggle={(v) => onChange({ doNotDisturb: v })}
-        />
 
         <p className="settings-foot">
           Preferences are saved locally in this browser. Nothing is uploaded.
