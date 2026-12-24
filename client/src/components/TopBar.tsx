@@ -1,159 +1,38 @@
-import { useEffect, useRef, useState } from 'react';
-import type { AgentState } from '../types/agent';
+import { isSubagentAgent, type AgentState } from '../types/agent';
 import { eventBridge } from '../game/EventBridge';
-import { NotificationMenu, type NotificationEntry } from './NotificationMenu';
-import { ContextDropdown } from './ContextDropdown';
 import './TopBar.css';
-
-interface TopBarNotifications {
-  entries: NotificationEntry[];
-  unread: number;
-  open: boolean;
-  onToggle: () => void;
-  onActivate: (agentId: string) => void;
-  onClear: () => void;
-}
 
 interface TopBarProps {
   agents: AgentState[];
   connected: boolean;
-  notifications: TopBarNotifications;
 }
 
-export function TopBar({ agents, connected, notifications }: TopBarProps) {
-  const active = agents.filter((a) => a.status === 'active').length;
-  const waiting = agents.filter((a) => a.status === 'waiting').length;
-  const idle = agents.filter((a) => a.status === 'idle').length;
-  const completed = agents.filter((a) => a.status === 'completed').length;
-  const errors = agents.filter((a) => a.status === 'error').length;
+const LIVE = new Set<AgentState['status']>(['active', 'waiting', 'idle']);
 
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [ctxOpen, setCtxOpen] = useState(false);
-  const hamburgerRef = useRef<HTMLButtonElement>(null);
-
-  const closeMenu = () => {
-    setMenuOpen(false);
-    hamburgerRef.current?.focus();
-  };
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setMenuOpen(false);
-        hamburgerRef.current?.focus();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [menuOpen]);
-
-  useEffect(() => {
-    const mq = window.matchMedia('(min-width: 641px)');
-    const onChange = (e: MediaQueryListEvent) => {
-      if (e.matches) setMenuOpen(false);
-    };
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
+export function TopBar({ agents, connected }: TopBarProps) {
+  const sessions = agents.filter((a) => !isSubagentAgent(a) && LIVE.has(a.status));
+  const waiting = sessions.filter((a) => a.status === 'waiting').length;
 
   return (
-    <>
-      <header className="topbar" data-menu-open={menuOpen}>
-        <img src="assets/logo.png" alt="Agent Quest" className="topbar-logo" />
-
-        <span
-          className={`topbar-status-dot ${connected ? 'online' : 'offline'}`}
-          role="status"
-          aria-label={connected ? 'Online' : 'Offline'}
-          title={connected ? 'Online' : 'Offline'}
-        />
-
-        <div
-          id="topbar-tools"
-          className="topbar-tools"
-          role="region"
-          aria-label="Topbar menu"
-        >
-          <div className="topbar-stats">
-            <div className="topbar-stat">
-              <span className="topbar-stat-label">Status:</span>
-              <span className={`topbar-stat-value ${connected ? 'active' : 'error'}`}>
-                {connected ? 'Online' : 'Offline'}
-              </span>
-            </div>
-            <div className="topbar-stat">
-              <span className="topbar-stat-label">Active:</span>
-              <span className="topbar-stat-value active">{active}</span>
-            </div>
-            {waiting > 0 && (
-              <div className="topbar-stat">
-                <span className="topbar-stat-label">Waiting:</span>
-                <span className="topbar-stat-value waiting">{waiting}</span>
-              </div>
-            )}
-            <div className="topbar-stat">
-              <span className="topbar-stat-label">Idle:</span>
-              <span className="topbar-stat-value idle">{idle}</span>
-            </div>
-            <div className="topbar-stat">
-              <span className="topbar-stat-label">Done:</span>
-              <span className="topbar-stat-value">{completed}</span>
-            </div>
-            {errors > 0 && (
-              <div className="topbar-stat">
-                <span className="topbar-stat-label">Errors:</span>
-                <span className="topbar-stat-value error">{errors}</span>
-              </div>
-            )}
-            <div className="topbar-stat">
-              <span className="topbar-stat-label">Total:</span>
-              <span className="topbar-stat-value">{agents.length}</span>
-            </div>
-            <ContextDropdown
-              agents={agents}
-              open={ctxOpen}
-              onToggle={() => setCtxOpen((v) => !v)}
-              onSelect={(id) => eventBridge.emit('hero:clicked', id)}
-            />
-          </div>
-
-          <div className="topbar-effects">
-            <NotificationMenu
-              entries={notifications.entries}
-              unread={notifications.unread}
-              open={notifications.open}
-              onToggle={notifications.onToggle}
-              onActivate={notifications.onActivate}
-              onClear={notifications.onClear}
-            />
-            <button
-              className="topbar-effect-btn"
-              onClick={() => eventBridge.emit('settings:open')}
-              title="Settings"
-              aria-label="Settings"
-            >
-              {'\u{2699}\u{FE0F}'}
-            </button>
-          </div>
-        </div>
-
-        <button
-          ref={hamburgerRef}
-          type="button"
-          className="topbar-menu-toggle"
-          aria-expanded={menuOpen}
-          aria-controls="topbar-tools"
-          aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-          onClick={() => setMenuOpen((v) => !v)}
-        >
-          <span className="topbar-menu-toggle-bar" />
-          <span className="topbar-menu-toggle-bar" />
-          <span className="topbar-menu-toggle-bar" />
-        </button>
-      </header>
-
-      {menuOpen && <div className="topbar-overlay" onClick={closeMenu} aria-hidden="true" />}
-    </>
+    <header className="topbar">
+      <span
+        className={`topbar-status-dot ${connected ? 'online' : 'offline'}`}
+        role="status"
+        aria-label={connected ? 'Online' : 'Offline'}
+        title={connected ? 'Online' : 'Offline'}
+      />
+      <span>
+        {sessions.length} {sessions.length === 1 ? 'session' : 'sessions'}
+      </span>
+      {waiting > 0 && <span className="topbar-waiting">{waiting} waiting</span>}
+      <button
+        className="topbar-btn"
+        onClick={() => eventBridge.emit('settings:open')}
+        title="Settings"
+        aria-label="Settings"
+      >
+        {'⚙️'}
+      </button>
+    </header>
   );
 }
