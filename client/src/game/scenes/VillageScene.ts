@@ -33,7 +33,7 @@ export class VillageScene extends Phaser.Scene {
   private onAgentsUpdated: ((agents: unknown) => void) | null = null;
   private onCameraFollow: ((agentId: unknown) => void) | null = null;
   private onSelectionChanged: ((agentId: unknown) => void) | null = null;
-  private onBackgroundPointerDown: ((pointer: Phaser.Input.Pointer, hits: Phaser.GameObjects.GameObject[]) => void) | null = null;
+  private onBackgroundPointerUp: ((pointer: Phaser.Input.Pointer, hits: Phaser.GameObjects.GameObject[]) => void) | null = null;
 
   /** Hero id per spot of each building; a hole is a spot freed by a hero that left. */
   private buildingSlots = new Map<BuildingId, Array<string | undefined>>();
@@ -97,11 +97,14 @@ export class VillageScene extends Phaser.Scene {
     let isDragging = false;
     let pinchStartDist = 0;
     let pinchStartZoom = 0;
+    // A two-finger zoom is not a click, even after the second finger lifts.
+    let pinched = false;
 
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       dragStartX = pointer.x;
       dragStartY = pointer.y;
       isDragging = false;
+      if (!(this.input.pointer1.isDown && this.input.pointer2.isDown)) pinched = false;
     });
 
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
@@ -143,6 +146,7 @@ export class VillageScene extends Phaser.Scene {
         const dist = Phaser.Math.Distance.Between(p1.x, p1.y, p2.x, p2.y);
         if (pinchStartDist === 0) {
           pinchStartDist = dist;
+          pinched = true;
           pinchStartZoom = this.cameras.main.zoom;
         } else {
           const scale = dist / pinchStartDist;
@@ -217,13 +221,13 @@ export class VillageScene extends Phaser.Scene {
     };
     eventBridge.on('selection:changed', this.onSelectionChanged);
 
-    // Click on empty map (no interactive object hit) → deselect.
-    this.onBackgroundPointerDown = (_p, hits) => {
-      if (hits.length === 0) {
+    // Click on empty map (no interactive object hit) → deselect; dragging the map keeps the selection.
+    this.onBackgroundPointerUp = (_p, hits) => {
+      if (hits.length === 0 && !isDragging && !pinched) {
         eventBridge.emit('hero:clicked', null);
       }
     };
-    this.input.on('pointerdown', this.onBackgroundPointerDown);
+    this.input.on('pointerup', this.onBackgroundPointerUp);
 
     const cleanup = () => {
       if (this.onAgentsUpdated !== null) {
@@ -238,9 +242,9 @@ export class VillageScene extends Phaser.Scene {
         eventBridge.off('selection:changed', this.onSelectionChanged);
         this.onSelectionChanged = null;
       }
-      if (this.onBackgroundPointerDown !== null) {
-        this.input.off('pointerdown', this.onBackgroundPointerDown);
-        this.onBackgroundPointerDown = null;
+      if (this.onBackgroundPointerUp !== null) {
+        this.input.off('pointerup', this.onBackgroundPointerUp);
+        this.onBackgroundPointerUp = null;
       }
       if (this.onSettingsUpdated !== null) {
         eventBridge.off('settings:updated', this.onSettingsUpdated);
@@ -512,8 +516,9 @@ export class VillageScene extends Phaser.Scene {
     const hero = (this.hoverId !== null ? hovered : undefined)
       ?? (this.selectedId === null ? undefined : this.heroes.get(this.selectedId));
     let anchor: TooltipAnchor | null = null;
-    if (hero !== undefined) {
-      const cam = this.cameras.main;
+    const cam = this.cameras.main;
+    // A pinned tooltip whose hero is scrolled out of view would hang on the window edge pointing at nothing.
+    if (hero !== undefined && (cam.worldView.contains(hero.x, hero.y) || cam.worldView.contains(hero.x, hero.tooltipY))) {
       if (this.canvasBox === null) {
         const rect = this.game.canvas.getBoundingClientRect();
         this.canvasBox = { left: rect.left, top: rect.top, width: rect.width };
