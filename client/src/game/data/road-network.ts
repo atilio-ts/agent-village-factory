@@ -9,6 +9,8 @@ export interface Point {
 const SUBDIVIDE_ABOVE = 40;
 /** Target spacing between interpolated waypoints along a long leg. */
 const SUBDIVIDE_STEP = 25;
+/** Farther apart than this, two points sharing a nearest waypoint still go by the road, so nobody cuts through a building. */
+const SHORTCUT_MAX = 80;
 
 function buildAdjacency(waypoints: Point[], edges: [number, number][]): Map<number, number[]> {
   const adj: Map<number, number[]> = new Map();
@@ -82,13 +84,19 @@ function bfs(startIdx: number, endIdx: number): number[] {
 }
 
 export function findRoadPath(from: Point, to: Point): Point[] {
-  const waypointPath = bfs(nearestWaypoint(from), nearestWaypoint(to));
+  const start = nearestWaypoint(from);
+  const end = nearestWaypoint(to);
+  // Two nearby spots around the same waypoint (slots in front of one building): step straight across.
+  if (start === end && dist(from, to) <= SHORTCUT_MAX) return [from, ...interpolateSegment(from, to)];
   const coarse: Point[] = [from];
-  for (const idx of waypointPath) {
+  for (const idx of bfs(start, end)) {
     const wp = activeWaypoints[idx]!;
     if (dist(coarse[coarse.length - 1]!, wp) > 10) coarse.push(wp);
   }
-  if (dist(coarse[coarse.length - 1]!, to) > 10) coarse.push(to);
+  // A waypoint next to the target stands in for it on the way, but the walk ends on the exact spot.
+  const last = coarse.length - 1;
+  if (last > 0 && dist(coarse[last]!, to) <= 10) coarse[last] = to;
+  else coarse.push(to);
 
   const out: Point[] = [coarse[0]!];
   for (let i = 1; i < coarse.length; i++) {

@@ -398,10 +398,14 @@ def main():
     tile(DIRT, CX - 16, 176, CX + 16, H)                    # north-south spine
     tile(DIRT, 112, 256, W - 112, 288)                      # east-west street
     tile(DIRT, 144, 224, 176, 256)                          # forge door spur
-    tile(DIRT, 144, 288, 176, 336)                          # workshop door spur
     tile(DIRT, W - 176, 224, W - 144, 256)                  # library door spur
-    tile(DIRT, W - 176, 288, W - 144, 352)                  # tower door spur
-    tile(DIRT, 272, 288, 304, 416)                          # tavern spur
+    # workshop, tavern and tower face south: their paths go round the west side to the door
+    tile(DIRT, 104, 288, 120, 412)
+    tile(DIRT, 104, 396, 176, 412)
+    tile(DIRT, 232, 288, 248, 432)
+    tile(DIRT, 232, 416, 304, 432)
+    tile(DIRT, 564, 288, 580, 386)
+    tile(DIRT, 564, 370, 624, 386)
     tile(STONE, CX - 96, 208, CX + 96, 336)                 # plaza
 
     # castle (north, centre)
@@ -474,28 +478,53 @@ def main():
     for x, y in ((230, 120), (520, 120), (320, 440), (100, 470 - 40), (700, 200), (24, 200), (720, 300)):
         put(BUSH, x, y)
 
+    blocked = Image.new('L', (W, H))
     for _, img, x, y in sorted(props, key=lambda p: p[0]):
         village.alpha_composite(img, (x, y))
+        blocked.paste(255, (x, y, x + img.width, y + img.height), img.getchannel('A'))
 
     # ---------------------------------------------------------------- road graph for the client
+    # the plaza is walked round the fountain; workshop, tavern and tower are reached by their west side
     P = {
-        'gate': (CX, H - 8), 'south': (CX, 380), 'plaza_s': (CX, 318), 'plaza_c': (CX, 272), 'plaza_n': (CX, 210),
-        'castle': (CX, 172), 'west': (160, 272), 'east': (W - 160, 272), 'forge': (160, 238), 'workshop': (160, 398),
-        'library': (W - 160, 238), 'tower': (W - 160, 376), 'stall': (CX + 144, 296), 'tavern_j': (288, 272),
-        'tavern': (288, 426), 'mid_e': (CX + 96, 272), 'stall_j': (CX + 144, 272),
+        'gate': (CX, H - 8), 'south': (CX, 380), 'plaza_s': (CX, 318), 'plaza_n': (CX, 210),
+        'plaza_sw': (CX - 32, 318), 'plaza_w': (CX - 32, 272), 'plaza_nw': (CX - 32, 210),
+        'plaza_se': (CX + 32, 318), 'plaza_e': (CX + 32, 272), 'plaza_ne': (CX + 32, 210),
+        'castle': (CX, 172), 'west': (160, 272), 'east': (W - 160, 272), 'forge': (160, 238),
+        'workshop_j': (112, 272), 'workshop_c': (112, 404), 'workshop': (160, 404),
+        'library': (W - 160, 238), 'tower_j': (572, 272), 'tower_c': (572, 378), 'tower': (W - 160, 378),
+        'stall': (CX + 144, 296), 'tavern_j': (240, 272), 'tavern_c': (240, 424), 'tavern': (288, 424),
+        'mid_e': (CX + 96, 272), 'stall_j': (CX + 144, 272),
     }
-    EDGES = [('gate', 'south'), ('south', 'plaza_s'), ('plaza_s', 'plaza_c'), ('plaza_c', 'plaza_n'), ('plaza_n', 'castle'),
-             ('plaza_c', 'tavern_j'), ('tavern_j', 'west'), ('west', 'forge'), ('west', 'workshop'),
-             ('tavern_j', 'tavern'), ('plaza_c', 'mid_e'), ('mid_e', 'stall_j'), ('stall_j', 'east'), ('stall_j', 'stall'),
-             ('east', 'library'), ('east', 'tower')]
+    EDGES = [('gate', 'south'), ('south', 'plaza_s'), ('plaza_n', 'castle'),
+             ('plaza_s', 'plaza_sw'), ('plaza_sw', 'plaza_w'), ('plaza_w', 'plaza_nw'), ('plaza_nw', 'plaza_n'),
+             ('plaza_s', 'plaza_se'), ('plaza_se', 'plaza_e'), ('plaza_e', 'plaza_ne'), ('plaza_ne', 'plaza_n'),
+             ('plaza_w', 'tavern_j'), ('tavern_j', 'west'), ('west', 'forge'), ('west', 'workshop_j'),
+             ('workshop_j', 'workshop_c'), ('workshop_c', 'workshop'), ('tavern_j', 'tavern_c'), ('tavern_c', 'tavern'),
+             ('plaza_e', 'mid_e'), ('mid_e', 'stall_j'), ('stall_j', 'tower_j'), ('tower_j', 'east'), ('stall_j', 'stall'),
+             ('east', 'library'), ('tower_j', 'tower_c'), ('tower_c', 'tower')]
     names = list(P)
-    BUILDINGS = {bid: {'door': {'x': P[bid][0], 'y': P[bid][1]}}
-                 for bid in ('castle', 'forge', 'workshop', 'library', 'tower', 'stall', 'tavern')}
-    BUILDINGS['plaza'] = {'door': {'x': P['plaza_s'][0], 'y': P['plaza_s'][1]}}
+    king = (CX - 28, 176)
+
+    def free(x, y):
+        # feet clear of every prop and of the king, inside the map
+        if not (8 <= x < W - 8 and 8 <= y < H - 8) or abs(x - king[0]) + abs(y - king[1]) < 18:
+            return False
+        return blocked.crop((x - 7, y - 6, x + 8, y + 3)).getbbox() is None
+
+    def slots(door, count=12):
+        # free spots in front of the door, nearest first; heroes never share one
+        spots = [(door[0] + dx, door[1] + row * 20) for row in range(4) for dx in range(-72, 73, 18)]
+        spots.sort(key=lambda p: (abs(p[0] - door[0]) + (p[1] - door[1]) * 1.2, p[0]))
+        return [{'x': x, 'y': y} for x, y in spots if free(x, y)][:count]
+
+    BUILDINGS = {bid: {'door': {'x': P[bid][0], 'y': P[bid][1]}, 'slots': slots(P[bid])}
+                 for bid in ('castle', 'forge', 'workshop', 'library', 'tower', 'stall')}
+    BUILDINGS['tavern'] = {'door': {'x': P['tavern'][0], 'y': P['tavern'][1]}, 'slots': []}
+    BUILDINGS['plaza'] = {'door': {'x': P['plaza_s'][0], 'y': P['plaza_s'][1]}, 'slots': slots(P['plaza_s'])}
     layout = {
         'width': W, 'height': H, 'tileSize': T,
         'spawn': {'x': P['gate'][0], 'y': P['gate'][1]},
-        'king': {'x': CX - 28, 'y': 176},
+        'king': {'x': king[0], 'y': king[1]},
         'buildings': BUILDINGS,
         'waypoints': [{'x': P[n][0], 'y': P[n][1], 'id': n} for n in names],
         'edges': [[names.index(a), names.index(b)] for a, b in EDGES],

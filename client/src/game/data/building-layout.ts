@@ -15,6 +15,11 @@ export function getBuildingDoor(id: BuildingId): Point {
   return layout.buildings[id].door;
 }
 
+/** Free spots in front of the door, nearest first; the tavern has none since heroes go inside. */
+export function getBuildingSlots(id: BuildingId): Point[] {
+  return layout.buildings[id].slots;
+}
+
 const BUILDING_FOR_ACTIVITY: Record<AgentActivity, BuildingId> = {
   thinking: 'castle',
   editing: 'workshop',

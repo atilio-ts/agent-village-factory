@@ -28,6 +28,23 @@ describe('findRoadPath', () => {
     for (const p of path) expect(p.x === 200 || p.y === 0).toBe(true);
   });
 
+  test('ends on the exact target even when a waypoint is a few pixels away', () => {
+    setRoadNetwork([{ x: 0, y: 0 }, { x: 200, y: 0 }], [[0, 1]]);
+    const path = findRoadPath({ x: 0, y: 0 }, { x: 191, y: 0 });
+    expect(path[path.length - 1]).toEqual({ x: 191, y: 0 });
+  });
+
+  test('moves between spots around the same waypoint without leaving for the road', () => {
+    setRoadNetwork([{ x: 0, y: 0 }, { x: 200, y: 0 }], [[0, 1]]);
+    expect(findRoadPath({ x: 191, y: 14 }, { x: 209, y: 14 })).toEqual([{ x: 191, y: 14 }, { x: 209, y: 14 }]);
+    expect(findRoadPath({ x: 191, y: 14 }, { x: 191, y: 14 })).toEqual([{ x: 191, y: 14 }, { x: 191, y: 14 }]);
+  });
+
+  test('far points sharing a waypoint still go by the road', () => {
+    setRoadNetwork([{ x: 0, y: 0 }, { x: 400, y: 0 }], [[0, 1]]);
+    expect(findRoadPath({ x: -60, y: 60 }, { x: 60, y: 60 })).toContainEqual({ x: 0, y: 0 });
+  });
+
   test('every building door of the village is reachable from the spawn', () => {
     for (const { door } of Object.values(layout.buildings)) {
       const path = findRoadPath(layout.spawn, door);

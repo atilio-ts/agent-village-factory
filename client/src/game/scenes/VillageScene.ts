@@ -3,7 +3,7 @@ import { dismissStartupLoader } from '../startupLoader';
 import { eventBridge } from '../EventBridge';
 import { HeroSprite } from '../entities/HeroSprite';
 import {
-  KING_SPOT, VILLAGE_GATE, WORLD_WIDTH, WORLD_HEIGHT, getBuildingDoor, type BuildingId,
+  KING_SPOT, VILLAGE_GATE, WORLD_WIDTH, WORLD_HEIGHT, getBuildingDoor, getBuildingSlots, type BuildingId,
 } from '../data/building-layout';
 import type { AgentState } from '../../types/agent';
 import { worldToViewport, type CanvasBox, type TooltipAnchor } from '../tooltipAnchor';
@@ -28,10 +28,6 @@ const IDLE_HIDE_THRESHOLD_MS = 2 * 60 * 60 * 1000; // 2 hours
 /** Finished agents stay around this long, enough to watch them walk into the tavern. */
 const DONE_HIDE_THRESHOLD_MS = 5 * 60 * 1000;
 
-/** Grid spacing between heroes at the same building. */
-const GRID_SPACING_X = 18;
-const GRID_SPACING_Y = 14;
-
 export class VillageScene extends Phaser.Scene {
   private heroes = new Map<string, HeroSprite>();
   private onAgentsUpdated: ((agents: unknown) => void) | null = null;
@@ -39,8 +35,8 @@ export class VillageScene extends Phaser.Scene {
   private onSelectionChanged: ((agentId: unknown) => void) | null = null;
   private onBackgroundPointerDown: ((pointer: Phaser.Input.Pointer, hits: Phaser.GameObjects.GameObject[]) => void) | null = null;
 
-  /** Tracks which hero IDs are at each building, in arrival order. */
-  private buildingSlots = new Map<BuildingId, string[]>();
+  /** Hero id per spot of each building; a hole is a spot freed by a hero that left. */
+  private buildingSlots = new Map<BuildingId, Array<string | undefined>>();
 
   /** Tracks which building each hero is currently assigned to. */
   private heroBuildingMap = new Map<string, BuildingId>();
@@ -339,29 +335,6 @@ export class VillageScene extends Phaser.Scene {
   }
 
   // ---------------------------------------------------------------------------
-  // Grid position calculation
-  // ---------------------------------------------------------------------------
-
-  private calcGridPositions(doorX: number, doorY: number, count: number): Array<{ x: number; y: number }> {
-    if (count === 0) return [];
-    if (count === 1) return [{ x: doorX, y: doorY }];
-
-    const cols = Math.ceil(Math.sqrt(count));
-    const positions: Array<{ x: number; y: number }> = [];
-    const offsetX = ((cols - 1) * GRID_SPACING_X) / 2;
-
-    for (let i = 0; i < count; i++) {
-      const col = i % cols;
-      const row = Math.floor(i / cols);
-      positions.push({
-        x: doorX - offsetX + col * GRID_SPACING_X,
-        y: doorY + row * GRID_SPACING_Y,
-      });
-    }
-    return positions;
-  }
-
-  // ---------------------------------------------------------------------------
   // Slot management
   // ---------------------------------------------------------------------------
 
@@ -372,7 +345,10 @@ export class VillageScene extends Phaser.Scene {
       this.buildingSlots.set(buildingId, slots);
     }
     if (!slots.includes(heroId)) {
-      slots.push(heroId);
+      // First free spot, so a hero that leaves never makes the others shuffle along.
+      const free = slots.indexOf(undefined);
+      if (free === -1) slots.push(heroId);
+      else slots[free] = heroId;
     }
     this.heroBuildingMap.set(heroId, buildingId);
   }
@@ -383,7 +359,8 @@ export class VillageScene extends Phaser.Scene {
       const slots = this.buildingSlots.get(oldBuildingId);
       if (slots !== undefined) {
         const idx = slots.indexOf(heroId);
-        if (idx !== -1) slots.splice(idx, 1);
+        if (idx !== -1) slots[idx] = undefined;
+        while (slots.length > 0 && slots[slots.length - 1] === undefined) slots.pop();
       }
       this.heroBuildingMap.delete(heroId);
     }
@@ -398,21 +375,19 @@ export class VillageScene extends Phaser.Scene {
     if (buildingId === 'tavern') {
       // Everyone walks in through the door; those already inside stay put.
       for (const id of slots) {
-        const hero = this.heroes.get(id);
+        const hero = id === undefined ? undefined : this.heroes.get(id);
         if (hero !== undefined && !hero.isHidden) hero.moveTo(door.x, door.y, hero.currentActivity);
       }
       return;
     }
-    const positions = this.calcGridPositions(door.x, door.y, slots.length);
-
+    const spots = getBuildingSlots(buildingId);
     for (let i = 0; i < slots.length; i++) {
-      const hero = this.heroes.get(slots[i]!);
+      const id = slots[i];
+      const hero = id === undefined ? undefined : this.heroes.get(id);
       if (hero === undefined) continue;
-      const pos = positions[i]!;
-
-      hero.gridBaseX = pos.x;
-      hero.gridBaseY = pos.y;
-      hero.moveTo(pos.x, pos.y, hero.currentActivity);
+      // shortcut: past the last spot heroes reuse spots a few pixels aside; add spots in build_theme.py if a building gets that crowded.
+      const spot = spots[i % spots.length] ?? door;
+      hero.moveTo(spot.x + Math.floor(i / Math.max(1, spots.length)) * 4, spot.y, hero.currentActivity);
     }
   }
 

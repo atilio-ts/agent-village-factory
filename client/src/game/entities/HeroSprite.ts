@@ -84,10 +84,6 @@ export class HeroSprite {
   private hidden = false;
   currentActivity: AgentActivity = 'idle';
 
-  /** Grid base position, used for slot repositioning. */
-  gridBaseX = 0;
-  gridBaseY = 0;
-
   constructor(scene: Phaser.Scene, id: string, look: HeroLook, x: number, y: number) {
     this.scene = scene;
     this.id = id;
