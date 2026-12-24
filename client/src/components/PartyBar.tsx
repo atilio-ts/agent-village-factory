@@ -14,13 +14,13 @@ interface PartyBarProps {
   onSelectAgent: (id: string | null) => void;
 }
 
-const AVATAR_SIZE = 66;
-const CHILD_AVATAR_SIZE = 48;
+const AVATAR_SIZE = 32;
+const CHILD_AVATAR_SIZE = 24;
+const BUTTON_AVATAR_SIZE = 20;
 const FLASH_DURATION_MS = 400;
 
 interface PartyRowProps {
   agent: AgentState;
-  mode: 'full' | 'icons';
   isSelected: boolean;
   onClick: () => void;
   /** Live subagents working for this agent (parent rows only). */
@@ -33,7 +33,7 @@ interface PartyRowProps {
   label?: string;
 }
 
-function PartyRow({ agent, mode, isSelected, onClick, childCount = 0, isChild = false, parentColor, label }: PartyRowProps) {
+function PartyRow({ agent, isSelected, onClick, childCount = 0, isChild = false, parentColor, label }: PartyRowProps) {
   const [flashing, setFlashing] = useState(false);
   const prevSelected = useRef(isSelected);
 
@@ -49,7 +49,6 @@ function PartyRow({ agent, mode, isSelected, onClick, childCount = 0, isChild = 
 
   const classes = [
     'partybar-agent',
-    `mode-${mode}`,
     isSelected ? 'selected' : '',
     flashing ? 'flashing' : '',
     isChild ? 'partybar-agent--child' : '',
@@ -57,9 +56,6 @@ function PartyRow({ agent, mode, isSelected, onClick, childCount = 0, isChild = 
 
   const role = isSubagentAgent(agent) ? (agent.subagentType ?? 'subagent') : undefined;
   const name = label === undefined ? agent.name : `${agent.name} · ${label}`;
-  const title = mode === 'icons'
-    ? `${name}${role !== undefined ? ` (${role})` : ''} · ${displayActivity(agent)}`
-    : undefined;
 
   return (
     <button
@@ -68,42 +64,39 @@ function PartyRow({ agent, mode, isSelected, onClick, childCount = 0, isChild = 
       onClick={onClick}
       aria-label={`Select ${name}${role !== undefined ? `, ${role} subagent` : ''}, ${displayActivity(agent)}`}
       aria-current={isSelected ? 'true' : undefined}
-      title={title}
     >
       {isChild && <span className="partybar-child-connector" aria-hidden="true">└</span>}
       <span className="partybar-avatar-wrap">
         <HeroAvatar agent={agent} size={isChild ? CHILD_AVATAR_SIZE : AVATAR_SIZE} />
         <span className={`partybar-status-overlay ${agent.status}`} aria-hidden="true" />
       </span>
-      {mode === 'full' && (
-        <span className="partybar-row-body">
-          <span className="partybar-row-top">
-            <span
-              className="partybar-agent-name"
-              style={isSelected ? undefined : { color: HERO_LABEL_COLOR[agent.heroColor] }}
-            >{agent.name}</span>
-            {childCount > 0 && (
-              <span className="partybar-child-badge" title={`${childCount} live subagent${childCount === 1 ? '' : 's'}`}>
-                {'⚑'} {childCount}
-              </span>
-            )}
-            <span className={`partybar-dot ${agent.status}`} aria-hidden="true" />
-          </span>
-          {label !== undefined && <span className="partybar-session" title={label}>{label}</span>}
-          {role !== undefined && (
-            <span
-              className="partybar-role"
-              style={parentColor !== undefined ? { color: HERO_LABEL_COLOR[parentColor] } : undefined}
-              title={agent.subagentType ?? 'subagent'}
-            >
-              {'⚔'} {role}
+      <span className="partybar-row-body">
+        <span className="partybar-row-top">
+          <span
+            className="partybar-agent-name"
+            style={isSelected ? undefined : { color: HERO_LABEL_COLOR[agent.heroColor] }}
+          >{agent.name}</span>
+          {childCount > 0 && (
+            <span className="partybar-child-badge" title={`${childCount} live subagent${childCount === 1 ? '' : 's'}`}>
+              {'⚑'} {childCount}
             </span>
           )}
-          <span className="partybar-row-bottom">
-            <span className={`partybar-activity status-${agent.status}`}>{displayActivity(agent)}</span>
-          </span>
+          <span className={`partybar-dot ${agent.status}`} aria-hidden="true" />
         </span>
-      )}
+        {label !== undefined && <span className="partybar-session" title={label}>{label}</span>}
+        {role !== undefined && (
+          <span
+            className="partybar-role"
+            style={parentColor !== undefined ? { color: HERO_LABEL_COLOR[parentColor] } : undefined}
+            title={agent.subagentType ?? 'subagent'}
+          >
+            {'⚔'} {role}
+          </span>
+        )}
+        <span className="partybar-row-bottom">
+          <span className={`partybar-activity status-${agent.status}`}>{displayActivity(agent)}</span>
+        </span>
+      </span>
     </button>
   );
 }
@@ -121,7 +114,14 @@ export function PartyBar({ agents, selectedAgentId, onSelectAgent }: PartyBarPro
   // Subagents nest under their (live) parent; everything else is a root.
   const tree = buildPartyTree(live);
 
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const toggled = useRef(false);
+  // The open and close buttons replace each other, so keyboard focus follows to the one now shown.
+  useEffect(() => {
+    if (toggled.current) toggleRef.current?.focus();
+  }, [mode]);
   const toggleFold = useCallback(() => {
+    toggled.current = true;
     updatePrefs({ foldState: mode === 'full' ? 'icons' : 'full' });
   }, [mode, updatePrefs]);
 
@@ -129,21 +129,40 @@ export function PartyBar({ agents, selectedAgentId, onSelectAgent }: PartyBarPro
     onSelectAgent(id);
   }, [onSelectAgent]);
 
+  if (mode === 'icons') {
+    const waiting = live.some((a) => a.status === 'waiting');
+    const sessions = live.filter((a) => !isSubagentAgent(a)).length;
+    return (
+      <button
+        ref={toggleRef}
+        type="button"
+        className={`partybar-open-btn${waiting ? ' has-waiting' : ''}`}
+        aria-expanded={false}
+        aria-label={`Show party, ${sessions} ${sessions === 1 ? 'session' : 'sessions'}`}
+        title="Party"
+        onClick={toggleFold}
+      >
+        {tree[0] !== undefined
+          ? <HeroAvatar agent={tree[0].agent} size={BUTTON_AVATAR_SIZE} />
+          : <span className="partybar-open-empty" aria-hidden="true">{'♟'}</span>}
+        <span>{sessions}</span>
+      </button>
+    );
+  }
+
   return (
-    <div className={`partybar mode-${mode}`} role="list" aria-label="Party">
+    <div id="partybar" className="partybar" role="list" aria-label="Party">
       <div className="partybar-header">
-        {mode === 'full' ? (
-          <span className="partybar-title">Party</span>
-        ) : (
-          <span className="partybar-title-compact">{live.length}</span>
-        )}
+        <span className="partybar-title">Party</span>
         <button
+          ref={toggleRef}
           type="button"
           className="partybar-fold-btn"
-          aria-label={mode === 'full' ? 'Collapse to icons' : 'Expand party'}
-          aria-pressed={mode === 'icons'}
+          aria-label="Hide party"
+          aria-expanded
+          aria-controls="partybar"
           onClick={toggleFold}
-        >{mode === 'full' ? '◀' : '▶'}</button>
+        >{'◀'}</button>
       </div>
 
       <div className="partybar-list">
@@ -151,7 +170,6 @@ export function PartyBar({ agents, selectedAgentId, onSelectAgent }: PartyBarPro
           <div key={node.agent.id} className="partybar-group">
             <PartyRow
               agent={node.agent}
-              mode={mode}
               isSelected={node.agent.id === selectedAgentId}
               onClick={() => handleClick(node.agent.id)}
               childCount={node.children.length}
@@ -161,7 +179,6 @@ export function PartyBar({ agents, selectedAgentId, onSelectAgent }: PartyBarPro
               <PartyRow
                 key={child.id}
                 agent={child}
-                mode={mode}
                 isSelected={child.id === selectedAgentId}
                 onClick={() => handleClick(child.id)}
                 isChild

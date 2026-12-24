@@ -2,6 +2,11 @@ import { describe, it, expect } from 'bun:test';
 import { DEFAULT_PARTY_PREFS, parsePartyPrefs, mergePartyPrefs } from './usePartyPrefs';
 
 describe('parsePartyPrefs', () => {
+  it('starts folded and still reads an open list saved by older versions', () => {
+    expect(DEFAULT_PARTY_PREFS.foldState).toBe('icons');
+    expect(parsePartyPrefs(JSON.stringify({ foldState: 'full' }))).toEqual({ foldState: 'full' });
+  });
+
   it('returns DEFAULT_PARTY_PREFS for null input', () => {
     expect(parsePartyPrefs(null)).toEqual(DEFAULT_PARTY_PREFS);
   });

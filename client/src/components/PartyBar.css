@@ -1,51 +1,39 @@
 .partybar {
   position: absolute;
-  top: 76px;
+  top: 48px;
   left: 8px;
-  max-height: calc(100% - 208px);
+  max-height: calc(100% - 240px);
   background: rgba(26, 26, 46, 0.85);
   border: 1px solid rgba(196, 163, 90, 0.4);
   border-radius: 4px;
   overflow: hidden;
+  width: 210px;
   z-index: 25;
   font-family: 'Fira Code', ui-monospace, monospace;
   display: flex;
   flex-direction: column;
   transition: width 0.18s ease;
 }
-.partybar.mode-full  { width: 260px; }
-.partybar.mode-icons { width: 88px;  }
 
 /* === Header === */
 .partybar-header {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 8px 4px;
+  padding: 4px 6px 3px 8px;
   border-bottom: 1px solid rgba(196, 163, 90, 0.2);
   flex-shrink: 0;
 }
 .partybar-title {
   font-family: 'Cinzel', serif;
   color: #C4A35A;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.partybar-title-compact {
-  color: #C4A35A;
-  font-family: 'Cinzel', serif;
-  font-size: 14px;
-  font-weight: 700;
-  text-align: center;
-  flex: 1;
-  background: rgba(196, 163, 90, 0.2);
-  border-radius: 10px;
-  padding: 0 6px;
 }
 .partybar-fold-btn {
   width: 22px; height: 20px;
@@ -81,8 +69,8 @@
 .partybar-agent {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 10px;
+  gap: 7px;
+  padding: 3px 8px;
   cursor: pointer;
   border: none;
   background: none;
@@ -121,11 +109,6 @@
   .partybar-agent.selected { animation: none; box-shadow: 0 0 12px rgba(91, 163, 245, 0.5); }
 }
 
-.partybar.mode-icons .partybar-agent {
-  justify-content: center;
-  padding: 6px 0;
-}
-
 /* === Avatar + status overlay === */
 .partybar-avatar-wrap {
   position: relative;
@@ -134,10 +117,10 @@
 }
 .partybar-status-overlay {
   position: absolute;
-  bottom: -2px;
-  right: -2px;
-  width: 14px;
-  height: 14px;
+  bottom: -1px;
+  right: -1px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   border: 2px solid #1a1a2e;
   box-sizing: content-box;
@@ -152,7 +135,7 @@
 .partybar-row-body {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 1px;
   min-width: 0;
   flex: 1;
   justify-content: center;
@@ -165,7 +148,7 @@
 }
 .partybar-agent-name {
   font-family: 'Fira Code', monospace;
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 700;
   color: #F5E6C8;
   overflow: hidden;
@@ -176,7 +159,7 @@
 }
 .partybar-session {
   font-family: 'Fira Code', monospace;
-  font-size: 11px;
+  font-size: 10px;
   color: #C8B896;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -202,7 +185,7 @@
   min-width: 0;
 }
 .partybar-activity {
-  font-size: 12px;
+  font-size: 11px;
   color: #F5E6C8;
   opacity: 0.7;
   white-space: nowrap;
@@ -243,34 +226,19 @@
 }
 
 /* === Responsive === */
-@media (max-width: 600px) {
-  .partybar.mode-full { width: 220px; }
-  .partybar-agent-name { max-width: 120px; font-size: 13px; }
-  .partybar-activity { font-size: 11px; }
-}
-
-@media (max-width: 400px) {
-  .partybar.mode-full { width: 88px; }
-  .partybar.mode-full .partybar-row-body,
-  .partybar.mode-full .partybar-title { display: none; }
-}
-
 /* === Subagent tree === */
 .partybar-group { display: flex; flex-direction: column; }
 .partybar-agent--child {
-  padding-left: 18px;
+  padding-left: 14px;
   background: rgba(255, 255, 255, 0.025);
 }
 .partybar-agent--child.selected { padding-left: 15px; }
-.partybar.mode-icons .partybar-agent--child { padding-left: 0; }
-.partybar.mode-icons .partybar-agent--child .partybar-avatar-wrap { transform: scale(0.8); }
 .partybar-child-connector {
   color: rgba(196, 163, 90, 0.45);
   font-size: 12px;
   margin-right: -4px;
   flex-shrink: 0;
 }
-.partybar.mode-icons .partybar-child-connector { display: none; }
 .partybar-role {
   display: flex;
   align-items: center;
@@ -309,4 +277,28 @@
 }
 
 /* Subagent rows: italic name, like the label on the map. */
-.partybar-agent--child .partybar-agent-name { font-style: italic; font-weight: 600; font-size: 13px; opacity: 0.92; }
+.partybar-agent--child .partybar-agent-name { font-style: italic; font-weight: 600; font-size: 11px; opacity: 0.92; }
+
+/* === Folded: a small button in the corner === */
+.partybar-open-btn {
+  position: absolute;
+  top: 48px;
+  left: 8px;
+  z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 6px 2px 3px;
+  background: rgba(26, 26, 46, 0.85);
+  border: 1px solid rgba(196, 163, 90, 0.4);
+  border-radius: 4px;
+  font-family: 'Fira Code', ui-monospace, monospace;
+  font-size: 11px;
+  color: #F5E6C8;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.partybar-open-btn:hover { border-color: #C4A35A; }
+.partybar-open-btn:focus-visible { outline: 2px solid #C4A35A; outline-offset: 2px; }
+.partybar-open-btn.has-waiting { border-color: #FFD700; }
+.partybar-open-empty { width: 20px; text-align: center; color: #C4A35A; }
