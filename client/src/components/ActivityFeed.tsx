@@ -12,7 +12,7 @@ interface ActivityFeedProps {
 
 const time = (ts: number) => new Date(ts).toTimeString().slice(0, 8);
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
-const STATUS_CLASS = new Map([['Waiting', 'is-waiting'], ['Error', 'is-error'], ['Done', 'is-done']]);
+const STATUS_CLASS = new Map([['Waiting', 'is-waiting'], ['Permission', 'is-waiting'], ['Error', 'is-error'], ['Done', 'is-done']]);
 
 /** Console-style log, newest line first, shown only while open. */
 export function ActivityFeed({ log, agents, selectedAgentId, onSelectAgent }: ActivityFeedProps) {

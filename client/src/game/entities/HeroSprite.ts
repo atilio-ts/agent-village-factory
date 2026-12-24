@@ -81,6 +81,7 @@ export class HeroSprite {
   private moveTween: Phaser.Tweens.Tween | null = null;
   private isActive = false;
   private isWaiting = false;
+  private needsPermission = false;
   private isErrorRecent = false;
   private errorTimer: Phaser.Time.TimerEvent | null = null;
   /** Heading into a building: hide at the end of the walk. */
@@ -185,6 +186,14 @@ export class HeroSprite {
     this.refreshAura();
   }
 
+  /** Waiting on a permission prompt: stays in place, stops working and shows the yellow bubble. */
+  setPermission(pending: boolean): void {
+    if (pending === this.needsPermission) return;
+    this.needsPermission = pending;
+    this.refreshMarker();
+    this.refreshPose();
+  }
+
   /** Recent-error marker; clears itself ERROR_WINDOW_MS after the given timestamp. */
   setErrorTimestamp(ts: number | undefined): void {
     this.errorTimer?.remove();
@@ -202,7 +211,10 @@ export class HeroSprite {
   }
 
   private refreshMarker(): void {
-    const key = this.isErrorRecent ? 'error' : this.isWaiting ? 'quest' : null;
+    const key = this.isErrorRecent ? 'error'
+      : this.isWaiting ? 'quest'
+      : this.isActive && this.needsPermission ? 'permission'
+      : null;
     if (key === null) {
       this.marker?.destroy();
       this.marker = null;
@@ -216,7 +228,7 @@ export class HeroSprite {
   /** Action frames in front of the building while working; standing still otherwise. */
   private refreshPose(): void {
     if (this.moveTween !== null) return;
-    const action = this.isActive ? actionFor(this.look, this.currentActivity) : null;
+    const action = this.isActive && !this.needsPermission ? actionFor(this.look, this.currentActivity) : null;
     if (action !== null) {
       this.sprite.play(`${lookKey(this.look)}-act-${action}`, true);
     } else {

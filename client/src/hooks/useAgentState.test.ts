@@ -17,6 +17,12 @@ describe('statusEntry', () => {
     expect(statusEntry(agent({}), agent({ status: 'completed' }), 1)?.action).toBe('Done');
   });
 
+  test('a pending permission logs its message once', () => {
+    const p = { since: 1, message: 'Claude needs your permission to use Bash' };
+    expect(statusEntry(agent({}), agent({ permission: p }), 2)?.action).toBe('Permission');
+    expect(statusEntry(agent({ permission: p }), agent({ permission: p }), 3)).toBeNull();
+  });
+
   test('nothing for first sight, unchanged status, idle, or subagents', () => {
     expect(statusEntry(undefined, agent({ status: 'waiting' }), 1)).toBeNull();
     expect(statusEntry(agent({ status: 'waiting' }), agent({ status: 'waiting' }), 1)).toBeNull();

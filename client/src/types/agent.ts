@@ -119,6 +119,8 @@ export interface AgentState {
   title?: string;
   /** Branch of the session's latest line; omitted outside a repo. */
   gitBranch?: string;
+  /** Pending permission prompt, reported by the Notification hook. */
+  permission?: { since: number; message: string };
   configDir: string;
   source: AgentSource;
   /** Raw model id from Claude Code (e.g. `claude-opus-4-6`). Undefined when the JSONL predates the field. */
@@ -224,13 +226,13 @@ export function agentLabel(agent: AgentState, agents: readonly AgentState[]): st
  * a `waiting`/`completed` agent (whose `currentActivity` the server sets to
  * `idle`) would read as "idle" everywhere except the hero label.
  */
-export function displayActivity(agent: Pick<AgentState, 'status' | 'currentActivity'>): string {
+export function displayActivity(agent: Pick<AgentState, 'status' | 'currentActivity' | 'permission'>): string {
   switch (agent.status) {
     case 'waiting': return 'waiting';
     case 'completed': return 'completed';
     case 'error': return 'error';
     case 'idle': return 'idle';
-    case 'active': return agent.currentActivity;
+    case 'active': return agent.permission !== undefined ? 'needs permission' : agent.currentActivity;
   }
 }
 

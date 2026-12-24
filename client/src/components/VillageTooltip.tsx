@@ -43,7 +43,8 @@ export function tooltipContent(agent: AgentState, agents: readonly AgentState[] 
     role: agent.subagentType === undefined ? null : clip(agent.subagentType, LABEL_MAX),
     model: badge === null ? null : { short: badge.short, color: badge.color },
     task: agent.currentTask ? clip(agent.currentTask, TASK_MAX) : null,
-    tool: detail !== undefined && agent.status === 'active' ? `${state} · ${detail}` : state,
+    tool: agent.status === 'active' && agent.permission !== undefined ? `needs permission · ${clip(agent.permission.message, TOOL_MAX)}`
+      : detail !== undefined && agent.status === 'active' ? `${state} · ${detail}` : state,
     context: pct === null ? null : { pct: Math.round(pct), color: CONTEXT_LEVEL_COLOR[contextLevel(pct)] },
     skill: agent.activeSkill ? skillShortName(agent.activeSkill) : null,
   };

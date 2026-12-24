@@ -9,6 +9,7 @@ import type { ChimeKind } from './sound';
 export interface AgentSnapshot {
   status: AgentState['status'];
   lastErrorAt: number | undefined;
+  permission: boolean;
 }
 
 export interface AgentAlert {
@@ -19,7 +20,7 @@ export interface AgentAlert {
 }
 
 export function snapshotOf(a: AgentState): AgentSnapshot {
-  return { status: a.status, lastErrorAt: a.lastErrorAt };
+  return { status: a.status, lastErrorAt: a.lastErrorAt, permission: a.permission !== undefined };
 }
 
 /**
@@ -28,7 +29,8 @@ export function snapshotOf(a: AgentState): AgentSnapshot {
  *
  * Only real task-completion signals are emitted (main agents only — subagents
  * never alert, so the Task-tool fan-out doesn't spam):
- *   - waiting   — status entered 'waiting' ("turn finished, your move")
+ *   - waiting    — status entered 'waiting' ("turn finished, your move")
+ *   - permission — a permission prompt is pending (the hook already waited ~6 s)
  *
  * Mid-turn errors are deliberately NOT a transition here: a failed tool call is
  * usually recovered from within the same turn, so it isn't task completion. The
@@ -58,6 +60,9 @@ export function computeAlerts(
 
     if (before.status !== 'waiting' && cur.status === 'waiting') {
       alerts.push({ agentId: a.id, name: a.name, category: 'waiting' });
+    }
+    if (!before.permission && cur.permission && cur.status === 'active') {
+      alerts.push({ agentId: a.id, name: a.name, category: 'permission' });
     }
   }
 

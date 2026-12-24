@@ -1261,3 +1261,77 @@ describe('session title and branch', () => {
     expect(r!.agent.gitBranch).toBeUndefined();
   });
 });
+
+describe('permission prompts (Notification hook)', () => {
+  test('an active session keeps its place and gets the prompt', () => {
+    const mgr = new AgentStateManager();
+    mgr.processEvent(makeEvent());
+    expect(mgr.markPermission('sess-1', 'Claude needs your permission to use Bash', 1000)).toBe(true);
+    const a = mgr.getAgent('sess-1')!;
+    expect(a.status).toBe('active');
+    expect(a.permission).toEqual({ since: 1000, message: 'Claude needs your permission to use Bash' });
+  });
+
+  test('the next transcript line clears it, a line written before the prompt does not', () => {
+    const mgr = new AgentStateManager();
+    const t = Date.now();
+    mgr.processEvent(makeEvent({ timestamp: t }));
+    mgr.markPermission('sess-1', 'm', t + 6000);
+    mgr.processEvent(makeEvent({ timestamp: t + 1000 }));
+    expect(mgr.getAgent('sess-1')!.permission).toBeDefined();
+    const r = mgr.processEvent(makeEvent({ kind: 'telemetry', toolCalls: [], timestamp: t + 9000, toolResults: [{ toolUseId: 'x', chars: 1 }] }));
+    expect(r!.agent.permission).toBeUndefined();
+  });
+
+  test('a tool line after the prompt clears it; resume hints and invalid timestamps do not', () => {
+    const mgr = new AgentStateManager();
+    const t = Date.now();
+    mgr.processEvent(makeEvent({ timestamp: t }));
+    mgr.markPermission('sess-1', 'm', t + 100);
+    mgr.processEvent(makeEvent({ isResumeHint: true, kind: 'task', currentTask: 'x', timestamp: 0 }));
+    mgr.processEvent(makeEvent({ kind: 'telemetry', toolCalls: [], timestamp: Number.NaN }));
+    expect(mgr.getAgent('sess-1')!.permission).toBeDefined();
+    mgr.processEvent(makeEvent({ timestamp: t + 200 }));
+    expect(mgr.getAgent('sess-1')!.permission).toBeUndefined();
+  });
+
+  test('a second prompt replaces the first', () => {
+    const mgr = new AgentStateManager();
+    mgr.processEvent(makeEvent());
+    mgr.markPermission('sess-1', 'first', 1);
+    mgr.markPermission('sess-1', 'second', 2);
+    expect(mgr.getAgent('sess-1')!.permission).toEqual({ since: 2, message: 'second' });
+  });
+
+  test('a pending prompt keeps the session active past the idle threshold', () => {
+    const mgr = new AgentStateManager({ idleThresholdMs: 5 * 60_000, completedThresholdMs: 30 * 60_000 });
+    mgr.processEvent(makeEvent());
+    mgr.markPermission('sess-1', 'm', Date.now());
+    mgr.getAgent('sess-1')!.lastEvent = Date.now() - 10 * 60_000;
+    expect(mgr.checkIdleAgents(5 * 60_000)).toEqual([]);
+    mgr.refreshAll();
+    expect(mgr.getAgent('sess-1')!.status).toBe('active');
+  });
+
+  test('turn end and completion drop a pending prompt', () => {
+    const mgr = new AgentStateManager();
+    mgr.processEvent(makeEvent());
+    mgr.markPermission('sess-1', 'm', 1);
+    mgr.markTurnEnd('sess-1');
+    expect(mgr.getAgent('sess-1')!.permission).toBeUndefined();
+    mgr.processEvent(makeEvent({ sessionId: 'sess-2' }));
+    mgr.markPermission('sess-2', 'm', 1);
+    mgr.markCompleted('sess-2');
+    expect(mgr.getAgent('sess-2')!.permission).toBeUndefined();
+  });
+
+  test('ignores subagents, unknown ids and sessions that are not active', () => {
+    const mgr = new AgentStateManager();
+    mgr.processEvent(makeEvent({ sessionId: 'agent-x-43e8a1e24296c9a5' }));
+    expect(mgr.markPermission('agent-x-43e8a1e24296c9a5', 'm', 1)).toBe(false);
+    expect(mgr.markPermission('nope', 'm', 1)).toBe(false);
+    mgr.processEvent(makeEvent());
+    mgr.markTurnEnd('sess-1');
+    expect(mgr.markPermission('sess-1', 'm', 1)).toBe(false);
+  });
+});

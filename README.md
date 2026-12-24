@@ -196,6 +196,33 @@ cp client/.env.example client/.env
 | `CLIENT_PORT` | client | `4445` | Vite dev server port |
 | `VITE_WS_URL` | client | `ws://localhost:4444/ws` | Server WebSocket URL |
 
+### Permission prompts (optional hook)
+
+A permission prompt leaves no trace in the session transcript until you answer it, so without help the knight keeps working in its building while it actually waits for you. Claude Code's `Notification` hook fixes that: add this block to `~/.claude/settings.json` (merge it into an existing `hooks` key if you have one). The server never edits that file.
+
+```json
+{
+  "hooks": {
+    "Notification": [
+      {
+        "matcher": "permission_prompt",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "curl -s --max-time 2 -X POST -H 'Content-Type: application/json' --data-binary @- http://localhost:4444/api/hooks/notification",
+            "async": true
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+The URL uses the default port; change `4444` if you run the server with another `PORT`.
+
+With it, a knight waiting for approval stops where it is, shows a yellow bubble and plays a chime (if "Needs you" is on in Settings); the next line of the transcript clears it. Claude Code only sends this notification after the prompt has waited about 6 seconds, so a prompt answered sooner never shows. Without the hook everything else works the same.
+
 ## Development
 
 ```bash

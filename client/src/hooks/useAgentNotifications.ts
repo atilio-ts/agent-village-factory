@@ -15,7 +15,8 @@ export interface ToastPayload {
 
 function categoryEnabled(s: AppSettings, c: ChimeKind): boolean {
   switch (c) {
-    case 'waiting': return s.notifyWaiting;
+    case 'waiting':
+    case 'permission': return s.notifyWaiting;
     case 'error': return s.notifyError;
   }
 }
@@ -23,6 +24,7 @@ function categoryEnabled(s: AppSettings, c: ChimeKind): boolean {
 function titleFor(a: AgentAlert): string {
   switch (a.category) {
     case 'waiting': return `${a.name} — your turn`;
+    case 'permission': return `${a.name} — needs permission`;
     case 'error': return `${a.name} — error`;
   }
 }
@@ -30,6 +32,7 @@ function titleFor(a: AgentAlert): string {
 function bodyFor(a: AgentAlert): string {
   switch (a.category) {
     case 'waiting': return 'Finished its turn and is waiting for you.';
+    case 'permission': return 'Waiting for you to approve a tool.';
     case 'error': return 'Hit an error.';
   }
 }
@@ -142,6 +145,10 @@ export function useAgentNotifications(
     }
 
     for (const alert of alerts) {
+      if (alert.category === 'permission') {
+        fire(alert);
+        continue;
+      }
       // waiting → debounce: only a turn-end that *sticks* is a real "your move".
       if (pendingRef.current.has(alert.agentId)) continue;
       const timer = setTimeout(() => {

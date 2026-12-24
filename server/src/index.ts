@@ -9,6 +9,7 @@ import type { WsClient } from './ws/websocket-server';
 import { ClaudeProvider } from './providers/claude-provider';
 import type { ProviderHandlers, SessionStartPayload, SessionEventsPayload } from './providers/types';
 import type { ParsedEvent } from './parsers/session-parser';
+import { MAX_NOTIFICATION_BYTES, parseNotification } from './hooks/notification';
 import type { AgentState } from './types';
 
 /** Return IPv4 addresses bound to non-internal, non-link-local interfaces. */
@@ -74,6 +75,25 @@ app.use('*', cors({
 app.get('/api/health', (c) => c.json({ status: 'ok', agents: stateManager.getAll().length, clients: wsServer.clientCount }));
 
 app.get('/api/agents', (c) => c.json(stateManager.getAll()));
+
+// Claude Code's Notification hook (installed by hand, see README); only permission prompts matter here.
+app.post('/api/hooks/notification', async (c) => {
+  // Requiring JSON makes a browser preflight the request, so a web page cannot post here unnoticed.
+  if (!(c.req.header('content-type') ?? '').includes('application/json')) return c.json({ error: 'expected application/json' }, 415);
+  if (Number(c.req.header('content-length') ?? 0) > MAX_NOTIFICATION_BYTES) return c.json({ error: 'payload too large' }, 413);
+  const raw = await c.req.text();
+  if (raw.length > MAX_NOTIFICATION_BYTES) return c.json({ error: 'payload too large' }, 413);
+  let body: unknown = null;
+  try { body = JSON.parse(raw); } catch { /* reported as invalid below */ }
+  const result = parseNotification(body);
+  if (result.kind === 'invalid') return c.json({ error: result.error }, 400);
+  if (result.kind === 'ignored') return c.json({ ok: true, ignored: true });
+  if (stateManager.markPermission(result.sessionId, result.message, Date.now())) {
+    const agent = stateManager.getAgent(result.sessionId);
+    if (agent !== undefined) wsServer.broadcastAgentUpdate(agent);
+  }
+  return c.json({ ok: true });
+});
 
 // --- Provider handlers: shared logic that every SessionProvider feeds into ---
 function broadcastAgentEventSideEffects(event: ParsedEvent, agent: AgentState): void {

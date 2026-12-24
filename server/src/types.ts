@@ -113,6 +113,7 @@ export interface AgentState {
   cwd: string;            // project working directory
   title?: string;         // session title from the transcript's ai-title line
   gitBranch?: string;     // branch of the session's latest line, omitted outside a repo
+  permission?: { since: number; message: string }; // pending permission prompt, from the Notification hook
   configDir: string;      // Config dir of the provider that produced the session (e.g. ~/.claude,
                           // ~/.claude-work) — identifies which installation
   source: AgentSource;    // which CLI produced this session

@@ -468,6 +468,7 @@ export class VillageScene extends Phaser.Scene {
         hero.setInside(inside, startsInside);
         hero.setActivity(agent.currentActivity);
         hero.setStatus(agent.status);
+        hero.setPermission(agent.permission !== undefined);
         hero.setErrorTimestamp(agent.lastErrorAt);
         hero.setContextBarVisible(this.showContextBars);
         hero.setContext(agent.context);
@@ -491,6 +492,7 @@ export class VillageScene extends Phaser.Scene {
       if (existing.isHidden && !inside) exitDelays.set(agent.id, exitDelays.size * TAVERN_EXIT_STAGGER_MS);
       existing.setInside(inside);
       existing.setStatus(agent.status);
+      existing.setPermission(agent.permission !== undefined);
       existing.setErrorTimestamp(agent.lastErrorAt);
       existing.setContext(agent.context);
       existing.setActiveSkill(agent.activeSkill);

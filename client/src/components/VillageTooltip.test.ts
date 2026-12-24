@@ -28,6 +28,13 @@ describe('tooltipContent', () => {
   });
 });
 
+describe('permission prompt', () => {
+  test('replaces the tool line while the session waits for approval', () => {
+    const c = tooltipContent(agent({ currentFile: '/a.ts', permission: { since: 1, message: 'Claude needs your permission to use Bash' } }));
+    expect(c.tool).toBe('needs permission · Claude needs your permission to use Bash');
+  });
+});
+
 describe('session label', () => {
   const s1 = agent({ id: 'aaaa1111', cwd: '/p/village', gitBranch: 'main' });
   const s2 = agent({ id: 'bbbb2222', cwd: '/p/village/', gitBranch: 'main' });

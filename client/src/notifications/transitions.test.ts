@@ -55,6 +55,15 @@ describe('computeAlerts', () => {
     expect(alerts[0]?.category).toBe('waiting');
   });
 
+  it('alerts once when a permission prompt appears', () => {
+    const prev = snap([makeAgent()]);
+    const p = { since: 1, message: 'm' };
+    const r = computeAlerts(prev, [makeAgent({ permission: p })]);
+    expect(r.alerts).toEqual([{ agentId: 'sess-1', name: 'hero', category: 'permission' }]);
+    expect(computeAlerts(r.next, [makeAgent({ permission: p })]).alerts).toEqual([]);
+    expect(computeAlerts(prev, [makeAgent({ status: 'waiting', permission: p })]).alerts.map((a) => a.category)).toEqual(['waiting']);
+  });
+
   it('does not re-alert while status stays waiting', () => {
     const prev = snap([makeAgent({ status: 'waiting' })]);
     const { alerts } = computeAlerts(prev, [makeAgent({ status: 'waiting' })]);

@@ -150,8 +150,8 @@ export function SettingsPanel({ settings, onChange, onClose }: SettingsPanelProp
 
         <div className="settings-subgroup" data-dim={!anyChannel}>
           <Toggle
-            label="Turn finished"
-            hint="Agent finished its turn and is waiting for you"
+            label="Needs you"
+            hint="Agent is waiting for your answer or a permission"
             checked={settings.notifyWaiting}
             disabled={!anyChannel}
             onToggle={(v) => onChange({ notifyWaiting: v })}

@@ -256,6 +256,7 @@ export class AgentStateManager {
         return null;
       }
       const changed = this.applyTelemetry(existing, event);
+      if (this.clearPermission(existing, event) && !changed.includes(existing)) changed.unshift(existing);
       const first = changed[0];
       if (first === undefined) return null;
       return { agent: first, isNew: false, alsoChanged: changed.slice(1) };
@@ -278,6 +279,7 @@ export class AgentStateManager {
 
     const relinked = this.relinkParent(existing, meta);
     this.applySessionLabels(existing, event);
+    this.clearPermission(existing, event);
     if (event.kind === 'task') {
       this.applyTaskUpdate(existing, event);
       this.applyDerivedStatus(existing);
@@ -379,7 +381,8 @@ export class AgentStateManager {
     if (age > this.completedThresholdMs) {
       agent.status = 'completed';
       agent.currentActivity = 'idle';
-    } else if (age > idleThreshold) {
+      delete agent.permission;
+    } else if (age > idleThreshold && agent.permission === undefined) {
       agent.status = 'idle';
       agent.currentActivity = 'idle';
     } else if (agent.status === 'waiting' && agent.busy !== true) {
@@ -440,6 +443,7 @@ export class AgentStateManager {
     if (agent === undefined) return;
     agent.status = 'completed';
     agent.currentActivity = 'idle';
+    delete agent.permission;
   }
 
   /**
@@ -456,11 +460,26 @@ export class AgentStateManager {
     if (agent === undefined) return false;
     if (agent.isSubagent) return false;
     agent.busy = false;
+    delete agent.permission;
     if (agent.status !== 'active' && agent.status !== 'waiting') return false;
     const changed = agent.status !== 'waiting' || agent.currentActivity !== 'idle';
     agent.status = 'waiting';
     agent.currentActivity = 'idle';
     return changed;
+  }
+
+  /** A permission prompt reported by the Notification hook; the next transcript line clears it. */
+  markPermission(sessionId: string, message: string, now: number): boolean {
+    const agent = this.agents.get(sessionId);
+    if (agent === undefined || agent.isSubagent || agent.status !== 'active') return false;
+    agent.permission = { since: now, message };
+    return true;
+  }
+
+  private clearPermission(agent: AgentState, event: ParsedEvent): boolean {
+    if (agent.permission === undefined || !Number.isFinite(event.timestamp) || event.timestamp <= agent.permission.since) return false;
+    delete agent.permission;
+    return true;
   }
 
   /** Mark active agents as idle after inactivity threshold. Busy agents get a longer grace. */
@@ -481,6 +500,8 @@ export class AgentStateManager {
         }
         continue;
       }
+      // A pending permission prompt keeps the session active however long it waits.
+      if (agent.permission !== undefined) continue;
       const threshold = agent.busy === true ? this.busyIdleGraceMs : thresholdMs;
       if (now - agent.lastEvent > threshold) {
         agent.status = 'idle';

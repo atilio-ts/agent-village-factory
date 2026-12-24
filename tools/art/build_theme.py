@@ -369,6 +369,7 @@ def aura_sheet():
 
 
 ERROR = recolor(QUEST, {(248, 248, 248): (220, 60, 60), (255, 255, 255): (220, 60, 60)})
+PERMISSION = recolor(QUEST, {(248, 248, 248): (240, 200, 70), (255, 255, 255): (240, 200, 70)})
 
 # ---------------------------------------------------------------- village composition
 def main():
@@ -539,6 +540,7 @@ def main():
     ANVIL.save(OUT + '/anvil.png')
     QUEST.save(OUT + '/quest.png')
     ERROR.save(OUT + '/error.png')
+    PERMISSION.save(OUT + '/permission.png')
     with open(ROOT + '/client/src/game/data/village-layout.json', 'w') as fh:
         json.dump(layout, fh, indent=2)
         fh.write('\n')

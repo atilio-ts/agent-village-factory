@@ -10,7 +10,7 @@
  * can't play (e.g. before any interaction) is simply silent rather than throwing.
  */
 
-export type ChimeKind = 'waiting' | 'error';
+export type ChimeKind = 'waiting' | 'permission' | 'error';
 
 interface Note {
   /** Frequency in Hz. */
@@ -27,6 +27,10 @@ const MOTIFS: Record<ChimeKind, Note[]> = {
   waiting: [
     { freq: 660, at: 0,    dur: 0.14, type: 'sine' },
     { freq: 880, at: 0.12, dur: 0.20, type: 'sine' },
+  ],
+  permission: [
+    { freq: 880, at: 0,    dur: 0.10, type: 'sine' },
+    { freq: 880, at: 0.14, dur: 0.14, type: 'sine' },
   ],
   error: [
     { freq: 196, at: 0,    dur: 0.16, type: 'square' },

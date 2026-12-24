@@ -20,9 +20,13 @@ export interface AgentStateHook {
 
 const STATUS_ACTION: Partial<Record<AgentState['status'], string>> = { waiting: 'Waiting', error: 'Error', completed: 'Done' };
 
-/** A feed line for a session that started waiting, failed or finished; null for anything else. */
+/** A feed line for a session that asked for permission, started waiting, failed or finished; null otherwise. */
 export function statusEntry(before: AgentState | undefined, after: AgentState, now: number): ActivityLogEntry | null {
-  if (before === undefined || before.status === after.status || isSubagentAgent(after)) return null;
+  if (before === undefined || isSubagentAgent(after)) return null;
+  if (before.permission === undefined && after.permission !== undefined) {
+    return { agentId: after.id, action: 'Permission', detail: after.permission.message, timestamp: now };
+  }
+  if (before.status === after.status) return null;
   const action = STATUS_ACTION[after.status];
   if (action === undefined) return null;
   const detail = after.status === 'waiting' ? (after.lastMessage ?? '').trim().split('\n')[0] ?? ''

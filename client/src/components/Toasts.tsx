@@ -14,6 +14,7 @@ interface ToastsProps {
 
 const CATEGORY_ICON: Record<ToastPayload['category'], string> = {
   waiting: '\u{1F514}',   // bell
+  permission: '\u{1F511}', // key
   error: '\u{26A0}\u{FE0F}', // warning
 };
 

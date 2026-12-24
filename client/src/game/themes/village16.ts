@@ -41,6 +41,7 @@ export const STATIC_IMAGES = {
   village: `${BASE}/village.png`,
   quest: `${BASE}/quest.png`,
   error: `${BASE}/error.png`,
+  permission: `${BASE}/permission.png`,
   anvil: `${BASE}/anvil.png`,
 } as const;
 export const AURA = { key: 'aura', path: `${BASE}/aura.png`, frameWidth: 24, frameHeight: 32 } as const;
