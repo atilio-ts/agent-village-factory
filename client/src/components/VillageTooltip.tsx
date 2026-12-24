@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { eventBridge } from '../game/EventBridge';
 import type { TooltipAnchor } from '../game/tooltipAnchor';
 import {
-  CONTEXT_LEVEL_COLOR, HERO_LABEL_COLOR, contextLevel, contextPct, modelBadge, skillShortName,
+  CONTEXT_LEVEL_COLOR, HERO_LABEL_COLOR, agentLabel, contextLevel, contextPct, modelBadge, skillShortName,
   type AgentState,
 } from '../types/agent';
 import './VillageTooltip.css';
@@ -10,6 +10,7 @@ import './VillageTooltip.css';
 const TASK_MAX = 90;
 const TOOL_MAX = 60;
 const LABEL_MAX = 40;
+const NAME_MAX = 64;
 /** Distance kept from the hero and from the window edges, in CSS pixels. */
 const GAP = 6;
 
@@ -29,7 +30,7 @@ export interface TooltipContent {
   skill: string | null;
 }
 
-export function tooltipContent(agent: AgentState): TooltipContent {
+export function tooltipContent(agent: AgentState, agents: readonly AgentState[] = []): TooltipContent {
   const name = agent.currentFile?.split('/').pop();
   const file = name === undefined ? undefined : clip(name, LABEL_MAX);
   const detail = file ?? (agent.currentCommand !== undefined ? clip(agent.currentCommand, TOOL_MAX) : undefined);
@@ -37,7 +38,7 @@ export function tooltipContent(agent: AgentState): TooltipContent {
   const pct = contextPct(agent.context);
   const badge = modelBadge(agent.model);
   return {
-    name: clip(agent.name, LABEL_MAX),
+    name: clip(agentLabel(agent, agents), NAME_MAX),
     color: HERO_LABEL_COLOR[agent.heroColor],
     role: agent.subagentType === undefined ? null : clip(agent.subagentType, LABEL_MAX),
     model: badge === null ? null : { short: badge.short, color: badge.color },
@@ -86,7 +87,7 @@ export function VillageTooltip({ agents }: { agents: AgentState[] }) {
     if (boxRef.current !== null && anchorRef.current !== null) place(boxRef.current, anchorRef.current);
   });
   if (agent === undefined) return null;
-  const c = tooltipContent(agent);
+  const c = tooltipContent(agent, agents);
   return (
     <div ref={boxRef} className="village-tooltip">
       <div className="village-tooltip-head">

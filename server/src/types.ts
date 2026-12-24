@@ -111,6 +111,8 @@ export interface AgentState {
   busy?: boolean;         // true when agent is mid-turn (user prompt or tool_use without isTurnEnd)
   currentTask?: string;   // current user prompt (from JSONL last-prompt) — what the agent is working on
   cwd: string;            // project working directory
+  title?: string;         // session title from the transcript's ai-title line
+  gitBranch?: string;     // branch of the session's latest line, omitted outside a repo
   configDir: string;      // Config dir of the provider that produced the session (e.g. ~/.claude,
                           // ~/.claude-work) — identifies which installation
   source: AgentSource;    // which CLI produced this session
@@ -179,6 +181,9 @@ export interface JsonlLine {
   sessionId: string;
   cwd?: string;
   slug?: string;
+  gitBranch?: string;
+  /** Only on `type: 'ai-title'` lines. */
+  aiTitle?: string;
   message?: {
     role: 'user' | 'assistant' | 'system';
     content: string | Array<JsonlToolUse | JsonlToolResult | { type: string; text?: string }>;

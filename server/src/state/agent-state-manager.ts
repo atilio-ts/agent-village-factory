@@ -193,6 +193,7 @@ interface AgentTelemetry {
 interface SessionHints {
   model?: string;
   window?: number;
+  title?: string;
 }
 
 export class AgentStateManager {
@@ -265,6 +266,7 @@ export class AgentStateManager {
       this.agents.set(event.sessionId, agent);
       this.registerSpawn(agent, meta.spawnToolUseId);
       this.applyHints(agent, event.timestamp);
+      this.applySessionLabels(agent, event);
       this.ingestAssistantTelemetry(agent, event);
       this.applyDerivedStatus(agent);
       this.applyTurnAndError(agent, event);
@@ -275,6 +277,7 @@ export class AgentStateManager {
     }
 
     const relinked = this.relinkParent(existing, meta);
+    this.applySessionLabels(existing, event);
     if (event.kind === 'task') {
       this.applyTaskUpdate(existing, event);
       this.applyDerivedStatus(existing);
@@ -668,12 +671,28 @@ export class AgentStateManager {
     return t;
   }
 
-  /** Remember model/window telemetry for a session we haven't created yet. */
+  /** Title and branch belong to the session; subagent transcripts repeat the parent's. */
+  private applySessionLabels(agent: AgentState, event: ParsedEvent): boolean {
+    if (agent.isSubagent) return false;
+    let changed = false;
+    if (event.title !== undefined && event.title !== agent.title) {
+      agent.title = event.title;
+      changed = true;
+    }
+    if (event.gitBranch !== undefined && event.gitBranch !== agent.gitBranch) {
+      agent.gitBranch = event.gitBranch;
+      changed = true;
+    }
+    return changed;
+  }
+
+  /** Remember model/window/title telemetry for a session we haven't created yet. */
   private stashHints(event: ParsedEvent): void {
     const model = isRealModelId(event.model) ? event.model : undefined;
     const window = event.contextSample?.window;
-    if (model === undefined && window === undefined) return;
+    if (model === undefined && window === undefined && event.title === undefined) return;
     const hints = this.pendingHints.get(event.sessionId) ?? {};
+    if (event.title !== undefined) hints.title = event.title;
     if (model !== undefined) hints.model = model;
     if (window !== undefined) hints.window = window;
     if (!this.pendingHints.has(event.sessionId)) evictOldest(this.pendingHints, PENDING_HINTS_CAP);
@@ -685,6 +704,7 @@ export class AgentStateManager {
     if (hints === undefined) return;
     this.pendingHints.delete(agent.id);
     if (hints.model !== undefined && agent.model === undefined) agent.model = hints.model;
+    if (hints.title !== undefined && !agent.isSubagent && agent.title === undefined) agent.title = hints.title;
     if (hints.window !== undefined) this.applyContextSample(agent, { window: hints.window }, ts, 'reported');
   }
 
@@ -931,6 +951,7 @@ export class AgentStateManager {
   /** Apply a telemetry event; returns the agents whose visible state changed (deduped, this agent first). */
   private applyTelemetry(agent: AgentState, event: ParsedEvent): AgentState[] {
     const changed = new Set<AgentState>();
+    if (this.applySessionLabels(agent, event)) changed.add(agent);
     if (isRealModelId(event.model) && event.model !== agent.model) {
       agent.model = event.model;
       changed.add(agent);

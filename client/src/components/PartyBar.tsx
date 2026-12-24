@@ -4,7 +4,7 @@ import { ContextMeter } from './ContextMeter';
 import { buildPartyTree } from './partyTree';
 import { usePartyPrefs } from '../hooks/usePartyPrefs';
 import {
-  HERO_LABEL_COLOR, modelBadge, displayActivity, isSubagentAgent, skillShortName,
+  HERO_LABEL_COLOR, modelBadge, displayActivity, isSubagentAgent, sessionLabel, skillShortName,
   type AgentState, type HeroColor,
 } from '../types/agent';
 import './PartyBar.css';
@@ -30,9 +30,11 @@ interface PartyRowProps {
   isChild?: boolean;
   /** Parent's label color, so the role tag reads as part of the family. */
   parentColor?: HeroColor;
+  /** Session title, branch or id that tells apart sessions of one project. */
+  label?: string;
 }
 
-function PartyRow({ agent, mode, isSelected, onClick, childCount = 0, isChild = false, parentColor }: PartyRowProps) {
+function PartyRow({ agent, mode, isSelected, onClick, childCount = 0, isChild = false, parentColor, label }: PartyRowProps) {
   const [flashing, setFlashing] = useState(false);
   const prevSelected = useRef(isSelected);
 
@@ -55,8 +57,9 @@ function PartyRow({ agent, mode, isSelected, onClick, childCount = 0, isChild = 
   ].filter(Boolean).join(' ');
 
   const role = isSubagentAgent(agent) ? (agent.subagentType ?? 'subagent') : undefined;
+  const name = label === undefined ? agent.name : `${agent.name} · ${label}`;
   const title = mode === 'icons'
-    ? `${agent.name}${role !== undefined ? ` (${role})` : ''} · ${displayActivity(agent)}`
+    ? `${name}${role !== undefined ? ` (${role})` : ''} · ${displayActivity(agent)}`
     : undefined;
 
   return (
@@ -64,7 +67,7 @@ function PartyRow({ agent, mode, isSelected, onClick, childCount = 0, isChild = 
       type="button"
       className={classes}
       onClick={onClick}
-      aria-label={`Select ${agent.name}${role !== undefined ? `, ${role} subagent` : ''}, ${displayActivity(agent)}`}
+      aria-label={`Select ${name}${role !== undefined ? `, ${role} subagent` : ''}, ${displayActivity(agent)}`}
       aria-current={isSelected ? 'true' : undefined}
       title={title}
     >
@@ -88,6 +91,7 @@ function PartyRow({ agent, mode, isSelected, onClick, childCount = 0, isChild = 
             )}
             <span className={`partybar-dot ${agent.status}`} aria-hidden="true" />
           </span>
+          {label !== undefined && <span className="partybar-session" title={label}>{label}</span>}
           {role !== undefined && (
             <span
               className="partybar-role"
@@ -191,6 +195,7 @@ export function PartyBar({ agents, selectedAgentId, onSelectAgent }: PartyBarPro
               isSelected={node.agent.id === selectedAgentId}
               onClick={() => handleClick(node.agent.id)}
               childCount={node.children.length}
+              label={sessionLabel(node.agent, agents)}
             />
             {node.children.map((child) => (
               <PartyRow
@@ -230,6 +235,7 @@ export function PartyBar({ agents, selectedAgentId, onSelectAgent }: PartyBarPro
                   mode={mode}
                   isSelected={agent.id === selectedAgentId}
                   onClick={() => handleClick(agent.id)}
+                  label={sessionLabel(agent, agents)}
                 />
               ))}
             </div>

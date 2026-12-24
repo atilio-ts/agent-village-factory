@@ -113,6 +113,10 @@ export interface ParsedEvent {
   isCompaction?: boolean;
   /** Result of a background subagent delivered to the parent as a task-notification. */
   taskNotification?: { toolUseId: string; resultChars: number };
+  /** Session title Claude Code writes on `ai-title` lines. */
+  title?: string;
+  /** Git branch the session was on when it wrote this line. */
+  gitBranch?: string;
   /** Current user prompt — populated on 'task' events only. */
   currentTask?: string;
   /** True when assistant message has only text blocks (turn ended, awaiting user). */
@@ -231,8 +235,26 @@ export function parseJsonlLine(raw: string): ParsedEvent | null {
     };
   }
 
-  const userLine = parsed as JsonlLine;
+  if (parsed.type === 'ai-title') {
+    const t = parsed as JsonlLine;
+    if (typeof t.aiTitle !== 'string' || t.aiTitle.length === 0) return null;
+    // ai-title lines carry no timestamp and say nothing about what the session is doing.
+    return {
+      sessionId: t.sessionId, slug: undefined, timestamp: 0, activity: 'idle', toolCalls: [],
+      file: undefined, command: undefined, cwd: undefined, kind: 'telemetry', title: t.aiTitle,
+    };
+  }
 
+  const line = parsed as JsonlLine;
+  const event = parseMessageLine(line);
+  // 'HEAD' is what Claude Code writes outside a repo or on a detached head.
+  if (event !== null && typeof line.gitBranch === 'string' && line.gitBranch.length > 0 && line.gitBranch !== 'HEAD') {
+    event.gitBranch = line.gitBranch;
+  }
+  return event;
+}
+
+function parseMessageLine(userLine: JsonlLine): ParsedEvent | null {
   // Compaction markers: the system boundary line and the user line carrying the
   // post-compaction summary. Neither is activity — the summary text is not a prompt.
   if (userLine.type === 'system') {
@@ -320,7 +342,7 @@ export function parseJsonlLine(raw: string): ParsedEvent | null {
     return null;
   }
 
-  const asst = parsed as JsonlLine;
+  const asst = userLine;
   if (asst.type !== 'assistant' || asst.message?.role !== 'assistant') {
     return null;
   }

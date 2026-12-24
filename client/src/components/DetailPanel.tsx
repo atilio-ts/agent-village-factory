@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import {
-  HERO_LABEL_COLOR, modelBadge, displayActivity, formatTokens, isSubagentAgent, skillShortName,
+  HERO_LABEL_COLOR, modelBadge, displayActivity, formatTokens, isSubagentAgent, sessionLabel, skillShortName,
   type AgentState, type ContextUsage,
 } from '../types/agent';
 import { HeroAvatar } from './HeroAvatar';
@@ -108,7 +108,7 @@ export function DetailPanel({ agent, agents, onClose, onSelectAgent }: DetailPan
           <div className="detail-class">
             {isSubagentAgent(agent)
               ? <>{'⚔'} {agent.subagentType ?? 'subagent'} <span className="detail-class-muted">· {agent.heroClass}</span></>
-              : agent.heroClass}
+              : sessionLabel(agent, agents) ?? agent.heroClass}
           </div>
         </div>
         <button className="detail-close" onClick={onClose} aria-label="Close panel">✕</button>

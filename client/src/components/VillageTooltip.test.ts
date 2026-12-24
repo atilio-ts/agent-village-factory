@@ -27,3 +27,28 @@ describe('tooltipContent', () => {
     expect(tooltipContent(agent({})).context).toBeNull();
   });
 });
+
+describe('session label', () => {
+  const s1 = agent({ id: 'aaaa1111', cwd: '/p/village', gitBranch: 'main' });
+  const s2 = agent({ id: 'bbbb2222', cwd: '/p/village/', gitBranch: 'main' });
+
+  test('a lone session without a title shows only the project', () => {
+    expect(tooltipContent(s1, [s1]).name).toBe('village');
+  });
+
+  test('the title wins whenever there is one', () => {
+    const t = { ...s1, title: 'Etapa 5' };
+    expect(tooltipContent(t, [t]).name).toBe('village · Etapa 5');
+  });
+
+  test('sessions of one project fall back to a branch no sibling shares, then to the id', () => {
+    expect(tooltipContent(s1, [s1, s2]).name).toBe('village · #aaaa');
+    const f = { ...s2, gitBranch: 'feature/x' };
+    expect(tooltipContent(f, [s1, f]).name).toBe('village · feature/x');
+  });
+
+  test('subagents keep their own name', () => {
+    const w = agent({ id: 'agent-w', name: 'tester', isSubagent: true, cwd: '/p/village', title: 'Parent' });
+    expect(tooltipContent(w, [s1, w]).name).toBe('tester');
+  });
+});

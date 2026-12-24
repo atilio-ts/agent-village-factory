@@ -210,6 +210,15 @@
   max-width: 130px;
   flex: 1;
 }
+.partybar-session {
+  font-family: 'Fira Code', monospace;
+  font-size: 11px;
+  color: #C8B896;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 160px;
+}
 .partybar-model-badge {
   font-family: 'Fira Code', monospace;
   font-size: 9px;

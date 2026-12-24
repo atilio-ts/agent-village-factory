@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ActivityLogEntry, AgentState } from '../types/agent';
+import { agentLabel, type ActivityLogEntry, type AgentState } from '../types/agent';
 import { useFeedPrefs, type FoldState } from '../hooks/useFeedPrefs';
 import { ActivityFeedHeader } from './ActivityFeedHeader';
 import { ActivityRow } from './ActivityRow';
@@ -57,8 +57,11 @@ export function ActivityFeed({ log, agents, selectedAgentId, onSelectAgent }: Ac
   }, [agents]);
 
   const resolveName = useCallback(
-    (agentId: string) => agentLookup.get(agentId)?.name ?? getAgentNameFallback(agentId),
-    [agentLookup],
+    (agentId: string) => {
+      const a = agentLookup.get(agentId);
+      return a !== undefined ? agentLabel(a, agents) : getAgentNameFallback(agentId);
+    },
+    [agentLookup, agents],
   );
 
   // --- Auto-scroll lock + closed-state counter ---

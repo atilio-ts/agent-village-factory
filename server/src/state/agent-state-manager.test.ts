@@ -1217,3 +1217,47 @@ describe('hero class and color by role', () => {
     expect(r.alsoChanged?.map((a) => a.id).sort()).toEqual(['agent-kkkkkkkkkkkkkkkk', 'agent-wwwwwwwwwwwwwwww']);
   });
 });
+
+describe('session title and branch', () => {
+  test('a main session keeps the latest title and branch', () => {
+    const mgr = new AgentStateManager();
+    mgr.processEvent(makeEvent({ gitBranch: 'main' }));
+    const r = mgr.processEvent(makeEvent({ kind: 'telemetry', title: 'Etapa 5', timestamp: 0, toolCalls: [] }));
+    expect(r!.agent.title).toBe('Etapa 5');
+    expect(mgr.getAgent('sess-1')!.gitBranch).toBe('main');
+    mgr.processEvent(makeEvent({ gitBranch: 'feature/x' }));
+    expect(mgr.getAgent('sess-1')!.gitBranch).toBe('feature/x');
+  });
+
+  test('a title line leaves lastEvent and status alone', () => {
+    const mgr = new AgentStateManager();
+    mgr.processEvent(makeEvent());
+    const before = { ...mgr.getAgent('sess-1')! };
+    mgr.processEvent(makeEvent({ kind: 'telemetry', title: 'Etapa 5', timestamp: 0, toolCalls: [] }));
+    const after = mgr.getAgent('sess-1')!;
+    expect(after.lastEvent).toBe(before.lastEvent);
+    expect(after.status).toBe(before.status);
+    expect(after.busy).toBe(before.busy);
+  });
+
+  test('a title seen before the session exists is applied when it appears', () => {
+    const mgr = new AgentStateManager();
+    expect(mgr.processEvent(makeEvent({ kind: 'telemetry', title: 'Etapa 5', timestamp: 0, toolCalls: [] }))).toBeNull();
+    expect(mgr.processEvent(makeEvent())!.agent.title).toBe('Etapa 5');
+  });
+
+  test('a title line does not wake a waiting session', () => {
+    const mgr = new AgentStateManager();
+    mgr.processEvent(makeEvent());
+    mgr.markTurnEnd('sess-1');
+    mgr.processEvent(makeEvent({ kind: 'telemetry', title: 'Etapa 5', timestamp: 0, toolCalls: [] }));
+    expect(mgr.getAgent('sess-1')!.status).toBe('waiting');
+  });
+
+  test('subagents ignore the title and branch their transcript repeats', () => {
+    const mgr = new AgentStateManager();
+    const r = mgr.processEvent(makeEvent({ sessionId: 'agent-x-43e8a1e24296c9a5', gitBranch: 'main', title: 'Parent' }));
+    expect(r!.agent.title).toBeUndefined();
+    expect(r!.agent.gitBranch).toBeUndefined();
+  });
+});

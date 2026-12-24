@@ -115,6 +115,10 @@ export interface AgentState {
   busy?: boolean;
   currentTask?: string;
   cwd: string;
+  /** Session title from the transcript's ai-title line. */
+  title?: string;
+  /** Branch of the session's latest line; omitted outside a repo. */
+  gitBranch?: string;
   configDir: string;
   source: AgentSource;
   /** Raw model id from Claude Code (e.g. `claude-opus-4-6`). Undefined when the JSONL predates the field. */
@@ -192,6 +196,24 @@ export function formatTokens(n: number): string {
 export function isSubagentAgent(a: Pick<AgentState, 'id' | 'isSubagent'>): boolean {
   if (typeof a.isSubagent === 'boolean') return a.isSubagent;
   return a.id.startsWith('agent-');
+}
+
+const projectKey = (cwd: string) => cwd.replace(/\/+$/, '');
+
+/** Tells apart sessions of one project: the title, else a branch no sibling shares, else the id. */
+export function sessionLabel(agent: AgentState, agents: readonly AgentState[]): string | undefined {
+  if (isSubagentAgent(agent)) return undefined;
+  if (agent.title !== undefined && agent.title.length > 0) return agent.title;
+  const siblings = agents.filter((a) => a.id !== agent.id && !isSubagentAgent(a) && projectKey(a.cwd) === projectKey(agent.cwd));
+  if (siblings.length === 0) return undefined;
+  if (agent.gitBranch !== undefined && siblings.every((a) => a.gitBranch !== agent.gitBranch)) return agent.gitBranch;
+  return `#${agent.id.slice(0, 4)}`;
+}
+
+/** Project name plus the session label when there is one. */
+export function agentLabel(agent: AgentState, agents: readonly AgentState[]): string {
+  const label = sessionLabel(agent, agents);
+  return label === undefined ? agent.name : `${agent.name} · ${label}`;
 }
 
 /**

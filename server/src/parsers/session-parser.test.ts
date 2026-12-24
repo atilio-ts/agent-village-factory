@@ -616,3 +616,26 @@ describe('parseJsonlLine telemetry', () => {
     expect(parseJsonlLine(sys)).toBeNull();
   });
 });
+
+describe('session title and branch', () => {
+  const asst = (gitBranch: string) => JSON.stringify({
+    type: 'assistant', uuid: 'u', parentUuid: null, timestamp: '2026-12-24T10:00:00.000Z', sessionId: 's', cwd: '/p', gitBranch,
+    message: { role: 'assistant', content: [{ type: 'tool_use', id: 't', name: 'Read', input: { file_path: '/p/a.ts' } }] },
+  });
+
+  test('an ai-title line becomes a telemetry event with the title and no timestamp', () => {
+    const e = parseJsonlLine(JSON.stringify({ type: 'ai-title', aiTitle: 'Etapa 5', sessionId: 's' }));
+    expect(e!.kind).toBe('telemetry');
+    expect(e!.title).toBe('Etapa 5');
+    expect(e!.timestamp).toBe(0);
+  });
+
+  test('an empty ai-title is ignored', () => {
+    expect(parseJsonlLine(JSON.stringify({ type: 'ai-title', aiTitle: '', sessionId: 's' }))).toBeNull();
+  });
+
+  test('message lines carry their branch, except HEAD', () => {
+    expect(parseJsonlLine(asst('feature/x'))!.gitBranch).toBe('feature/x');
+    expect(parseJsonlLine(asst('HEAD'))!.gitBranch).toBeUndefined();
+  });
+});
