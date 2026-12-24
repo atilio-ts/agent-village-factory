@@ -107,9 +107,12 @@ export class HeroSprite {
     return this._y - (this.look.kind === 'critter' ? 12 : FRAME_H - 6);
   }
 
-  /** True while the hero works, walks or shows a recent error, so the scene must keep drawing. */
+  /** The scene sleeps the loop when no hero is busy; a still thinking knight does not count. */
   get isBusy(): boolean {
-    return this.isActive || this.moveTween !== null || (this.errorTimer !== null && !this.hidden);
+    return this.moveTween !== null
+      || this.sprite.anims.isPlaying
+      || this.aura?.anims.isPlaying === true
+      || (this.errorTimer !== null && !this.hidden);
   }
 
   setInteractiveForSelection(onClick: () => void, onHover: (over: boolean) => void): void {
