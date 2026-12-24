@@ -65,4 +65,11 @@ describe('HeroSprite.isBusy', () => {
     h.moveTo(200, 0, 'idle');
     expect(h.isBusy).toBe(true);
   });
+
+  test('placing a hero on its spot skips the walk', () => {
+    const h = hero(knight, 'idle', 'idle');
+    h.moveTo(200, 0, 'idle');
+    h.placeAt(40, 20);
+    expect([h.x, h.y, h.isBusy]).toEqual([40, 20, false]);
+  });
 });

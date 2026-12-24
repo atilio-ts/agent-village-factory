@@ -103,8 +103,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    // Nothing before the first snapshot, so the scene's first list is the agents already there.
+    if (configDirs === null) return;
     eventBridge.emit('agents:updated', agents);
-  }, [agents]);
+  }, [agents, configDirs]);
 
   // Display preferences the Phaser scene renders (context bars, subagent links).
   useEffect(() => {

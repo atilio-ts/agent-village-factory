@@ -58,6 +58,8 @@ export class VillageScene extends Phaser.Scene {
 
   /** True after the first full frame of the village; the loop may sleep from then on. */
   private villageReady = false;
+  /** Agents in the first snapshot already were somewhere: they start on their spot instead of walking in. */
+  private placedFirstAgents = false;
   private framesBeforeSleep = 0;
 
   constructor() {
@@ -257,6 +259,7 @@ export class VillageScene extends Phaser.Scene {
         hero.destroy();
       }
       this.heroes.clear();
+      this.placedFirstAgents = false;
       this.buildingSlots.clear();
       this.heroBuildingMap.clear();
     };
@@ -371,7 +374,7 @@ export class VillageScene extends Phaser.Scene {
     return oldBuildingId;
   }
 
-  private repositionBuilding(buildingId: BuildingId): void {
+  private repositionBuilding(buildingId: BuildingId, placeNow: ReadonlySet<string> = new Set()): void {
     const slots = this.buildingSlots.get(buildingId);
     if (slots === undefined || slots.length === 0) return;
 
@@ -391,7 +394,9 @@ export class VillageScene extends Phaser.Scene {
       if (hero === undefined) continue;
       // shortcut: past the last spot heroes reuse spots a few pixels aside; add spots in build_theme.py if a building gets that crowded.
       const spot = spots[i % spots.length] ?? door;
-      hero.moveTo(spot.x + Math.floor(i / Math.max(1, spots.length)) * 4, spot.y, hero.currentActivity);
+      const x = spot.x + Math.floor(i / Math.max(1, spots.length)) * 4;
+      if (placeNow.has(hero.id)) hero.placeAt(x, spot.y);
+      else hero.moveTo(x, spot.y, hero.currentActivity);
     }
   }
 
@@ -428,6 +433,9 @@ export class VillageScene extends Phaser.Scene {
     const buildingsToReposition = new Set<BuildingId>();
 
     // Parents first, so a critter can follow the building its parent just took.
+    const firstLoad = !this.placedFirstAgents;
+    this.placedFirstAgents = true;
+    const placeNow = new Set<string>();
     const ordered = [...visible].sort((a, b) => (a.depth ?? 0) - (b.depth ?? 0));
     for (const agent of ordered) {
       let existing = this.heroes.get(agent.id);
@@ -460,6 +468,7 @@ export class VillageScene extends Phaser.Scene {
         hero.setContext(agent.context);
         hero.setActiveSkill(agent.activeSkill);
         this.heroes.set(agent.id, hero);
+        if (firstLoad) placeNow.add(agent.id);
         hero.setSelected(agent.id === this.selectedId);
         hero.setInteractiveForSelection(
           () => eventBridge.emit('hero:clicked', agent.id),
@@ -491,7 +500,7 @@ export class VillageScene extends Phaser.Scene {
     }
 
     for (const buildingId of buildingsToReposition) {
-      this.repositionBuilding(buildingId);
+      this.repositionBuilding(buildingId, placeNow);
     }
   }
 

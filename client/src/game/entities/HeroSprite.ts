@@ -323,6 +323,16 @@ export class HeroSprite {
     this.marker?.setDepth(d + 0.4);
   }
 
+  /** Stand on the spot at once, for heroes already there when the village loads. */
+  placeAt(x: number, y: number): void {
+    this.moveTween?.stop();
+    this.moveTween = null;
+    this._x = x;
+    this._y = y;
+    this.layoutAll();
+    this.refreshPose();
+  }
+
   moveTo(targetX: number, targetY: number, activity: AgentActivity): void {
     this.currentActivity = activity;
     this.moveTween?.stop();
