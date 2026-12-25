@@ -59,7 +59,7 @@ export function tooltipContent(agent: AgentState, agents: readonly AgentState[] 
     color: HERO_LABEL_COLOR[agent.heroColor],
     role: agent.subagentType === undefined ? null : clip(agent.subagentType, LABEL_MAX),
     task: agent.currentTask ? clip(agent.currentTask, TASK_MAX) : null,
-    tool: agent.turnStart === undefined ? line : `${line} · ${elapsed(agent.turnStart, now)}`,
+    tool: agent.turnStart === undefined || agent.status !== 'active' ? line : `${line} · ${elapsed(agent.turnStart, now)}`,
     usage: tokens === 0 && pct === null ? null : {
       tokens: `${shortTokens(tokens)} tok`,
       context: pct === null ? null : { pct: Math.round(pct), color: CONTEXT_LEVEL_COLOR[contextLevel(pct)] },

@@ -37,6 +37,15 @@ function PathValue({ path, cwd, className }: { path: string; cwd: string; classN
   );
 }
 
+/** True when the known agents come from more than one non-empty config dir. */
+export function manyProfiles(agents: readonly AgentState[]): boolean {
+  return new Set(agents.map((a) => a.configDir).filter((d) => d !== '')).size > 1;
+}
+
+export function tokenRows(t: AgentState['tokenUsage']): (readonly [string, number])[] {
+  return [['Input', t.input], ['Output', t.output], ['Cache', t.cacheRead + t.cacheWrite], ['Total', t.input + t.output + t.cacheRead + t.cacheWrite]];
+}
+
 export function DetailPanel({ agent, agents, onClose, onSelectAgent }: DetailPanelProps) {
   const isLive = agent.status === 'active' || agent.status === 'waiting';
   const currentFile = isLive ? agent.currentFile : undefined;
@@ -45,8 +54,6 @@ export function DetailPanel({ agent, agents, onClose, onSelectAgent }: DetailPan
 
   const children = agents.filter((a) => a.parentId === agent.id && isSubagentAgent(a));
   const parent = agent.parentId !== undefined ? agents.find((a) => a.id === agent.parentId) : undefined;
-  const manyProfiles = new Set(agents.map((a) => a.configDir)).size > 1;
-  const t = agent.tokenUsage;
 
   // Last-message overflow detection: the panel itself never grows — when the
   // rendered markdown exceeds the collapsed CSS height we reveal a button
@@ -103,7 +110,7 @@ export function DetailPanel({ agent, agents, onClose, onSelectAgent }: DetailPan
                 : <span className="detail-value detail-value--path">{currentCommand}</span>}
             </div>
           )}
-          {manyProfiles && (
+          {manyProfiles(agents) && (
             <div className="detail-row">
               <span className="detail-label">Profile</span>
               <span className="detail-value">{configDirLabel(agent.configDir)}</span>
@@ -135,7 +142,7 @@ export function DetailPanel({ agent, agents, onClose, onSelectAgent }: DetailPan
 
         <div className="detail-section">
           <div className="detail-section-title">Tokens</div>
-          {([['Input', t.input], ['Output', t.output], ['Cache', t.cacheRead + t.cacheWrite], ['Total', t.input + t.output + t.cacheRead + t.cacheWrite]] as const).map(([label, n]) => (
+          {tokenRows(agent.tokenUsage).map(([label, n]) => (
             <div key={label} className="detail-row">
               <span className="detail-label">{label}</span>
               <span className="detail-value detail-value--num">{formatTokens(n)}</span>
@@ -176,7 +183,7 @@ export function DetailPanel({ agent, agents, onClose, onSelectAgent }: DetailPan
                 {children.map((c) => (
                   <li key={c.id} className="detail-usage-row">
                     <button type="button" className="detail-link-btn" onClick={() => onSelectAgent(c.id)} title={c.id}>
-                      {'⚔'} {c.name}
+                      {c.name}
                     </button>
                     <span className={`detail-usage-stat status-${c.status}`}>{displayActivity(c)}</span>
                   </li>
