@@ -1,17 +1,8 @@
 import * as Phaser from 'phaser';
 
 /**
- * Device-pixel-ratio handling for the Phaser canvas.
- *
- * Phaser 4 sizes the canvas backing store in CSS pixels and never consults
- * `window.devicePixelRatio` (ScaleManager has no DPR support). On a Retina
- * display that leaves the WebGL framebuffer at half the physical resolution
- * and the browser upscales it, so sprites and especially text look grainy.
- *
- * The fix: run the game in `Scale.NONE`, size the backing store at
- * `cssSize * renderScale` and set `scale.zoom = 1 / renderScale` so the
- * canvas CSS size stays at logical pixels. Input mapping is unaffected —
- * ScaleManager derives `displayScale` from the canvas bounding rect.
+ * Phaser 4 sizes the canvas in CSS pixels and ignores the DPR, so Retina looks grainy. The game runs in
+ * `Scale.NONE` with the backing store at `cssSize * renderScale` and `scale.zoom = 1 / renderScale`.
  */
 
 /** Backing-store multiplier: the device pixel ratio, clamped to [1, 3] to

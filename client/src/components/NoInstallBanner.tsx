@@ -14,8 +14,7 @@ interface Props {
  * empty-village states:
  *   - "Claude Code is not installed"  → this banner
  *   - "Claude Code is installed but idle" → no banner
- * Dismiss is persisted (with one-time migration from the old Claude-only key)
- * so returning users don't see it every load.
+ * Dismiss is persisted so returning users don't see it every load.
  */
 export function NoInstallBanner({ configDirs, connected }: Props) {
   const [dismissed, setDismissedState] = useState<boolean>(() => isDismissed());

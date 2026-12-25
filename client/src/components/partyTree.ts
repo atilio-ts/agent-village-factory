@@ -22,7 +22,7 @@ function byStatus(a: AgentState, b: AgentState): number {
 /**
  * Highest live ancestor of a subagent: climb `parentId` while the parent is in
  * the roster. Returns undefined when the direct parent is missing (parent
- * finished, or an older server without `parentId`) — the agent is then a root.
+ * finished) — the agent is then a root.
  * Sub-subagents attach to the top of their chain, so a two-level fan-out never
  * hides a working hero under a row that isn't rendered.
  */

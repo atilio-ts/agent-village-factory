@@ -6,9 +6,7 @@ export const gameConfig: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
   backgroundColor: '#1a1a2e',
   scene: [BootScene, VillageScene],
-  // Disable bilinear filtering so pixel-art sprites stay crisp under any
-  // upscale. Both Tiny Swords packs are pixel art, so this is safe for
-  // every theme we ship.
+  // Nearest-neighbour filtering keeps the pixel art crisp under upscale.
   pixelArt: true,
   // Scale.NONE because RESIZE forces the canvas backing store to CSS pixels,
   // which on Retina displays renders at half resolution and lets the browser

@@ -1,36 +1,18 @@
 import * as Phaser from 'phaser';
 
-// Multiplier applied to the backing canvas of every in-world Text. Higher =
-// crisper under upscale (camera zoom 1.5x + browser cmd+ which raises DPR),
-// at the cost of VRAM. Floor of 4 keeps labels readable even when starting
-// at DPR=1; the *2.5 factor leaves headroom for one or two cmd+ steps before
-// we have to re-render. Recomputed on every DPR change (see watchDpr below).
+// Text canvas resolution: floor of 4 for DPR 1, ×2.5 leaves headroom for a couple of browser zoom steps.
 function computeTextRes(): number {
   return Math.max(4, Math.ceil(window.devicePixelRatio * 2.5));
 }
 
 let currentTextRes = computeTextRes();
 
-// Registry of every Text created via addCrispText. Used by the DPR watcher
-// to re-render existing labels at the new resolution — without this, cmd+
-// after page load leaves textures stuck at the original resolution and the
-// browser upscales them with a blur.
+// Every crisp Text, so a DPR change can re-render them instead of leaving them blurry.
 const crispTexts = new Set<Phaser.GameObjects.Text>();
 
 /**
- * Add a Text game object that stays readable under `pixelArt: true`.
- *
- * The game config enables `pixelArt`, which forces NEAREST filtering on
- * every WebGL texture so sprite art stays crisp. Text objects render to
- * an internal canvas and upload it as a texture — with NEAREST that canvas
- * gets visibly aliased whenever the camera zooms or sub-pixel positions
- * the label.
- *
- * Simply calling `setFilter(LINEAR)` once at construction is not enough:
- * every `setText` / `setColor` / `setStyle` routes through `updateText()`,
- * which calls `canvasToTexture(...)` and resets the GL min/mag filter back
- * to NEAREST. We therefore wrap `updateText` so the LINEAR filter is
- * re-applied after every internal re-upload. Sprite textures are untouched.
+ * Text that stays readable under `pixelArt: true`: every `updateText()` re-uploads the
+ * canvas and resets the filter to NEAREST, so LINEAR is re-applied after each upload.
  */
 export function addCrispText(
   scene: Phaser.Scene,

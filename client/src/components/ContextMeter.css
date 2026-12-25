@@ -1,4 +1,5 @@
 .ctx-meter {
+  width: 100%;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -26,12 +27,6 @@
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
 }
-
-.ctx-meter--full { width: 100%; }
-.ctx-meter--mini .ctx-meter-track { height: 4px; border-width: 0; background: rgba(255, 255, 255, 0.1); }
-.ctx-meter--mini .ctx-meter-pct { font-size: 9.5px; }
-.ctx-meter--micro { width: 100%; }
-.ctx-meter--micro .ctx-meter-track { height: 3px; border-width: 0; background: rgba(255, 255, 255, 0.1); }
 
 /* Critical occupancy pulses, like the bar above the hero on the map. */
 .ctx-meter.ctx-level-critical .ctx-meter-fill,

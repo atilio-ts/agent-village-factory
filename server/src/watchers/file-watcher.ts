@@ -47,8 +47,6 @@ export class FileWatcher {
     }, intervalMs);
 
     if (this.claudeDirs.length === 0) {
-      // Per-provider diagnostic only. If *both* providers end up empty, the
-      // bootstrap in index.ts prints a single aggregated warning.
       console.log('[ClaudeProvider] no session storage yet — waiting for Claude');
     } else {
       console.log(`[ClaudeProvider] watching ${this.claudeDirs.length} config dir(s) every ${intervalMs}ms:`);

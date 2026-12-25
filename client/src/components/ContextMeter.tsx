@@ -3,8 +3,6 @@ import './ContextMeter.css';
 
 interface ContextMeterProps {
   context: ContextUsage | undefined;
-  /** `full` (Detail Panel), `mini` (Party Bar row), `micro` (bar only, under an icon). */
-  size?: 'full' | 'mini' | 'micro';
 }
 
 /**
@@ -12,7 +10,7 @@ interface ContextMeterProps {
  * when the window is unknown, so panels don't need to guard for it. The color
  * ramp (green → amber → orange → red) matches the Phaser bar above each hero.
  */
-export function ContextMeter({ context, size = 'full' }: ContextMeterProps) {
+export function ContextMeter({ context }: ContextMeterProps) {
   const pct = contextPct(context);
   if (pct === null || context === undefined) return null;
   const level = contextLevel(pct);
@@ -22,7 +20,7 @@ export function ContextMeter({ context, size = 'full' }: ContextMeterProps) {
   const title = `${formatTokens(context.used)} / ${formatTokens(context.window ?? 0)} tokens (${rounded}%)`;
   return (
     <span
-      className={`ctx-meter ctx-meter--${size} ctx-level-${level}`}
+      className={`ctx-meter ctx-level-${level}`}
       title={title}
       role="meter"
       aria-valuemin={0}
@@ -33,7 +31,7 @@ export function ContextMeter({ context, size = 'full' }: ContextMeterProps) {
       <span className="ctx-meter-track">
         <span className="ctx-meter-fill" style={{ width: `${width}%`, background: color }} />
       </span>
-      {size !== 'micro' && <span className="ctx-meter-pct" style={{ color }}>{rounded}%</span>}
+      <span className="ctx-meter-pct" style={{ color }}>{rounded}%</span>
     </span>
   );
 }

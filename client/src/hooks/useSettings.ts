@@ -1,18 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-/**
- * App-wide user settings, persisted to localStorage. Versioned so we can grow
- * the shape over time without breaking existing installs — `parseSettings`
- * always falls back to defaults for any field it can't read, and bumps to the
- * current `SCHEMA_VERSION`. Kept deliberately tiny (a handful of booleans + one
- * number) so the stored blob stays well under a kilobyte.
- *
- * Notifications are the first consumer (see step 2): the client watches agent
- * state transitions and, gated by these flags, raises a desktop notification
- * and/or plays a sound. `notify*` are per-category toggles for the four
- * user-facing states; `waiting` is the important one ("turn finished, your
- * move"), the others are opt-in.
- */
+/** App-wide user settings persisted to localStorage; `parseSettings` falls back to defaults for any field it can't read. */
 export interface AppSettings {
   /** Master switch for desktop (Web Notification API) notifications. */
   notificationsEnabled: boolean;
@@ -31,7 +19,7 @@ export interface AppSettings {
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  notificationsEnabled: false, // opt-in: also needs browser permission (step 2)
+  notificationsEnabled: false, // opt-in: also needs browser permission
   inAppToasts: true,           // on by default — reliable everywhere, no permission
   soundEnabled: true,
   volume: 0.5,

@@ -6,7 +6,7 @@
 export interface AssetCategorySummary {
   /** Stable id used by callers that want to style categories differently. */
   id: 'hero' | 'village' | 'other';
-  /** Human-readable label for the boot screen / editor banner. */
+  /** Human-readable label for the boot screen. */
   label: string;
   count: number;
 }

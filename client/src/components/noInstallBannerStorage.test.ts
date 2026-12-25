@@ -16,22 +16,11 @@ if (typeof globalThis.localStorage === 'undefined') {
   Object.defineProperty(globalThis, 'localStorage', { value: shim, configurable: true });
 }
 
-import {
-  OLD_DISMISS_KEY,
-  NEW_DISMISS_KEY,
-  isDismissed,
-  setDismissed,
-  resetDismissal,
-} from './noInstallBannerStorage';
-
-function clearKeys() {
-  try { localStorage.removeItem(OLD_DISMISS_KEY); } catch {}
-  try { localStorage.removeItem(NEW_DISMISS_KEY); } catch {}
-}
+import { DISMISS_KEY, isDismissed, setDismissed, resetDismissal } from './noInstallBannerStorage';
 
 describe('noInstallBannerStorage', () => {
   beforeEach(() => {
-    clearKeys();
+    localStorage.removeItem(DISMISS_KEY);
   });
 
   it('returns false when nothing stored', () => {
@@ -43,26 +32,9 @@ describe('noInstallBannerStorage', () => {
     expect(isDismissed()).toBe(true);
   });
 
-  it('migrates old Claude-specific key to new key on first read', () => {
-    localStorage.setItem(OLD_DISMISS_KEY, '1');
-    expect(isDismissed()).toBe(true);
-    expect(localStorage.getItem(NEW_DISMISS_KEY)).toBe('1');
-    expect(localStorage.getItem(OLD_DISMISS_KEY)).toBe(null);
-  });
-
-  it('prefers new key over old key when both exist', () => {
-    localStorage.setItem(NEW_DISMISS_KEY, '1');
-    localStorage.setItem(OLD_DISMISS_KEY, '1');
-    expect(isDismissed()).toBe(true);
-    // old key cleaned up regardless
-    expect(localStorage.getItem(OLD_DISMISS_KEY)).toBe(null);
-  });
-
-  it('resetDismissal clears both keys', () => {
-    localStorage.setItem(NEW_DISMISS_KEY, '1');
-    localStorage.setItem(OLD_DISMISS_KEY, '1');
+  it('resetDismissal clears the key', () => {
+    setDismissed();
     resetDismissal();
-    expect(localStorage.getItem(NEW_DISMISS_KEY)).toBe(null);
-    expect(localStorage.getItem(OLD_DISMISS_KEY)).toBe(null);
+    expect(isDismissed()).toBe(false);
   });
 });
