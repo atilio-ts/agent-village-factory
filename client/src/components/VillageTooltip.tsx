@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { eventBridge } from '../game/EventBridge';
 import type { TooltipAnchor } from '../game/tooltipAnchor';
 import {
-  CONTEXT_LEVEL_COLOR, HERO_LABEL_COLOR, agentLabel, contextLevel, contextPct, modelBadge, skillShortName,
+  CONTEXT_LEVEL_COLOR, HERO_LABEL_COLOR, agentLabel, contextLevel, contextPct, skillShortName,
   type AgentState,
 } from '../types/agent';
 import './VillageTooltip.css';
@@ -19,33 +19,51 @@ function clip(text: string, max: number): string {
   return single.length > max ? `${single.slice(0, max - 1)}…` : single;
 }
 
+/** Compact token count: 950, 45k, 1.2M. */
+export function shortTokens(n: number): string {
+  if (n >= 999_500) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${Math.round(n / 1_000)}k`;
+  return String(Math.round(n));
+}
+
+/** Time elapsed since `start`: 42s, 7m, 1h 5m. */
+export function elapsed(start: number, now: number): string {
+  const secs = Math.max(0, Math.floor((now - start) / 1000));
+  if (secs < 60) return `${secs}s`;
+  const mins = Math.floor(secs / 60);
+  return mins < 60 ? `${mins}m` : `${Math.floor(mins / 60)}h ${mins % 60}m`;
+}
+
 export interface TooltipContent {
   name: string;
   color: string;
   role: string | null;
-  model: { short: string; color: string } | null;
   task: string | null;
   tool: string;
-  context: { pct: number; color: string } | null;
+  usage: { tokens: string; context: { pct: number; color: string } | null } | null;
   skill: string | null;
 }
 
-export function tooltipContent(agent: AgentState, agents: readonly AgentState[] = []): TooltipContent {
+export function tooltipContent(agent: AgentState, agents: readonly AgentState[] = [], now = Date.now()): TooltipContent {
   const name = agent.currentFile?.split('/').pop();
   const file = name === undefined ? undefined : clip(name, LABEL_MAX);
   const detail = file ?? (agent.currentCommand !== undefined ? clip(agent.currentCommand, TOOL_MAX) : undefined);
   const state = agent.status === 'active' ? agent.currentActivity : agent.status;
   const pct = contextPct(agent.context);
-  const badge = modelBadge(agent.model);
+  const t = agent.tokenUsage;
+  const tokens = t.input + t.output + t.cacheRead + t.cacheWrite;
+  const line = agent.status === 'active' && agent.permission !== undefined ? `needs permission · ${clip(agent.permission.message, TOOL_MAX)}`
+    : detail !== undefined && agent.status === 'active' ? `${state} · ${detail}` : state;
   return {
     name: clip(agentLabel(agent, agents), NAME_MAX),
     color: HERO_LABEL_COLOR[agent.heroColor],
     role: agent.subagentType === undefined ? null : clip(agent.subagentType, LABEL_MAX),
-    model: badge === null ? null : { short: badge.short, color: badge.color },
     task: agent.currentTask ? clip(agent.currentTask, TASK_MAX) : null,
-    tool: agent.status === 'active' && agent.permission !== undefined ? `needs permission · ${clip(agent.permission.message, TOOL_MAX)}`
-      : detail !== undefined && agent.status === 'active' ? `${state} · ${detail}` : state,
-    context: pct === null ? null : { pct: Math.round(pct), color: CONTEXT_LEVEL_COLOR[contextLevel(pct)] },
+    tool: agent.turnStart === undefined ? line : `${line} · ${elapsed(agent.turnStart, now)}`,
+    usage: tokens === 0 && pct === null ? null : {
+      tokens: `${shortTokens(tokens)} tok`,
+      context: pct === null ? null : { pct: Math.round(pct), color: CONTEXT_LEVEL_COLOR[contextLevel(pct)] },
+    },
     skill: agent.activeSkill ? skillShortName(agent.activeSkill) : null,
   };
 }
@@ -66,7 +84,7 @@ function place(el: HTMLDivElement, a: TooltipAnchor): void {
   el.style.top = `${Math.round(y)}px`;
 }
 
-/** Task, tool and context of the hero under the mouse, or of the selected one. */
+/** Name, task, state, skill and usage of the hero under the mouse, or of the selected one. */
 export function VillageTooltip({ agents }: { agents: AgentState[] }) {
   // Only the target id goes through React; a walking hero moves the box directly, without re-rendering.
   const [targetId, setTargetId] = useState<string | null>(null);
@@ -84,25 +102,32 @@ export function VillageTooltip({ agents }: { agents: AgentState[] }) {
   }, []);
 
   const agent = targetId === null ? undefined : agents.find((a) => a.id === targetId);
+  const visible = agent !== undefined;
+  // The elapsed time ticks in React only while the box is shown; the Phaser loop stays asleep.
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!visible) return;
+    const id = setInterval(() => setTick((n) => n + 1), 1000);
+    return () => clearInterval(id);
+  }, [visible]);
   useLayoutEffect(() => {
     if (boxRef.current !== null && anchorRef.current !== null) place(boxRef.current, anchorRef.current);
   });
   if (agent === undefined) return null;
-  const c = tooltipContent(agent, agents);
+  const c = tooltipContent(agent, agents, Date.now());
   return (
     <div ref={boxRef} className="village-tooltip">
-      <div className="village-tooltip-head">
+      <div>
         <span className="village-tooltip-name" style={{ color: c.color }}>{c.name}</span>
-        {c.model !== null && <span className="village-tooltip-model" style={{ color: c.model.color }}>{c.model.short}</span>}
+        {c.role !== null && <span className="village-tooltip-role"> ({c.role})</span>}
       </div>
-      {c.role !== null && <div className="village-tooltip-role">{c.role}</div>}
       {c.task !== null && <div className="village-tooltip-task">{c.task}</div>}
       <div className="village-tooltip-tool">{c.tool}</div>
       {c.skill !== null && <div className="village-tooltip-skill">✦ {c.skill}</div>}
-      {c.context !== null && (
-        <div className="village-tooltip-context">
-          <div className="village-tooltip-bar"><div style={{ width: `${Math.min(100, c.context.pct)}%`, background: c.context.color }} /></div>
-          <span style={{ color: c.context.color }}>{c.context.pct}%</span>
+      {c.usage !== null && (
+        <div className="village-tooltip-usage">
+          {c.usage.tokens}
+          {c.usage.context !== null && <> · <span style={{ color: c.usage.context.color }}>ctx {c.usage.context.pct}%</span></>}
         </div>
       )}
     </div>

@@ -15,22 +15,9 @@
   z-index: 30;
 }
 
-.village-tooltip-head {
-  display: flex;
-  gap: 6px;
-  align-items: baseline;
-}
-
 .village-tooltip-name {
   font-weight: bold;
   font-size: 12px;
-}
-
-.village-tooltip-model {
-  font-size: 10px;
-  font-weight: bold;
-  flex-shrink: 0;
-  overflow-wrap: normal;
 }
 
 .village-tooltip-role,
@@ -43,19 +30,7 @@
   font-style: italic;
 }
 
-.village-tooltip-context {
-  display: flex;
-  gap: 6px;
-  align-items: center;
+.village-tooltip-usage {
   margin-top: 2px;
-}
-
-.village-tooltip-bar {
-  flex: 1;
-  height: 4px;
-  background: rgba(0, 0, 0, 0.6);
-}
-
-.village-tooltip-bar > div {
-  height: 100%;
+  color: #8ea0b4;
 }

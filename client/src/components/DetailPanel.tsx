@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import {
-  HERO_LABEL_COLOR, modelBadge, displayActivity, formatTokens, isSubagentAgent, sessionLabel, skillShortName,
-  type AgentState, type ContextUsage,
+  HERO_LABEL_COLOR, modelBadge, displayActivity, formatTokens, isSubagentAgent, sessionLabel,
+  type AgentState,
 } from '../types/agent';
 import { HeroAvatar } from './HeroAvatar';
 import { ContextMeter } from './ContextMeter';
@@ -19,23 +19,6 @@ interface DetailPanelProps {
 }
 
 const LIVE_STATUSES = new Set<AgentState['status']>(['active', 'waiting', 'idle']);
-
-function formatDuration(startMs: number): string {
-  const elapsed = Math.floor((Date.now() - startMs) / 1000);
-  const mins = Math.floor(elapsed / 60);
-  const secs = elapsed % 60;
-  return `${mins}m ${secs}s`;
-}
-
-/** One line explaining where the context window figure comes from. */
-function windowSourceNote(c: ContextUsage): string {
-  switch (c.windowSource) {
-    case 'reported': return 'Window reported by the CLI.';
-    case 'configured': return 'Window from your settings ([1m] model) or AGENT_QUEST_CLAUDE_CONTEXT_WINDOW.';
-    case 'inferred': return 'Window inferred from usage: more than 200k tokens in use means the 1M window.';
-    case 'default': return 'Default 200k window assumed — set AGENT_QUEST_CLAUDE_CONTEXT_WINDOW if yours differs.';
-  }
-}
 
 function PathValue({ path, cwd, className }: { path: string; cwd: string; className?: string }) {
   if (!isPath(path)) {
@@ -55,13 +38,6 @@ function PathValue({ path, cwd, className }: { path: string; cwd: string; classN
 }
 
 export function DetailPanel({ agent, agents, onClose, onSelectAgent }: DetailPanelProps) {
-  // Tick every second so duration-derived values refresh between server pushes.
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    const id = setInterval(() => setTick((n) => n + 1), 1000);
-    return () => clearInterval(id);
-  }, []);
-
   const isLive = agent.status === 'active' || agent.status === 'waiting';
   const currentFile = isLive ? agent.currentFile : undefined;
   const currentCommand = isLive ? agent.currentCommand : undefined;
@@ -69,8 +45,8 @@ export function DetailPanel({ agent, agents, onClose, onSelectAgent }: DetailPan
 
   const children = agents.filter((a) => a.parentId === agent.id && isSubagentAgent(a));
   const parent = agent.parentId !== undefined ? agents.find((a) => a.id === agent.parentId) : undefined;
-  const skills = agent.skills ?? [];
-  const plugins = agent.plugins ?? [];
+  const manyProfiles = new Set(agents.map((a) => a.configDir)).size > 1;
+  const t = agent.tokenUsage;
 
   // Last-message overflow detection: the panel itself never grows — when the
   // rendered markdown exceeds the collapsed CSS height we reveal a button
@@ -103,13 +79,11 @@ export function DetailPanel({ agent, agents, onClose, onSelectAgent }: DetailPan
         <div className="detail-topbar-body">
           <div className="detail-name-row">
             <span className="detail-name" style={{ color: HERO_LABEL_COLOR[agent.heroColor] }}>{agent.name}</span>
-            {isSubagentAgent(agent) && <span className="detail-sub-badge" title={agent.subagentType ?? 'subagent'}>SUBAGENT</span>}
           </div>
-          <div className="detail-class">
-            {isSubagentAgent(agent)
-              ? <>{'⚔'} {agent.subagentType ?? 'subagent'} <span className="detail-class-muted">· {agent.heroClass}</span></>
-              : sessionLabel(agent, agents) ?? agent.heroClass}
-          </div>
+          {(() => {
+            const role = isSubagentAgent(agent) ? agent.subagentType : sessionLabel(agent, agents);
+            return role === undefined ? null : <div className="detail-class">{role}</div>;
+          })()}
         </div>
         <button className="detail-close" onClick={onClose} aria-label="Close panel">✕</button>
       </div>
@@ -121,18 +95,20 @@ export function DetailPanel({ agent, agents, onClose, onSelectAgent }: DetailPan
             <span className="detail-label">State</span>
             <span className={`detail-value detail-state status-${agent.status}`}>{displayActivity(agent)}</span>
           </div>
-          <div className="detail-row">
-            <span className="detail-label">Session</span>
-            <span className="detail-value detail-value--num">{formatDuration(agent.sessionStart)}</span>
-          </div>
-          <div className="detail-row">
-            <span className="detail-label">Tool Calls</span>
-            <span className="detail-value detail-value--num">{agent.toolCalls.length}</span>
-          </div>
-          <div className="detail-row">
-            <span className="detail-label">Profile</span>
-            <span className="detail-value">{configDirLabel(agent.configDir)}</span>
-          </div>
+          {(currentFile ?? currentCommand) !== undefined && (
+            <div className="detail-row">
+              <span className="detail-label">Now</span>
+              {currentFile !== undefined
+                ? <PathValue path={currentFile} cwd={agent.cwd} className="detail-value detail-value--path" />
+                : <span className="detail-value detail-value--path">{currentCommand}</span>}
+            </div>
+          )}
+          {manyProfiles && (
+            <div className="detail-row">
+              <span className="detail-label">Profile</span>
+              <span className="detail-value">{configDirLabel(agent.configDir)}</span>
+            </div>
+          )}
           {(() => {
             const badge = modelBadge(agent.model);
             if (badge === null) return null;
@@ -157,6 +133,16 @@ export function DetailPanel({ agent, agents, onClose, onSelectAgent }: DetailPan
           })()}
         </div>
 
+        <div className="detail-section">
+          <div className="detail-section-title">Tokens</div>
+          {([['Input', t.input], ['Output', t.output], ['Cache', t.cacheRead + t.cacheWrite], ['Total', t.input + t.output + t.cacheRead + t.cacheWrite]] as const).map(([label, n]) => (
+            <div key={label} className="detail-row">
+              <span className="detail-label">{label}</span>
+              <span className="detail-value detail-value--num">{formatTokens(n)}</span>
+            </div>
+          ))}
+        </div>
+
         {agent.context !== undefined && (
           <div className="detail-section">
             <div className="detail-section-title">Context</div>
@@ -168,85 +154,23 @@ export function DetailPanel({ agent, agents, onClose, onSelectAgent }: DetailPan
                 {agent.context.window !== null && <span className="detail-value-suffix">/ {formatTokens(agent.context.window)}</span>}
               </span>
             </div>
-            <div className="detail-row">
-              <span className="detail-label">Peak</span>
-              <span className="detail-value detail-value--num">{formatTokens(agent.context.peak)}</span>
-            </div>
-            <div className="detail-row">
-              <span className="detail-label">Compactions</span>
-              <span className={`detail-value detail-value--num ${agent.context.compactions > 0 ? 'detail-value--warn' : ''}`}>{agent.context.compactions}</span>
-            </div>
-            <div className="detail-note">{windowSourceNote(agent.context)}</div>
-          </div>
-        )}
-
-        {(agent.activeSkill !== undefined || skills.length > 0 || plugins.length > 0) && (
-          <div className="detail-section">
-            <div className="detail-section-title">Skills &amp; Plugins</div>
-            {agent.activeSkill !== undefined && (
+            {agent.context.compactions > 0 && (
               <div className="detail-row">
-                <span className="detail-label">Active skill</span>
-                <span className="detail-skill-pill" title={agent.activeSkill}>{'✦'} {skillShortName(agent.activeSkill)}</span>
+                <span className="detail-label">Compactions</span>
+                <span className="detail-value detail-value--num detail-value--warn">{agent.context.compactions}</span>
               </div>
-            )}
-            {skills.length > 0 && (
-              <ul className="detail-usage-list">
-                {skills.map((s) => (
-                  <li key={s.name} className="detail-usage-row" title={s.name}>
-                    <span className="detail-usage-name">
-                      {'✦'} {skillShortName(s.name)}
-                      {s.plugin !== undefined && <span className="detail-usage-tag">{s.plugin}</span>}
-                    </span>
-                    <span className="detail-usage-stat">
-                      {s.loads}× · ~{formatTokens(s.loadTokens)} tok
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {plugins.length > 0 && (
-              <ul className="detail-usage-list">
-                {plugins.map((p) => (
-                  <li key={`${p.kind}:${p.name}`} className="detail-usage-row" title={`${p.kind}: ${p.name}`}>
-                    <span className="detail-usage-name">
-                      {'⚙'} {p.name}
-                      <span className="detail-usage-tag">{p.kind}</span>
-                    </span>
-                    <span className="detail-usage-stat">
-                      {p.calls} call{p.calls === 1 ? '' : 's'} · ~{formatTokens(p.resultTokens)} tok
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {skills.length === 0 && plugins.length === 0 && agent.activeSkill === undefined && (
-              <div className="detail-note">No skills or plugins used yet.</div>
             )}
           </div>
         )}
 
         {children.length > 0 && (() => {
           const live = children.filter((c) => LIVE_STATUSES.has(c.status)).length;
-          const processed = children.reduce((sum, c) => sum + (c.context?.peak ?? 0), 0);
-          const returned = children.reduce((sum, c) => sum + (c.returnedTokens ?? 0), 0);
           return (
             <div className="detail-section">
               <div className="detail-section-title">Delegation</div>
               <div className="detail-row">
                 <span className="detail-label">Subagents</span>
                 <span className="detail-value detail-value--num">{live} live <span className="detail-value-suffix">/ {children.length}</span></span>
-              </div>
-              <div className="detail-row">
-                <span className="detail-label">Processed by them</span>
-                <span className="detail-value detail-value--num">~{formatTokens(processed)} tok</span>
-              </div>
-              <div className="detail-row">
-                <span className="detail-label">Returned here</span>
-                <span className="detail-value detail-value--num">~{formatTokens(returned)} tok</span>
-              </div>
-              <div className="detail-row">
-                <span className="detail-label">Kept out of this context</span>
-                <span className="detail-value detail-value--num detail-value--good">~{formatTokens(Math.max(0, processed - returned))} tok</span>
               </div>
               <ul className="detail-usage-list">
                 {children.map((c) => (
@@ -262,43 +186,15 @@ export function DetailPanel({ agent, agents, onClose, onSelectAgent }: DetailPan
           );
         })()}
 
-        {isSubagentAgent(agent) && (parent !== undefined || agent.returnedTokens !== undefined) && (
+        {isSubagentAgent(agent) && parent !== undefined && (
           <div className="detail-section">
             <div className="detail-section-title">Parent</div>
-            {parent !== undefined && (
-              <div className="detail-row">
-                <span className="detail-label">Spawned by</span>
-                <button type="button" className="detail-link-btn" onClick={() => onSelectAgent(parent.id)} style={{ color: HERO_LABEL_COLOR[parent.heroColor] }}>
-                  {parent.name}
-                </button>
-              </div>
-            )}
-            {agent.context !== undefined && (
-              <div className="detail-row">
-                <span className="detail-label">Own context peak</span>
-                <span className="detail-value detail-value--num">~{formatTokens(agent.context.peak)} tok</span>
-              </div>
-            )}
-            {agent.returnedTokens !== undefined && (
-              <div className="detail-row">
-                <span className="detail-label">Returned to parent</span>
-                <span className="detail-value detail-value--num">~{formatTokens(agent.returnedTokens)} tok</span>
-              </div>
-            )}
-          </div>
-        )}
-
-        {currentFile !== undefined && (
-          <div className="detail-section">
-            <div className="detail-section-title">Current File</div>
-            <PathValue path={currentFile} cwd={agent.cwd} className="detail-value detail-value--path" />
-          </div>
-        )}
-
-        {currentCommand !== undefined && (
-          <div className="detail-section">
-            <div className="detail-section-title">Current Command</div>
-            <div className="detail-value detail-value--path">{currentCommand}</div>
+            <div className="detail-row">
+              <span className="detail-label">Spawned by</span>
+              <button type="button" className="detail-link-btn" onClick={() => onSelectAgent(parent.id)} style={{ color: HERO_LABEL_COLOR[parent.heroColor] }}>
+                {parent.name}
+              </button>
+            </div>
           </div>
         )}
 
@@ -338,7 +234,7 @@ export function DetailPanel({ agent, agents, onClose, onSelectAgent }: DetailPan
           </div>
         )}
 
-        {agent.errors.length > 0 && (
+        {agent.errorLevel !== undefined && agent.errors.length > 0 && (
           <div className="detail-section detail-section--errors">
             <div className="detail-section-title">Errors ({agent.errors.length})</div>
             {agent.errors.slice(-3).map((e, i) => (

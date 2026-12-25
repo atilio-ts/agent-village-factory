@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import { tooltipContent } from './VillageTooltip';
+import { elapsed, shortTokens, tooltipContent } from './VillageTooltip';
 import type { AgentState } from '../types/agent';
 
 const agent = (over: Partial<AgentState>): AgentState => ({
   id: 's', name: 'village', heroClass: 'warrior', heroColor: 'blue', status: 'active', currentActivity: 'editing',
-  lastEvent: 0, source: 'claude', ...over,
+  lastEvent: 0, source: 'claude', tokenUsage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, ...over,
 } as AgentState);
 
 describe('tooltipContent', () => {
@@ -23,8 +23,64 @@ describe('tooltipContent', () => {
   });
 
   test('context shows a rounded percentage only when the window is known', () => {
-    expect(tooltipContent(agent({ context: { used: 50_500, window: 200_000 } as AgentState['context'] })).context?.pct).toBe(25);
-    expect(tooltipContent(agent({})).context).toBeNull();
+    expect(tooltipContent(agent({ context: { used: 50_500, window: 200_000 } as AgentState['context'] })).usage?.context?.pct).toBe(25);
+    expect(tooltipContent(agent({})).usage).toBeNull();
+  });
+
+  test('usage sums every token kind and never shows a cost', () => {
+    const usage = tooltipContent(agent({
+      tokenUsage: { input: 1_000, output: 4_000, cacheRead: 38_000, cacheWrite: 2_000 }, cost: 3.5,
+      context: { used: 124_000, window: 200_000 } as AgentState['context'],
+    })).usage;
+    expect(usage?.tokens).toBe('45k tok');
+    expect(usage?.context?.pct).toBe(62);
+    expect(JSON.stringify(usage)).not.toContain('$');
+  });
+
+  test('role sits apart from the name and the model is gone', () => {
+    const c = tooltipContent(agent({ name: 'tester', isSubagent: true, subagentType: 'tester', model: 'claude-opus-4-7' }));
+    expect(c.role).toBe('tester');
+    expect(JSON.stringify(c)).not.toContain('OPUS');
+  });
+});
+
+describe('turn time', () => {
+  const t0 = 1_000_000;
+
+  test('follows the tool line, minutes since the last prompt', () => {
+    const c = tooltipContent(agent({ currentFile: '/a/App.tsx', turnStart: t0 }), [], t0 + 7 * 60_000 + 30_000);
+    expect(c.tool).toBe('editing · App.tsx · 7m');
+  });
+
+  test('also follows a pending permission', () => {
+    const c = tooltipContent(agent({ turnStart: t0, permission: { since: t0, message: 'use Bash' } }), [], t0 + 42_000);
+    expect(c.tool).toBe('needs permission · use Bash · 42s');
+  });
+
+  test('is dropped once the agent rests', () => {
+    expect(tooltipContent(agent({ status: 'idle', turnStart: t0 }), [], t0 + 185 * 60_000).tool).toBe('idle');
+    expect(tooltipContent(agent({ status: 'waiting', turnStart: t0 }), [], t0 + 12 * 60_000).tool).toBe('waiting');
+    expect(tooltipContent(agent({ status: 'completed', turnStart: t0 }), [], t0 + 60_000).tool).toBe('completed');
+    expect(tooltipContent(agent({ status: 'error', turnStart: t0 }), [], t0 + 60_000).tool).toBe('error');
+  });
+
+  test('is left out before the first prompt', () => {
+    expect(tooltipContent(agent({}), [], t0).tool).toBe('editing');
+  });
+
+  test('formats seconds, minutes and hours and never goes negative', () => {
+    expect(elapsed(t0, t0 - 5_000)).toBe('0s');
+    expect(elapsed(t0, t0 + 59_000)).toBe('59s');
+    expect(elapsed(t0, t0 + 65 * 60_000)).toBe('1h 5m');
+  });
+});
+
+describe('shortTokens', () => {
+  test('rounds to whole thousands and switches to millions', () => {
+    expect(shortTokens(950)).toBe('950');
+    expect(shortTokens(45_400)).toBe('45k');
+    expect(shortTokens(999_600)).toBe('1.0M');
+    expect(shortTokens(1_234_000)).toBe('1.2M');
   });
 });
 
