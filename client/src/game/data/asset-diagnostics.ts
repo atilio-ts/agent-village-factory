@@ -5,7 +5,7 @@
 
 export interface AssetCategorySummary {
   /** Stable id used by callers that want to style categories differently. */
-  id: 'hero' | 'village' | 'ui' | 'other';
+  id: 'hero' | 'village' | 'other';
   /** Human-readable label for the boot screen / editor banner. */
   label: string;
   count: number;
@@ -35,21 +35,18 @@ function classify(path: string): AssetCategorySummary['id'] {
   const p = path.toLowerCase();
   if (p.includes('/troops/') || p.includes('/chars/') || p.endsWith('critters.png')) return 'hero';
   if (p.includes('/village16/')) return 'village';
-  if (p.endsWith('logo.png')) return 'ui';
   return 'other';
 }
 
 const CATEGORY_ORDER: AssetCategorySummary['id'][] = [
   'hero',
   'village',
-  'ui',
   'other',
 ];
 
 const CATEGORY_LABEL: Record<AssetCategorySummary['id'], string> = {
   hero: 'Characters',
   village: 'Village map and effects',
-  ui: 'Logo',
   other: 'Other',
 };
 

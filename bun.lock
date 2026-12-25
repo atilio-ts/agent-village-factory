@@ -3,13 +3,13 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "agent-quest",
+      "name": "agent-village-factory",
       "devDependencies": {
         "concurrently": "^9.2.1",
       },
     },
     "client": {
-      "name": "agent-quest-client",
+      "name": "agent-village-factory-client",
       "dependencies": {
         "phaser": "^4.3.0",
         "react": "^19.0.0",
@@ -26,7 +26,7 @@
       },
     },
     "server": {
-      "name": "agent-quest-server",
+      "name": "agent-village-factory-server",
       "dependencies": {
         "hono": "^4.7.0",
       },
@@ -222,9 +222,9 @@
 
     "@vitejs/plugin-react": ["@vitejs/plugin-react@4.7.0", "", { "dependencies": { "@babel/core": "^7.28.0", "@babel/plugin-transform-react-jsx-self": "^7.27.1", "@babel/plugin-transform-react-jsx-source": "^7.27.1", "@rolldown/pluginutils": "1.0.0-beta.27", "@types/babel__core": "^7.20.5", "react-refresh": "^0.17.0" }, "peerDependencies": { "vite": "^4.2.0 || ^5.0.0 || ^6.0.0 || ^7.0.0" } }, "sha512-gUu9hwfWvvEDBBmgtAowQCojwZmJ5mcLn3aufeCsitijs3+f2NsrPtlAWIR6OPiqljl96GVCUbLe0HyqIpVaoA=="],
 
-    "agent-quest-client": ["agent-quest-client@workspace:client"],
+    "agent-village-factory-client": ["agent-village-factory-client@workspace:client"],
 
-    "agent-quest-server": ["agent-quest-server@workspace:server"],
+    "agent-village-factory-server": ["agent-village-factory-server@workspace:server"],
 
     "ansi-regex": ["ansi-regex@5.0.1", "", {}, "sha512-quJQXlTSUGL2LH9SUXo8VwsY4soanhgo6LNSm84E1LBcE8s3O0wpdiRzyR9z/ZZJMlMWv37qOOb9pdJlMUEKFQ=="],
 

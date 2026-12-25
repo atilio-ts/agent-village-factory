@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# agentquest — local dashboard for Claude Code agents
+# agentvillage — local dashboard for Claude Code agents
 # macOS-first; relies on bash 3.2+, git, bun >= 1.1.
 set -euo pipefail
 
@@ -126,27 +126,27 @@ prompt_yn() {
 }
 
 # ------------------------------------------------------------------ banner
-# ASCII-art title shown by `agentquest start` and `bun start`. Picks the widest layout that fits
-# the terminal (one line ≥ 92 cols, two lines ≥ 46 cols, plain text otherwise).
-# Disable with AGENTQUEST_NO_BANNER=1.
+# ASCII-art title shown by `agentvillage start` and `bun start`. Picks the widest layout that fits
+# the terminal (one line ≥ 103 cols, two lines ≥ 57 cols, plain text otherwise).
+# Disable with AGENTVILLAGE_NO_BANNER=1.
 print_banner() {
-  [[ -n "${AGENTQUEST_NO_BANNER:-}" ]] && return 0
+  [[ -n "${AGENTVILLAGE_NO_BANNER:-}" ]] && return 0
 
   local cols="${COLUMNS:-}"
   if [[ -z "$cols" && -t 1 ]]; then cols="$(tput cols 2>/dev/null || true)"; fi
   [[ "$cols" =~ ^[0-9]+$ ]] || cols=80
 
   local -a rows
-  if (( cols >= 92 )); then
+  if (( cols >= 103 )); then
     rows=(
-      ' █████╗  ██████╗ ███████╗███╗   ██╗████████╗   ██████╗ ██╗   ██╗███████╗███████╗████████╗'
-      '██╔══██╗██╔════╝ ██╔════╝████╗  ██║╚══██╔══╝  ██╔═══██╗██║   ██║██╔════╝██╔════╝╚══██╔══╝'
-      '███████║██║  ███╗█████╗  ██╔██╗ ██║   ██║     ██║   ██║██║   ██║█████╗  ███████╗   ██║'
-      '██╔══██║██║   ██║██╔══╝  ██║╚██╗██║   ██║     ██║▄▄ ██║██║   ██║██╔══╝  ╚════██║   ██║'
-      '██║  ██║╚██████╔╝███████╗██║ ╚████║   ██║     ╚██████╔╝╚██████╔╝███████╗███████║   ██║'
-      '╚═╝  ╚═╝ ╚═════╝ ╚══════╝╚═╝  ╚═══╝   ╚═╝      ╚══▀▀═╝  ╚═════╝ ╚══════╝╚══════╝   ╚═╝'
+      ' █████╗  ██████╗ ███████╗███╗   ██╗████████╗  ██╗   ██╗██╗██╗     ██╗      █████╗  ██████╗ ███████╗'
+      '██╔══██╗██╔════╝ ██╔════╝████╗  ██║╚══██╔══╝  ██║   ██║██║██║     ██║     ██╔══██╗██╔════╝ ██╔════╝'
+      '███████║██║  ███╗█████╗  ██╔██╗ ██║   ██║     ██║   ██║██║██║     ██║     ███████║██║  ███╗█████╗'
+      '██╔══██║██║   ██║██╔══╝  ██║╚██╗██║   ██║     ╚██╗ ██╔╝██║██║     ██║     ██╔══██║██║   ██║██╔══╝'
+      '██║  ██║╚██████╔╝███████╗██║ ╚████║   ██║      ╚████╔╝ ██║███████╗███████╗██║  ██║╚██████╔╝███████╗'
+      '╚═╝  ╚═╝ ╚═════╝ ╚══════╝╚═╝  ╚═══╝   ╚═╝       ╚═══╝  ╚═╝╚══════╝╚══════╝╚═╝  ╚═╝ ╚═════╝ ╚══════╝'
     )
-  elif (( cols >= 46 )); then
+  elif (( cols >= 57 )); then
     rows=(
       ' █████╗  ██████╗ ███████╗███╗   ██╗████████╗'
       '██╔══██╗██╔════╝ ██╔════╝████╗  ██║╚══██╔══╝'
@@ -154,15 +154,15 @@ print_banner() {
       '██╔══██║██║   ██║██╔══╝  ██║╚██╗██║   ██║'
       '██║  ██║╚██████╔╝███████╗██║ ╚████║   ██║'
       '╚═╝  ╚═╝ ╚═════╝ ╚══════╝╚═╝  ╚═══╝   ╚═╝'
-      ' ██████╗ ██╗   ██╗███████╗███████╗████████╗'
-      '██╔═══██╗██║   ██║██╔════╝██╔════╝╚══██╔══╝'
-      '██║   ██║██║   ██║█████╗  ███████╗   ██║'
-      '██║▄▄ ██║██║   ██║██╔══╝  ╚════██║   ██║'
-      '╚██████╔╝╚██████╔╝███████╗███████║   ██║'
-      ' ╚══▀▀═╝  ╚═════╝ ╚══════╝╚══════╝   ╚═╝'
+      '██╗   ██╗██╗██╗     ██╗      █████╗  ██████╗ ███████╗'
+      '██║   ██║██║██║     ██║     ██╔══██╗██╔════╝ ██╔════╝'
+      '██║   ██║██║██║     ██║     ███████║██║  ███╗█████╗'
+      '╚██╗ ██╔╝██║██║     ██║     ██╔══██║██║   ██║██╔══╝'
+      ' ╚████╔╝ ██║███████╗███████╗██║  ██║╚██████╔╝███████╗'
+      '  ╚═══╝  ╚═╝╚══════╝╚══════╝╚═╝  ╚═╝ ╚═════╝ ╚══════╝'
     )
   else
-    rows=('⚔  AGENT QUEST  ⚔')
+    rows=('⚔  AGENT VILLAGE  ⚔')
   fi
 
   # Gold → amber gradient (xterm-256 colours), top to bottom.
@@ -185,17 +185,17 @@ print_banner() {
 # ------------------------------------------------------------------ sub-commands
 cmd_help() {
   cat <<USAGE
-agentquest — fantasy village dashboard for Claude Code agents
+agentvillage — fantasy village dashboard for Claude Code agents
 
 USAGE:
-  agentquest [start]           Start server + client, open browser
-  agentquest update            Pull upstream changes
-  agentquest --version, -v     Print version
-  agentquest --help,    -h     Print this help
+  agentvillage [start]           Start server + client, open browser
+  agentvillage update            Pull the latest changes from origin
+  agentvillage --version, -v     Print version
+  agentvillage --help,    -h     Print this help
 
 EQUIVALENT MANUAL COMMANDS (same behaviour, no CLI needed):
-  agentquest         →  bun start
-  agentquest update  →  git pull --ff-only && bun install
+  agentvillage         →  bun start
+  agentvillage update  →  git pull --ff-only && bun install
 
 REPO:  $REPO_ROOT
 USAGE
@@ -209,7 +209,7 @@ cmd_version() {
     c="$(cd "$REPO_ROOT" && git describe --always --dirty 2>/dev/null || true)"
     [[ -n "$c" ]] && commit=" ($c)"
   fi
-  printf 'agentquest v%s%s\n' "$v" "$commit"
+  printf 'agentvillage v%s%s\n' "$v" "$commit"
 }
 
 cmd_start() {
@@ -219,15 +219,15 @@ cmd_start() {
   check_claude_dirs
   ensure_deps
   open_browser_later
-  info "Starting Agent Quest (Ctrl+C to stop) ..."
+  info "Starting Agent Village Factory (Ctrl+C to stop) ..."
   cd "$REPO_ROOT"
   # Banner already shown above; `bun start` would print it again.
-  AGENTQUEST_NO_BANNER=1 exec bun start
+  AGENTVILLAGE_NO_BANNER=1 exec bun start
 }
 
 cmd_update() {
   cd "$REPO_ROOT"
-  info "Fetching upstream ..."
+  info "Fetching origin ..."
   if ! git fetch origin main --quiet 2>/dev/null; then
     err "Could not fetch from origin. Check your network connection and try again."
     exit 1
@@ -260,7 +260,7 @@ cmd_update() {
       echo "Update cancelled."
       exit 0
     fi
-    local stash_msg="agentquest-update-$(date +%s)"
+    local stash_msg="agentvillage-update-$(date +%s)"
     git stash push -u -m "$stash_msg" >/dev/null
     # If the user interrupts (Ctrl+C) between the stash and the pop, tell them
     # where their changes are. Cleared right after the successful pop below.

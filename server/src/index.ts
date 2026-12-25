@@ -304,7 +304,7 @@ const server = Bun.serve({
   },
 });
 
-console.log(`[Server] Agent Quest server running on http://localhost:${PORT}`);
+console.log(`[Server] Agent Village Factory server running on http://localhost:${PORT}`);
 console.log(`[Server] WebSocket endpoint: ws://localhost:${PORT}/ws`);
 console.log(`[Server] Health check: http://localhost:${PORT}/api/health`);
 

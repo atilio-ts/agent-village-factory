@@ -32,9 +32,6 @@ export class BootScene extends Phaser.Scene {
       else this.missingAssets.push(file.src);
     });
 
-    // Logo shown on the loading screen + reused by the React TopBar
-    this.load.image('logo', 'assets/logo.png');
-
     for (const [key, path] of Object.entries(STATIC_IMAGES)) this.load.image(key, path);
     for (const role of PERSON_ROLES) {
       this.load.spritesheet(charTextureKey(role), charSheetPath(role), { frameWidth: FRAME_W, frameHeight: FRAME_H });
@@ -104,15 +101,13 @@ export class BootScene extends Phaser.Scene {
     const cy = vh / 2;
     const hasMissing = this.missingAssets.length > 0;
 
-    // Logo is always rendered the same way — the missing-sprites state just
-    // changes the status line underneath and adds a single action button.
-    const logo = this.add.image(cx, cy - 40, 'logo').setOrigin(0.5);
-    const maxW = Math.min(vw * 0.5, 520);
-    const maxH = vh * 0.55;
-    const scale = Math.min(maxW / logo.width, maxH / logo.height);
-    logo.setScale(scale);
+    const title = addCrispText(this, cx, cy - 40, 'AGENT VILLAGE', {
+      fontSize: '36px',
+      color: '#c4a35a',
+      fontFamily: 'Georgia, serif',
+    }).setOrigin(0.5);
 
-    const statusY = logo.y + (logo.displayHeight * 0.5) + 30;
+    const statusY = title.y + (title.displayHeight * 0.5) + 30;
 
     if (hasMissing) {
       // Reveal the existing actionable error screen once it has been drawn.
@@ -129,7 +124,7 @@ export class BootScene extends Phaser.Scene {
         wordWrap: { width: Math.min(vw * 0.8, 640) },
       }).setOrigin(0.5);
 
-      // Per-category breakdown: characters, village or logo.
+      // Per-category breakdown: characters or village.
       const summaryLines = grouped.categories
         .map((c) => `  • ${c.label}: ${c.count}`)
         .join('\n');

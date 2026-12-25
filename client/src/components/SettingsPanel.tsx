@@ -86,7 +86,7 @@ export function SettingsPanel({ settings, onChange, onClose }: SettingsPanelProp
   const sendTestNotification = useCallback(() => {
     try {
       if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-        new Notification('Agent Village', { body: 'Notifications are working \u{1F514}', tag: 'agentquest:test' });
+        new Notification('Agent Village Factory', { body: 'Notifications are working \u{1F514}', tag: 'agentquest:test' });
       }
     } catch { /* ignore */ }
     if (settings.soundEnabled) playChime('waiting', settings.volume);

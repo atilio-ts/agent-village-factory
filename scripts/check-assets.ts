@@ -27,7 +27,7 @@ interface Expected {
 }
 
 function collectExpected(): Expected[] {
-  const out: Expected[] = [{ path: 'assets/logo.png', source: 'BootScene logo' }];
+  const out: Expected[] = [];
   for (const [key, path] of Object.entries(STATIC_IMAGES)) out.push({ path, source: `image:${key}` });
   for (const role of PERSON_ROLES) out.push({ path: charSheetPath(role), source: `char:${role}` });
   out.push({ path: CRITTER_SHEET.path, source: 'critters' }, { path: AURA.path, source: 'aura' });
