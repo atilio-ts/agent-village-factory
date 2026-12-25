@@ -105,8 +105,8 @@ function broadcastAgentEventSideEffects(event: ParsedEvent, agent: AgentState): 
     wsServer.broadcastActivityLog(event.sessionId, tc.name, detail, tc.timestamp);
   }
 
-  // Every failed tool result gets a row, whatever its error level.
-  if (event.toolError !== undefined && event.errorText !== undefined) {
+  // Every failed tool result gets a row, whatever its error level; user rejections are not failures.
+  if (event.toolError !== undefined && event.toolError !== 'user' && event.errorText) {
     wsServer.broadcastActivityLog(event.sessionId, 'Error', event.errorText, event.timestamp);
   }
 

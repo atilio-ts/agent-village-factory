@@ -647,6 +647,9 @@ describe('tool error classification', () => {
     ['Permission for this action was denied by the auto mode classifier', 'denied'],
     ['Exit code 1', 'minor'],
     ['Exit code 1\ncat: x: Permission denied', 'minor'],
+    ['Permission denied (publickey).', 'minor'],
+    ['Permission to use Bash has been denied.', 'denied'],
+    ['Permission to use Bash with command set -e\nls x has been denied.', 'denied'],
   ])('%s -> %s', (text, kind) => {
     expect(classifyToolError(text)).toBe(kind as ToolErrorKind);
   });

@@ -210,12 +210,12 @@ function toolResultText(content: JsonlToolResult['content']): string {
 const TOOL_ERROR_RANK: Record<ToolErrorKind, number> = { user: 0, hook: 1, minor: 2, denied: 3 };
 const ERROR_TEXT_MAX = 200;
 
-/** Claude Code's own denials start with "Permission"; a Bash stderr "Permission denied" does not. */
+/** Only Claude Code's own denial texts count; a stderr "Permission denied" stays minor. */
 export function classifyToolError(text: string): ToolErrorKind {
   const t = text.trimStart();
   if (t.startsWith("The user doesn't want to")) return 'user';
   if (t.startsWith('PreToolUse:')) return 'hook';
-  if (/^permission\b.*\bdenied/i.test(t)) return 'denied';
+  if (/^Permission (to use .+ has been denied|for this action was denied)/s.test(t)) return 'denied';
   return 'minor';
 }
 

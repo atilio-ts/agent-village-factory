@@ -93,12 +93,25 @@ describe('AgentStateManager', () => {
       expect(other.getAgent('sess-1')!.errorLevel).toBe('medium');
     });
 
-    test('a turn that ends on a failed tool is severe', () => {
-      const mgr = new AgentStateManager();
-      mgr.processEvent(makeEvent());
-      mgr.processEvent(fail('minor'));
-      mgr.processEvent(turnEnd());
-      expect(mgr.getAgent('sess-1')!.errorLevel).toBe('severe');
+    test('a turn that ends after one failure is medium, after two or a denial severe', () => {
+      const once = new AgentStateManager();
+      once.processEvent(makeEvent());
+      once.processEvent(fail('minor'));
+      once.processEvent(turnEnd());
+      expect(once.getAgent('sess-1')!.errorLevel).toBe('medium');
+
+      const twice = new AgentStateManager();
+      twice.processEvent(makeEvent());
+      twice.processEvent(fail('minor'));
+      twice.processEvent(fail('minor'));
+      twice.processEvent(turnEnd());
+      expect(twice.getAgent('sess-1')!.errorLevel).toBe('severe');
+
+      const denied = new AgentStateManager();
+      denied.processEvent(makeEvent());
+      denied.processEvent(fail('denied'));
+      denied.processEvent(turnEnd());
+      expect(denied.getAgent('sess-1')!.errorLevel).toBe('severe');
     });
 
     test('an API error is severe', () => {
@@ -116,12 +129,19 @@ describe('AgentStateManager', () => {
       expect(mgr.getAgent('sess-1')!.errorLevel).toBeUndefined();
     });
 
-    test('a turn that ends on a hook block is not severe', () => {
-      const mgr = new AgentStateManager();
-      mgr.processEvent(makeEvent());
-      mgr.processEvent(fail('hook'));
-      mgr.processEvent(turnEnd());
-      expect(mgr.getAgent('sess-1')!.errorLevel).toBeUndefined();
+    test('hook blocks do not count at turn end, real failures before them do', () => {
+      const hookOnly = new AgentStateManager();
+      hookOnly.processEvent(makeEvent());
+      hookOnly.processEvent(fail('hook'));
+      hookOnly.processEvent(turnEnd());
+      expect(hookOnly.getAgent('sess-1')!.errorLevel).toBeUndefined();
+
+      const mixed = new AgentStateManager();
+      mixed.processEvent(makeEvent());
+      mixed.processEvent(fail('minor'));
+      mixed.processEvent(fail('hook'));
+      mixed.processEvent(turnEnd());
+      expect(mixed.getAgent('sess-1')!.errorLevel).toBe('medium');
     });
 
     test('failures that share a line with a success do not add up', () => {
@@ -129,6 +149,7 @@ describe('AgentStateManager', () => {
       mgr.processEvent(makeEvent());
       for (let i = 0; i < 3; i++) mgr.processEvent(makeEvent({ ...fail('minor'), toolSuccesses: 1 }));
       expect(mgr.getAgent('sess-1')!.errorLevel).toBeUndefined();
+      // A failure that shares its line with a success does not count at turn end either.
       mgr.processEvent(turnEnd());
       expect(mgr.getAgent('sess-1')!.errorLevel).toBeUndefined();
     });

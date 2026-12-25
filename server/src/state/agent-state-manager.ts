@@ -24,6 +24,12 @@ function flagError(agent: AgentState, level: ErrorLevel, timestamp: number): voi
   agent.lastErrorAt = timestamp;
 }
 
+function resetFailures(t: AgentTelemetry): void {
+  t.failedTools = 0;
+  t.realFailures = 0;
+  t.deniedSinceSuccess = false;
+}
+
 function cwdBasename(cwd: string): string {
   const parts = cwd.split('/').filter((p) => p.length > 0);
   return parts[parts.length - 1] ?? cwd;
@@ -191,8 +197,10 @@ interface AgentTelemetry {
   pendingUserInput: Set<string>;
   /** Failed tool results since the last success, user rejections aside. */
   failedTools: number;
-  /** The latest failure was a PreToolUse hook block. */
-  lastFailWasHook: boolean;
+  /** Failures since the last success that were not PreToolUse hook blocks. */
+  realFailures: number;
+  /** A permission denial happened since the last success. */
+  deniedSinceSuccess: boolean;
 }
 
 /** Telemetry that arrived before the session's first real event. */
@@ -423,24 +431,27 @@ export class AgentStateManager {
 
   /**
    * Minor failures only reach the feed. Denials or REPEATED_TOOL_ERRORS in a row
-   * show on the map; an API error or a turn that ends on a failed tool (hook
-   * blocks aside) also alerts.
+   * show on the map. A turn that ends after one real failure is medium; after a
+   * denial or two real failures it is severe and alerts, like an API error.
    */
   private applyError(agent: AgentState, event: ParsedEvent): void {
     const t = this.telemetryFor(agent);
     if (event.toolError === 'user' || (event.toolSuccesses ?? 0) > 0) {
-      t.failedTools = 0;
+      resetFailures(t);
       if ((event.toolSuccesses ?? 0) > 0) this.clearError(agent, true);
     } else if (event.toolError !== undefined) {
       t.failedTools += 1;
-      t.lastFailWasHook = event.toolError === 'hook';
+      if (event.toolError !== 'hook') t.realFailures += 1;
+      if (event.toolError === 'denied') t.deniedSinceSuccess = true;
       if (t.failedTools >= REPEATED_TOOL_ERRORS) flagError(agent, 'medium', event.timestamp);
     }
     if (event.toolError === 'denied') flagError(agent, 'medium', event.timestamp);
-    if (event.apiError === true || (event.isTurnEnd === true && t.failedTools > 0 && !t.lastFailWasHook)) {
-      flagError(agent, 'severe', event.timestamp);
+    if (event.isTurnEnd === true && t.realFailures > 0) {
+      const severe = t.deniedSinceSuccess || t.realFailures >= 2;
+      flagError(agent, severe ? 'severe' : 'medium', event.timestamp);
     }
-    if (event.isTurnEnd === true) t.failedTools = 0;
+    if (event.apiError === true) flagError(agent, 'severe', event.timestamp);
+    if (event.isTurnEnd === true) resetFailures(t);
   }
 
   /** A severe error lasts until the user's next prompt, so the turn-end alert can still read it. */
@@ -456,7 +467,7 @@ export class AgentStateManager {
       agent.currentTask = event.currentTask;
     }
     if (event.isResumeHint !== true) {
-      this.telemetryFor(agent).failedTools = 0;
+      resetFailures(this.telemetryFor(agent));
       this.clearError(agent, false);
     }
     // A user prompt is real activity: bump lastEvent so the agent gets revived
@@ -707,7 +718,8 @@ export class AgentStateManager {
       compactionPending: false,
       pendingUserInput: new Set(),
       failedTools: 0,
-      lastFailWasHook: false,
+      realFailures: 0,
+      deniedSinceSuccess: false,
     });
     return agent;
   }
@@ -715,7 +727,7 @@ export class AgentStateManager {
   private telemetryFor(agent: AgentState): AgentTelemetry {
     let t = this.telemetry.get(agent.id);
     if (t === undefined) {
-      t = { toolUseIndex: new Map(), pendingSkillLoads: [], compactionPending: false, pendingUserInput: new Set(), failedTools: 0, lastFailWasHook: false };
+      t = { toolUseIndex: new Map(), pendingSkillLoads: [], compactionPending: false, pendingUserInput: new Set(), failedTools: 0, realFailures: 0, deniedSinceSuccess: false };
       this.telemetry.set(agent.id, t);
     }
     return t;
@@ -1014,7 +1026,7 @@ export class AgentStateManager {
     }
     if (event.skillLoad !== undefined && this.applySkillLoad(agent, event)) changed.add(agent);
     if ((event.toolResults?.length ?? 0) > 0) {
-      this.telemetryFor(agent).failedTools = 0;
+      resetFailures(this.telemetryFor(agent));
       if (this.clearError(agent, true)) changed.add(agent);
     }
     for (const result of event.toolResults ?? []) {
