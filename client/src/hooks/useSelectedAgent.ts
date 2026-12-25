@@ -1,4 +1,9 @@
 import { useState, useCallback } from 'react';
+import type { AgentState } from '../types/agent';
+
+/** True when the selected agent is gone from the list, e.g. the server dropped it. */
+export const isStaleSelection = (selectedId: string | null, agents: readonly AgentState[]): boolean =>
+  selectedId !== null && !agents.some((a) => a.id === selectedId);
 
 export interface SelectedAgentHook {
   selectedAgentId: string | null;

@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { PhaserGame } from './game/PhaserGame';
 import { useAgentState } from './hooks/useAgentState';
-import { useSelectedAgent } from './hooks/useSelectedAgent';
+import { isStaleSelection, useSelectedAgent } from './hooks/useSelectedAgent';
 import { eventBridge } from './game/EventBridge';
 import { TopBar } from './components/TopBar';
 import { PartyBar } from './components/PartyBar';
@@ -43,8 +43,8 @@ export default function App() {
 
   // The server can drop the selected agent; the feed and scene would stay filtered on it.
   useEffect(() => {
-    if (selectedAgentId !== null && selectedAgent === null) clearSelection();
-  }, [selectedAgentId, selectedAgent, clearSelection]);
+    if (isStaleSelection(selectedAgentId, agents)) clearSelection();
+  }, [selectedAgentId, agents, clearSelection]);
 
   const handleSelectAgent = useCallback((id: string | null) => {
     selectAgent(id);
