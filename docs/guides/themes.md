@@ -9,7 +9,7 @@ Under `client/public/assets/themes/village16/`:
 | File | What it is |
 |---|---|
 | `village.png` | The whole static map in one image: castle, forge, workshop, library, tower, market stall, plaza and tavern, plus forest, pond, fields and filler houses. 48×30 tiles (768×480 px). |
-| `chars/<role>.png` | One sheet per person role: `king`, `knight`, `carpenter`, `blacksmith`, `scribe`, `guard`, `herald`, `peasant`. |
+| `chars/<role>.png` | One sheet per person role: `king`, `carpenter`, `blacksmith`, `scribe`, `guard`, `herald`, `peasant`. |
 | `critters.png` | 16×16 critters, one row each in this order: chicken, bird, dog, owl, cat; two frames per row. |
 | `aura.png` | 24×32 glow shown while a skill is active. |
 | `quest.png`, `error.png`, `permission.png` | Markers over a character: waiting for input, recent error, pending permission prompt. |
@@ -19,7 +19,7 @@ Under `client/public/assets/themes/village16/`:
 ## Character sheets
 
 - Frames are 16×32, 14 columns per row (224 px wide).
-- Each color in `HERO_COLORS` gets a block of 4 rows: down, right, up, left. The king has a single block.
+- Each color in `HERO_COLORS` gets a block of 4 rows: down, right, up, left. Profession sheets hold the worker blocks (only the belt in the color) and then the session blocks (shirt and pants in the color), 16 blocks in all; the king has a single block.
 - Columns 0 to 3 are the walk cycle. Columns 4 to 13 are five two-frame actions on the front-facing row: read (4), hammer (6), saw (8), scroll (10), guard (12).
 - The frame math lives in `client/src/game/themes/village16.ts` (`charFrame`, `critterFrame`, `ACTION_COL`).
 

@@ -1,21 +1,32 @@
 import { describe, expect, test } from 'bun:test';
-import { actionFor, destinationFor, lookForAgent } from './roles';
+import { KING_LOOK, actionFor, destinationFor, lookForAgent } from './roles';
 
 const session = { id: 's1', isSubagent: false, heroColor: 'teal' as const };
+const agentSession = (agentSetting: string) => ({ ...session, agentSetting });
 const sub = (subagentType: string | undefined, depth = 1) =>
   ({ id: 'agent-x', isSubagent: true, depth, subagentType, heroColor: 'red' as const });
 
 describe('lookForAgent', () => {
-  test('a session is a knight in its project color', () => {
-    expect(lookForAgent(session)).toEqual({ kind: 'person', role: 'knight', color: 'teal' });
+  test('a session without an agent is a peasant in the full project color', () => {
+    expect(lookForAgent(session)).toEqual({ kind: 'person', role: 'peasant', color: 'teal', outfit: 'full' });
   });
 
-  test('a depth-1 subagent with a known role is a worker', () => {
-    expect(lookForAgent(sub('tester'))).toEqual({ kind: 'person', role: 'blacksmith', color: 'red' });
+  test('a session started with --agent takes that profession', () => {
+    expect(lookForAgent(agentSession('tester'))).toEqual({ kind: 'person', role: 'blacksmith', color: 'teal', outfit: 'full' });
+    expect(lookForAgent(agentSession('reviewer'))).toMatchObject({ role: 'scribe', outfit: 'full' });
+  });
+
+  test('a session never becomes a critter, whatever its agent', () => {
+    expect(lookForAgent(agentSession('Explore'))).toMatchObject({ kind: 'person', role: 'peasant' });
+    expect(lookForAgent(agentSession('constructor'))).toMatchObject({ kind: 'person', role: 'peasant' });
+  });
+
+  test('a depth-1 subagent with a known role is a worker with a trim of the color', () => {
+    expect(lookForAgent(sub('tester'))).toEqual({ kind: 'person', role: 'blacksmith', color: 'red', outfit: 'trim' });
   });
 
   test('a depth-1 subagent with an unknown custom role is a peasant', () => {
-    expect(lookForAgent(sub('rpo-test-executor'))).toEqual({ kind: 'person', role: 'peasant', color: 'red' });
+    expect(lookForAgent(sub('rpo-test-executor'))).toEqual({ kind: 'person', role: 'peasant', color: 'red', outfit: 'trim' });
   });
 
   test('generic and untyped subagents are critters', () => {
@@ -25,7 +36,7 @@ describe('lookForAgent', () => {
   });
 
   test('agent types named like built-in object properties fall back to the defaults', () => {
-    expect(lookForAgent(sub('constructor'))).toEqual({ kind: 'person', role: 'peasant', color: 'red' });
+    expect(lookForAgent(sub('constructor'))).toEqual({ kind: 'person', role: 'peasant', color: 'red', outfit: 'trim' });
     expect(lookForAgent(sub('toString', 2))).toEqual({ kind: 'critter', critter: 'chicken' });
   });
 
@@ -36,7 +47,8 @@ describe('lookForAgent', () => {
 });
 
 describe('destinationFor', () => {
-  const knight = lookForAgent(session);
+  const villager = lookForAgent(session);
+  const smithSession = lookForAgent(agentSession('tester'));
   const smith = lookForAgent(sub('tester'));
   const bird = lookForAgent(sub('Explore'));
 
@@ -47,12 +59,14 @@ describe('destinationFor', () => {
   });
 
   test('a waiting agent stands in the plaza', () => {
-    expect(destinationFor({ status: 'waiting', currentActivity: 'idle' }, knight, undefined)).toEqual({ building: 'plaza', inside: false });
+    expect(destinationFor({ status: 'waiting', currentActivity: 'idle' }, villager, undefined)).toEqual({ building: 'plaza', inside: false });
   });
 
   test('working agents go to their tool, trade or parent', () => {
-    expect(destinationFor({ status: 'active', currentActivity: 'reading' }, knight, undefined).building).toBe('library');
-    expect(destinationFor({ status: 'active', currentActivity: 'idle' }, knight, undefined).building).toBe('castle');
+    expect(destinationFor({ status: 'active', currentActivity: 'reading' }, villager, undefined).building).toBe('library');
+    expect(destinationFor({ status: 'active', currentActivity: 'idle' }, villager, undefined).building).toBe('castle');
+    expect(destinationFor({ status: 'active', currentActivity: 'reading' }, smithSession, undefined).building).toBe('library');
+    expect(destinationFor({ status: 'active', currentActivity: 'thinking' }, smithSession, undefined).building).toBe('castle');
     expect(destinationFor({ status: 'active', currentActivity: 'reading' }, smith, undefined).building).toBe('forge');
     expect(destinationFor({ status: 'active', currentActivity: 'reading' }, bird, 'stall').building).toBe('stall');
     expect(destinationFor({ status: 'active', currentActivity: 'reading' }, bird, undefined).building).toBe('library');
@@ -66,17 +80,16 @@ describe('destinationFor', () => {
     expect(destinationFor({ status: 'waiting', currentActivity: 'idle' }, bird, 'forge')).toEqual({ building: 'plaza', inside: false });
   });
 
-  test('the king, if routed, acts like a knight', () => {
-    const king = { kind: 'person', role: 'king', color: 'purple' } as const;
-    expect(destinationFor({ status: 'active', currentActivity: 'git' }, king, undefined).building).toBe('stall');
+  test('the king, if routed, walks by activity like a session', () => {
+    expect(destinationFor({ status: 'active', currentActivity: 'git' }, KING_LOOK, undefined).building).toBe('stall');
   });
 });
 
 describe('actionFor', () => {
-  test('knights act by activity, workers by profession', () => {
-    const knight = lookForAgent(session);
-    expect(actionFor(knight, 'reading')).toBe('read');
-    expect(actionFor(knight, 'thinking')).toBeNull();
+  test('sessions act by activity, workers by profession', () => {
+    expect(actionFor(lookForAgent(session), 'reading')).toBe('read');
+    expect(actionFor(lookForAgent(session), 'thinking')).toBeNull();
+    expect(actionFor(lookForAgent(agentSession('tester')), 'reading')).toBe('read');
     expect(actionFor(lookForAgent(sub('tester')), 'reading')).toBe('hammer');
     expect(actionFor(lookForAgent(sub('Explore')), 'reading')).toBeNull();
   });

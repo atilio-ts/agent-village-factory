@@ -2,9 +2,9 @@ import { useEffect, useRef, type CSSProperties } from 'react';
 import { lookForAgent } from '../game/data/roles';
 import { avatarUrl } from '../game/themes/localArt';
 import {
-  CRITTERS, CRITTER_SHEET, CRITTER_SIZE, FRAME_H, FRAME_W, ROWS_PER_COLOR, SHEET_COLS, charSheetPath, colorBlock,
+  CRITTERS, CRITTER_SHEET, CRITTER_SIZE, FRAME_H, FRAME_W, ROWS_PER_COLOR, SHEET_COLS, charSheetPath, colorBlock, colorBlockCount,
 } from '../game/themes/village16';
-import { HERO_COLORS, type AgentState } from '../types/agent';
+import type { AgentState } from '../types/agent';
 
 interface HeroAvatarProps {
   agent: AgentState;
@@ -34,13 +34,12 @@ export function avatarCrop(agent: AgentState): { url: string; sheetW: number; sh
       y: CRITTERS.indexOf(look.critter) * CRITTER_SIZE,
     };
   }
-  const blocks = look.role === 'king' ? 1 : HERO_COLORS.length;
   return {
     url: avatarUrl(look.role) ?? `/${charSheetPath(look.role)}`,
     sheetW: SHEET_COLS * FRAME_W,
-    sheetH: blocks * ROWS_PER_COLOR * FRAME_H,
+    sheetH: colorBlockCount(look.role) * ROWS_PER_COLOR * FRAME_H,
     x: 0,
-    y: colorBlock(look.role, look.color) * ROWS_PER_COLOR * FRAME_H + FACE_TOP,
+    y: colorBlock(look) * ROWS_PER_COLOR * FRAME_H + FACE_TOP,
   };
 }
 

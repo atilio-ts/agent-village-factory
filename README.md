@@ -1,6 +1,6 @@
 # Agent Village Factory
 
-A 16 px pixel-art medieval village that shows your Claude Code sessions as they work. You are the king, every session is a knight, and the subagents it launches are villagers with a trade. Use Claude Code as usual, in a terminal, app or IDE: the village reads the local session logs and follows along.
+A 16 px pixel-art medieval village that shows your Claude Code sessions as they work. You are the king, every session is a villager dressed in its project's color, and the subagents it launches are villagers at their trade. Use Claude Code as usual, in a terminal, app or IDE: the village reads the local session logs and follows along.
 
 This first version only watches. The plan is to grow it into a software factory where the village itself launches agents.
 
@@ -9,8 +9,8 @@ This first version only watches. The plan is to grow it into a software factory 
 **Characters**
 
 - **King**: you. One, fixed at the castle.
-- **Knight**: every main Claude Code session. Sessions of the same project (same working directory) share a color; a new project picks one no other project uses.
-- **Worker**: a first-level subagent with its own role. Its trade comes from the subagent type:
+- **Session**: every main Claude Code session, a villager whose whole outfit is its project's color. Sessions of the same project (same working directory) share a color; a new project picks one no other project uses. A session started with `claude --agent <name>` takes the trade of that agent from the table below (a peasant otherwise), but still walks to the building of the tool it uses.
+- **Worker**: a first-level subagent with its own role. It wears only a trim of its session's color and stays at its trade, which comes from the subagent type:
 
   | Trade | Subagent types | Works at |
   |---|---|---|
@@ -23,7 +23,7 @@ This first version only watches. The plan is to grow it into a software factory 
 
 - **Critter**: a generic built-in subagent, or any subagent launched by another subagent. It follows whoever launched it: bird (`Explore`), dog (`general-purpose`), owl (`Plan`, `claude-code-guide`), cat (`fork`), chicken (anything else).
 
-**Where a knight goes**
+**Where a session goes**
 
 | Doing | Goes to |
 |---|---|
@@ -44,7 +44,7 @@ While it works, a character holds the tool of its trade (book, hammer and anvil,
 
 - Hover a character for a tooltip with its name, model, role, task, tool, skill and context; click it to keep the tooltip and open the detail panel (status, context, skills and plugins, delegation, parent, current file or command, project, last message, files modified and errors).
 - The top bar shows the connection, live sessions and how many are waiting.
-- The party list, folded into a small button at the top left, lists the knights with their subagents. Two sessions of one project are told apart by the session title, else the git branch, else `#` and part of the session id.
+- The party list, folded into a small button at the top left, lists the sessions with their subagents. Two sessions of one project are told apart by the session title, else the git branch, else `#` and part of the session id.
 - The `>_` button opens a one-line-per-event console of tool calls, waits, permission prompts, errors and finished agents. With a character selected it only shows that one.
 - Settings: desktop notifications, in-app toasts, alerts when a session needs you (input or permission) or fails, sound and volume, and the context bars.
 
@@ -76,7 +76,7 @@ ln -s "$PWD/bin/agentvillage" ~/.local/bin/agentvillage
 
 ## Permission prompts (optional hook)
 
-A permission prompt leaves no trace in the session log until you answer it, so without help the knight keeps working in its building while it actually waits for you. Claude Code's `Notification` hook fixes that: add this block to `~/.claude/settings.json` (merge it into an existing `hooks` key if you have one). The server never edits that file.
+A permission prompt leaves no trace in the session log until you answer it, so without help the session keeps working in its building while it actually waits for you. Claude Code's `Notification` hook fixes that: add this block to `~/.claude/settings.json` (merge it into an existing `hooks` key if you have one). The server never edits that file.
 
 ```json
 {
@@ -99,7 +99,7 @@ A permission prompt leaves no trace in the session log until you answer it, so w
 
 The URL uses the default port; change `4444` if you run the server with another `PORT`.
 
-With it, a knight waiting for approval stops where it is, shows a yellow bubble and plays a chime (if "Needs you" is on in Settings); the next line of the log clears it. Claude Code only sends this notification after the prompt has waited about 6 seconds, so a prompt answered sooner never shows. Without the hook everything else works the same.
+With it, a session waiting for approval stops where it is, shows a yellow bubble and plays a chime (if "Needs you" is on in Settings); the next line of the log clears it. Claude Code only sends this notification after the prompt has waited about 6 seconds, so a prompt answered sooner never shows. Without the hook everything else works the same.
 
 ## Configuration
 
@@ -140,12 +140,12 @@ The bundled characters are recolors of one CC0 base sprite. If you own the [Top-
   "walk": [0, 1, 2, 1],
   "roles": {
     "king": { "sheet": "royalty.png", "col": 0, "row": 0 },
-    "knight": { "sheet": "guards.png", "col": 1, "row": 0 }
+    "peasant": { "sheet": "farmers.png", "col": 1, "row": 0 }
   }
 }
 ```
 
-Roles are `king`, `knight`, `carpenter`, `blacksmith`, `scribe`, `guard`, `herald` and `peasant`; any role left out keeps the bundled sprite. Check the direction order against your sheets. The pack has no project colors, so each character gets a small colored mark at its feet. Reload the page to pick up changes; a missing or invalid file only falls back to the bundled art (the browser console says why). Vite copies the folder into `client/dist` when you build, so never publish or share `client/dist` with the pack installed.
+Roles are `king`, `carpenter`, `blacksmith`, `scribe`, `guard`, `herald` and `peasant`; any role left out keeps the bundled sprite. Check the direction order against your sheets. The pack has no project colors, so each character gets a small colored mark at its feet, the same for sessions and workers. Reload the page to pick up changes; a missing or invalid file only falls back to the bundled art (the browser console says why). Vite copies the folder into `client/dist` when you build, so never publish or share `client/dist` with the pack installed.
 
 ## Development
 
@@ -166,7 +166,7 @@ The village art is generated by [`tools/art`](tools/art/README.md); see [docs/gu
 - **`Cannot find module …`**: run `bun install` in the repo root.
 - **`EADDRINUSE` on 4444 or 4445**: another program is listening there. Find it with `lsof -nP -iTCP:4444 -sTCP:LISTEN` (or `4445`) and stop that program, or change the port (see [Configuration](#configuration)).
 - **`agentvillage: command not found`**: `~/.local/bin` is not in your `PATH`.
-- **Empty village with a "No Claude Code installation detected" banner**: no `~/.claude*` logs were found yet. Start a session and the knight shows up.
+- **Empty village with a "No Claude Code installation detected" banner**: no `~/.claude*` logs were found yet. Start a session and its villager shows up.
 
 ## Credits
 

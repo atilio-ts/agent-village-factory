@@ -1,7 +1,7 @@
 import { HERO_COLORS, HERO_LABEL_COLOR } from '../../types/agent';
 import type { PersonRole } from '../data/roles';
 import {
-  ACTION_COL, DIRECTION_ROW, FRAME_H, FRAME_W, PERSON_ROLES, ROWS_PER_COLOR, SHEET_COLS, WALK_FRAMES, type Direction,
+  ACTION_COL, DIRECTION_ROW, FRAME_H, FRAME_W, PERSON_ROLES, ROWS_PER_COLOR, SHEET_COLS, WALK_FRAMES, colorBlockCount, type Direction,
 } from './village16';
 
 /** Optional paid pack, copied by hand into this public folder, which git ignores. */
@@ -134,7 +134,10 @@ export function buildRoleSheet(role: PersonRole, pack: Pixels, cell: PackCell, m
   if (base.width !== SHEET_COLS * FRAME_W || base.height < ROWS_PER_COLOR * FRAME_H) {
     throw new Error(`${role}: bundled sheet has an unexpected size`);
   }
-  const colors = role === 'king' ? [HERO_LABEL_COLOR.purple] : HERO_COLORS.map((c) => HERO_LABEL_COLOR[c]);
+  // Trim and full-outfit blocks look the same here: the pack only gets a feet mark per color.
+  const colors = role === 'king'
+    ? [HERO_LABEL_COLOR.purple]
+    : Array.from({ length: colorBlockCount(role) }, (_, i) => HERO_LABEL_COLOR[HERO_COLORS[i % HERO_COLORS.length]!]);
   const out: Pixels = {
     width: SHEET_COLS * FRAME_W,
     height: colors.length * ROWS_PER_COLOR * FRAME_H,

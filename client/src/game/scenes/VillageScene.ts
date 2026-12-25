@@ -7,7 +7,7 @@ import {
 } from '../data/building-layout';
 import type { AgentState } from '../../types/agent';
 import { worldToViewport, type CanvasBox, type TooltipAnchor } from '../tooltipAnchor';
-import { destinationFor, lookForAgent, lookKey } from '../data/roles';
+import { KING_LOOK, destinationFor, lookForAgent, lookKey } from '../data/roles';
 import { charFrame, charTextureKey } from '../themes/village16';
 import { sceneRenderScale } from '../dpr';
 
@@ -71,7 +71,7 @@ export class VillageScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor('#36a354');
     this.add.image(0, 0, 'village').setOrigin(0, 0).setDepth(-1);
     // The king is the user: one, standing at the castle, never animated.
-    this.add.image(KING_SPOT.x, KING_SPOT.y, charTextureKey('king'), charFrame('king', 'purple', 0, 0))
+    this.add.image(KING_SPOT.x, KING_SPOT.y, charTextureKey('king'), charFrame(KING_LOOK, 0, 0))
       .setOrigin(0.5, 1).setDepth(KING_SPOT.y);
     this.revealWhenRendered();
 

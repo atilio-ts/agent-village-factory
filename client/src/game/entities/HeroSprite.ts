@@ -43,7 +43,7 @@ function ensureAnims(scene: Phaser.Scene, look: HeroLook): void {
   }
   const key = charTextureKey(look.role);
   for (const [dir, row] of Object.entries(DIRECTION_ROW)) {
-    const frames = Array.from({ length: WALK_FRAMES }, (_, col) => charFrame(look.role, look.color, row, col));
+    const frames = Array.from({ length: WALK_FRAMES }, (_, col) => charFrame(look, row, col));
     scene.anims.create({
       key: `${base}-walk-${dir}`,
       frames: scene.anims.generateFrameNumbers(key, { frames }),
@@ -52,7 +52,7 @@ function ensureAnims(scene: Phaser.Scene, look: HeroLook): void {
     });
   }
   for (const [action, col] of Object.entries(ACTION_COL)) {
-    const frames = [charFrame(look.role, look.color, 0, col), charFrame(look.role, look.color, 0, col + 1)];
+    const frames = [charFrame(look, 0, col), charFrame(look, 0, col + 1)];
     scene.anims.create({
       key: `${base}-act-${action}`,
       frames: scene.anims.generateFrameNumbers(key, { frames }),
@@ -102,7 +102,7 @@ export class HeroSprite {
     ensureAnims(scene, look);
     this.sprite = look.kind === 'critter'
       ? scene.add.sprite(x, y, CRITTER_SHEET.key, critterFrame(look.critter, 0))
-      : scene.add.sprite(x, y, charTextureKey(look.role), charFrame(look.role, look.color, 0, 0));
+      : scene.add.sprite(x, y, charTextureKey(look.role), charFrame(look, 0, 0));
     // Feet on (x, y), so slots, doors and depth sorting all use the ground point.
     this.sprite.setOrigin(0.5, 1);
     this.sprite.setData('isHero', true);
@@ -116,7 +116,7 @@ export class HeroSprite {
     return this._y - (this.look.kind === 'critter' ? 12 : FRAME_H - 6);
   }
 
-  /** The scene sleeps the loop when no hero is busy; a still thinking knight does not count. */
+  /** The scene sleeps the loop when no hero is busy; a still thinking session does not count. */
   get isBusy(): boolean {
     return this.moveTween !== null
       || this.sprite.anims.isPlaying
@@ -243,9 +243,9 @@ export class HeroSprite {
       this.sprite.setFrame(critterFrame(this.look.critter, 0));
       return;
     }
-    // Thinking knights face the castle; everyone else faces the viewer.
+    // Thinking villagers face the castle; everyone else faces the viewer.
     const row = this.isActive && this.currentActivity === 'thinking' ? DIRECTION_ROW.up : DIRECTION_ROW.down;
-    this.sprite.setFrame(charFrame(this.look.role, this.look.color, row, 0));
+    this.sprite.setFrame(charFrame(this.look, row, 0));
   }
 
   private refreshAnvil(show: boolean): void {
@@ -288,7 +288,7 @@ export class HeroSprite {
     else this.aura.stop().setFrame(1);
   }
 
-  /** Life-style bar without numbers, only for knights and workers. */
+  /** Life-style bar without numbers, only for villagers, never critters. */
   setContext(context: ContextUsage | undefined): void {
     this.contextValue = context;
     this.refreshContextBar();

@@ -31,8 +31,8 @@ function fakeScene(): Phaser.Scene {
   } as unknown as Phaser.Scene;
 }
 
-const knight: HeroLook = { kind: 'person', role: 'knight', color: 'blue' };
-const smith: HeroLook = { kind: 'person', role: 'blacksmith', color: 'blue' };
+const villager: HeroLook = { kind: 'person', role: 'peasant', color: 'blue', outfit: 'full' };
+const smith: HeroLook = { kind: 'person', role: 'blacksmith', color: 'blue', outfit: 'trim' };
 
 function hero(look: HeroLook, status: 'active' | 'idle', activity: 'thinking' | 'bash' | 'idle'): HeroSprite {
   const h = new HeroSprite(fakeScene(), 'a', look, 0, 0);
@@ -46,16 +46,16 @@ describe('HeroSprite.isBusy', () => {
     tweenConfigs.length = 0;
   });
 
-  test('a knight thinking in place lets the loop sleep', () => {
-    expect(hero(knight, 'active', 'thinking').isBusy).toBe(false);
+  test('a session thinking in place lets the loop sleep', () => {
+    expect(hero(villager, 'active', 'thinking').isBusy).toBe(false);
   });
 
   test('a worker doing its trade keeps the loop awake', () => {
     expect(hero(smith, 'active', 'bash').isBusy).toBe(true);
   });
 
-  test('an active skill aura keeps a still knight awake', () => {
-    const h = hero(knight, 'active', 'thinking');
+  test('an active skill aura keeps a still session awake', () => {
+    const h = hero(villager, 'active', 'thinking');
     h.setActiveSkill('review');
     expect(h.isBusy).toBe(true);
   });
@@ -65,7 +65,7 @@ describe('HeroSprite.isBusy', () => {
   });
 
   test('a recent error keeps the loop awake only while the hero is visible', () => {
-    const h = hero(knight, 'idle', 'idle');
+    const h = hero(villager, 'idle', 'idle');
     h.setErrorTimestamp(Date.now());
     expect(h.isBusy).toBe(true);
     h.setInside(true, true);
@@ -73,20 +73,20 @@ describe('HeroSprite.isBusy', () => {
   });
 
   test('walking keeps the loop awake', () => {
-    const h = hero(knight, 'idle', 'idle');
+    const h = hero(villager, 'idle', 'idle');
     h.moveTo(200, 0, 'idle');
     expect(h.isBusy).toBe(true);
   });
 
   test('placing a hero on its spot skips the walk', () => {
-    const h = hero(knight, 'idle', 'idle');
+    const h = hero(villager, 'idle', 'idle');
     h.moveTo(200, 0, 'idle');
     h.placeAt(40, 20);
     expect([h.x, h.y, h.isBusy]).toEqual([40, 20, false]);
   });
 
   test('a hero leaving the tavern stays hidden until its delayed walk starts', () => {
-    const h = hero(knight, 'idle', 'idle');
+    const h = hero(villager, 'idle', 'idle');
     h.setInside(true, true);
     h.setInside(false);
     h.moveTo(200, 0, 'idle', 800);
@@ -97,7 +97,7 @@ describe('HeroSprite.isBusy', () => {
   });
 
   test('a hero called back in before its walk out starts stays hidden at the door', () => {
-    const h = hero(knight, 'idle', 'idle');
+    const h = hero(villager, 'idle', 'idle');
     h.setInside(true, true);
     h.setInside(false);
     h.moveTo(200, 0, 'idle', 800);
@@ -106,7 +106,7 @@ describe('HeroSprite.isBusy', () => {
   });
 
   test('a later reshuffle keeps the turn of a hero waiting to come out', () => {
-    const h = hero(knight, 'idle', 'idle');
+    const h = hero(villager, 'idle', 'idle');
     h.setInside(true, true);
     h.setInside(false);
     h.moveTo(200, 0, 'idle', 800);
@@ -115,7 +115,7 @@ describe('HeroSprite.isBusy', () => {
   });
 
   test('a leaver already on its spot still waits its turn', () => {
-    const h = hero(knight, 'idle', 'idle');
+    const h = hero(villager, 'idle', 'idle');
     h.setInside(true, true);
     h.setInside(false);
     h.moveTo(0, 0, 'idle', 800);

@@ -2,13 +2,16 @@ import { isSubagentAgent, type AgentActivity, type AgentState, type HeroColor } 
 import { getBuildingForActivity, type BuildingId } from './building-layout';
 
 export type Profession = 'carpenter' | 'blacksmith' | 'scribe' | 'guard' | 'herald' | 'peasant';
-export type PersonRole = 'king' | 'knight' | Profession;
+export type PersonRole = 'king' | Profession;
 export type Critter = 'chicken' | 'bird' | 'dog' | 'owl' | 'cat';
 export type HeroAction = 'read' | 'hammer' | 'saw' | 'scroll' | 'guard';
 
-export type HeroLook =
-  | { kind: 'person'; role: PersonRole; color: HeroColor }
-  | { kind: 'critter'; critter: Critter };
+/** Sessions wear the whole outfit in the project color; workers only a trim. */
+export type Outfit = 'full' | 'trim';
+export interface PersonLook { kind: 'person'; role: PersonRole; color: HeroColor; outfit: Outfit }
+export type HeroLook = PersonLook | { kind: 'critter'; critter: Critter };
+
+export const KING_LOOK: PersonLook = { kind: 'person', role: 'king', color: 'purple', outfit: 'trim' };
 
 const PROFESSION_BY_TYPE: Record<string, Profession> = {
   'implementer': 'carpenter',
@@ -69,16 +72,22 @@ const ACTIVITY_ACTION: Record<AgentActivity, HeroAction | null> = {
 
 const hasOwn = (table: object, key: string): boolean => Object.prototype.hasOwnProperty.call(table, key);
 
-/** Knight for a session, worker for a depth-1 subagent with its own role, critter otherwise. */
-export function lookForAgent(agent: Pick<AgentState, 'id' | 'isSubagent' | 'depth' | 'subagentType' | 'heroColor'>): HeroLook {
-  if (!isSubagentAgent(agent)) return { kind: 'person', role: 'knight', color: agent.heroColor };
+const professionFor = (type: string): Profession | undefined =>
+  hasOwn(PROFESSION_BY_TYPE, type) ? PROFESSION_BY_TYPE[type] : undefined;
+
+/** Villager by the session's agent, worker for a depth-1 subagent with its own role, critter otherwise. */
+export function lookForAgent(
+  agent: Pick<AgentState, 'id' | 'isSubagent' | 'depth' | 'subagentType' | 'heroColor' | 'agentSetting'>,
+): HeroLook {
+  if (!isSubagentAgent(agent)) {
+    return { kind: 'person', role: professionFor(agent.agentSetting ?? '') ?? 'peasant', color: agent.heroColor, outfit: 'full' };
+  }
   const type = agent.subagentType ?? '';
   const critter = hasOwn(CRITTER_BY_TYPE, type) ? CRITTER_BY_TYPE[type] : undefined;
   if ((agent.depth ?? 1) >= 2 || type === '' || critter !== undefined) {
     return { kind: 'critter', critter: critter ?? 'chicken' };
   }
-  const role = hasOwn(PROFESSION_BY_TYPE, type) ? PROFESSION_BY_TYPE[type] : undefined;
-  return { kind: 'person', role: role ?? 'peasant', color: agent.heroColor };
+  return { kind: 'person', role: professionFor(type) ?? 'peasant', color: agent.heroColor, outfit: 'trim' };
 }
 
 export interface Destination {
@@ -86,6 +95,10 @@ export interface Destination {
   /** Walk in and disappear at the door. */
   inside: boolean;
 }
+
+/** Workers stay at their trade; sessions and the king walk by the tool in use. */
+export const isWorker = (look: PersonLook): look is PersonLook & { role: Profession } =>
+  look.outfit === 'trim' && look.role !== 'king';
 
 /** Idle and finished agents rest in the tavern, waiting ones stand in the plaza, the rest go to work. */
 export function destinationFor(
@@ -102,17 +115,16 @@ export function destinationFor(
     const follow = parentBuilding !== undefined && parentBuilding !== 'tavern' ? parentBuilding : undefined;
     return { building: follow ?? getBuildingForActivity(agent.currentActivity), inside: false };
   }
-  if (look.role === 'knight' || look.role === 'king') return { building: getBuildingForActivity(agent.currentActivity), inside: false };
-  return { building: PROFESSION_BUILDING[look.role], inside: false };
+  if (isWorker(look)) return { building: PROFESSION_BUILDING[look.role], inside: false };
+  return { building: getBuildingForActivity(agent.currentActivity), inside: false };
 }
 
 export function lookKey(look: HeroLook): string {
-  return look.kind === 'critter' ? `critter-${look.critter}` : `${look.role}-${look.color}`;
+  return look.kind === 'critter' ? `critter-${look.critter}` : `${look.role}-${look.color}-${look.outfit}`;
 }
 
 /** What a hero does in front of its building while it works; null stands still. */
 export function actionFor(look: HeroLook, activity: AgentActivity): HeroAction | null {
   if (look.kind === 'critter') return null;
-  if (look.role === 'knight' || look.role === 'king') return ACTIVITY_ACTION[activity];
-  return PROFESSION_ACTION[look.role];
+  return isWorker(look) ? PROFESSION_ACTION[look.role] : ACTIVITY_ACTION[activity];
 }

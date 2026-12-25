@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
  * Static verification that every asset path the village16 theme references
- * actually exists under client/public/. Run in CI or
+ * actually exists under client/public/, and that character sheets have the expected size. Run in CI or
  * pre-commit to catch renames / missing files before a user sees the boot
  * error screen.
  *
@@ -10,13 +10,15 @@
  *
  * Exit codes:
  *   0 — all expected assets present
- *   1 — one or more missing
+ *   1 — one or more missing or with the wrong size
  */
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { AURA, CRITTER_SHEET, PERSON_ROLES, STATIC_IMAGES, charSheetPath } from '../client/src/game/themes/village16';
+import {
+  AURA, CRITTER_SHEET, FRAME_H, FRAME_W, PERSON_ROLES, ROWS_PER_COLOR, SHEET_COLS, STATIC_IMAGES, charSheetPath, colorBlockCount,
+} from '../client/src/game/themes/village16';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = resolve(__dirname, '..', 'client', 'public');
@@ -24,12 +26,22 @@ const PUBLIC_DIR = resolve(__dirname, '..', 'client', 'public');
 interface Expected {
   path: string;    // public-root-relative
   source: string;  // for error output
+  size?: { width: number; height: number };
+}
+
+/** Width and height from the IHDR chunk of a PNG file. */
+function pngSize(file: string): { width: number; height: number } {
+  const head = readFileSync(file).subarray(16, 24);
+  return { width: head.readUInt32BE(0), height: head.readUInt32BE(4) };
 }
 
 function collectExpected(): Expected[] {
   const out: Expected[] = [];
   for (const [key, path] of Object.entries(STATIC_IMAGES)) out.push({ path, source: `image:${key}` });
-  for (const role of PERSON_ROLES) out.push({ path: charSheetPath(role), source: `char:${role}` });
+  for (const role of PERSON_ROLES) {
+    const size = { width: SHEET_COLS * FRAME_W, height: colorBlockCount(role) * ROWS_PER_COLOR * FRAME_H };
+    out.push({ path: charSheetPath(role), source: `char:${role}`, size });
+  }
   out.push({ path: CRITTER_SHEET.path, source: 'critters' }, { path: AURA.path, source: 'aura' });
   return out;
 }
@@ -39,6 +51,7 @@ function main(): number {
 
   const seen = new Set<string>();
   const missing: Expected[] = [];
+  const wrongSize: string[] = [];
   let checked = 0;
 
   for (const e of expected) {
@@ -46,7 +59,22 @@ function main(): number {
     seen.add(e.path);
     checked++;
     const full = join(PUBLIC_DIR, e.path);
-    if (!existsSync(full)) missing.push(e);
+    if (!existsSync(full)) {
+      missing.push(e);
+      continue;
+    }
+    if (e.size === undefined) continue;
+    const got = pngSize(full);
+    if (got.width !== e.size.width || got.height !== e.size.height) {
+      wrongSize.push(`  [${e.source}] ${e.path}: ${got.width}×${got.height}, expected ${e.size.width}×${e.size.height}`);
+    }
+  }
+
+  if (wrongSize.length > 0) {
+    console.error(`FAIL — ${wrongSize.length} sheet${wrongSize.length === 1 ? '' : 's'} with the wrong size:\n`);
+    for (const line of wrongSize) console.error(line);
+    console.error('\nRegenerate with tools/art/build_theme.py.');
+    if (missing.length === 0) return 1;
   }
 
   if (missing.length === 0) {

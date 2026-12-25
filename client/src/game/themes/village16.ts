@@ -1,7 +1,7 @@
-import { HERO_COLORS, type HeroColor } from '../../types/agent';
-import type { Critter, HeroAction, PersonRole } from '../data/roles';
+import { HERO_COLORS } from '../../types/agent';
+import type { Critter, HeroAction, PersonLook, PersonRole } from '../data/roles';
 
-/** Sheet layout written by the art build script: 16×32 frames, 4 direction rows per color block. */
+/** Sheet layout written by the art build script: 16×32 frames, 4 direction rows per color block (trims, then full outfits). */
 export const BASE = 'assets/themes/village16';
 export const FRAME_W = 16;
 export const FRAME_H = 32;
@@ -10,7 +10,7 @@ export const ROWS_PER_COLOR = 4;
 export const CRITTER_SIZE = 16;
 
 export const PERSON_ROLES: readonly PersonRole[] = [
-  'king', 'knight', 'carpenter', 'blacksmith', 'scribe', 'guard', 'herald', 'peasant',
+  'king', 'carpenter', 'blacksmith', 'scribe', 'guard', 'herald', 'peasant',
 ];
 /** Row order of critters.png. */
 export const CRITTERS: readonly Critter[] = ['chicken', 'bird', 'dog', 'owl', 'cat'];
@@ -25,12 +25,15 @@ export const charTextureKey = (role: PersonRole): string => `char-${role}`;
 export const charSheetPath = (role: PersonRole): string => `${BASE}/chars/${role}.png`;
 
 /** The king sheet has a single color block. */
-export function colorBlock(role: PersonRole, color: HeroColor): number {
-  return role === 'king' ? 0 : HERO_COLORS.indexOf(color);
+export const colorBlockCount = (role: PersonRole): number => (role === 'king' ? 1 : HERO_COLORS.length * 2);
+
+export function colorBlock(look: Pick<PersonLook, 'role' | 'color' | 'outfit'>): number {
+  if (look.role === 'king') return 0;
+  return HERO_COLORS.indexOf(look.color) + (look.outfit === 'full' ? HERO_COLORS.length : 0);
 }
 
-export function charFrame(role: PersonRole, color: HeroColor, row: number, col: number): number {
-  return (colorBlock(role, color) * ROWS_PER_COLOR + row) * SHEET_COLS + col;
+export function charFrame(look: Pick<PersonLook, 'role' | 'color' | 'outfit'>, row: number, col: number): number {
+  return (colorBlock(look) * ROWS_PER_COLOR + row) * SHEET_COLS + col;
 }
 
 export function critterFrame(critter: Critter, step: 0 | 1): number {

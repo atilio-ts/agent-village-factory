@@ -195,12 +195,10 @@ HERO_COLORS = {
 STEEL = [(110, 115, 130), (175, 180, 195), (220, 224, 235)]
 GOLD, GOLD_DARK, RUBY = (244, 200, 64), (184, 128, 32), (200, 30, 60)
 
-# body/clothes per role: hair, shirt (3), pants (2), shoes (2); accent goes on shirt (knight) or belt (others)
+# body/clothes per role: hair, shirt (3), pants (2), shoes (2); workers wear the accent on the belt
 ROLES = {
     'king': dict(hair=[(160, 160, 172), (215, 215, 225)], shirt=[(150, 85, 200), (105, 50, 150), (70, 30, 100)],
                  pants=[(70, 30, 100), (105, 50, 150)], belt=[GOLD_DARK, GOLD], crown=True),
-    'knight': dict(hair=[STEEL[0], STEEL[1]], shirt='accent', pants=[STEEL[0], STEEL[1]], belt=[(80, 54, 38), (122, 84, 56)],
-                   shoes=[(60, 62, 72), (110, 115, 130)], plume=True, helmet=True),
     'carpenter': dict(hair=[(170, 120, 40), (225, 180, 80)], shirt=[(160, 118, 80), (122, 84, 56), (90, 61, 45)],
                       pants=[(60, 100, 60), (80, 130, 75)]),
     'blacksmith': dict(hair=[(30, 30, 36), (60, 58, 66)], shirt=[(95, 85, 85), (65, 58, 60), (45, 40, 42)],
@@ -219,10 +217,16 @@ COLS = WALK_COLS + ACTION_COLS
 ACTIONS = ['read', 'hammer', 'saw', 'scroll', 'guard']
 
 
+def full_outfit(spec):
+    """Session look: shirt and pants in the project color; the belt keeps the profession's shirt color."""
+    return dict(spec, shirt='accent', pants='accent', belt=spec.get('belt') or [spec['shirt'][2], spec['shirt'][0]])
+
+
 def body_frame(fx, fy, spec, accent):
     f = ch.crop((fx * 16, fy * 32, fx * 16 + 16, fy * 32 + 32))
     px = f.load()
     shirt = accent if spec.get('shirt') == 'accent' else spec['shirt']
+    pants = [accent[2], accent[1]] if spec.get('pants') == 'accent' else spec['pants']
     belt = spec.get('belt') or [accent[2], accent[0]]
     shoes = spec.get('shoes') or [HAIR[0], HAIR[1]]
     for y in range(32):
@@ -242,7 +246,7 @@ def body_frame(fx, fy, spec, accent):
             elif c in SHIRT:
                 new = shirt[SHIRT.index(c)]
             elif c in PANTS:
-                new = spec['pants'][PANTS.index(c)]
+                new = pants[PANTS.index(c)]
             else:
                 continue
             px[x, y] = new + (p[3],)
@@ -264,10 +268,6 @@ def body_frame(fx, fy, spec, accent):
         for x in (5, 7, 9, 10):
             px[x, top - 3] = GOLD + (255,)
         px[7, top - 1] = RUBY + (255,)
-    if spec.get('plume'):
-        for dy in range(1, 4):
-            px[8, top - dy] = accent[0] + (255,)
-            px[9, top - dy + 1] = accent[1] + (255,)
     return f
 
 
@@ -289,10 +289,13 @@ ACTION_ART = {
 
 
 def role_sheet(role):
-    spec = ROLES[role]
-    colors = list(HERO_COLORS.values()) if role != 'king' else [HERO_COLORS['purple']]
-    sheet = Image.new('RGBA', (COLS * 16, 4 * 32 * len(colors)))
-    for ci, accent in enumerate(colors):
+    """One 4-row block per color: the worker trims first, then the session outfits (the king has one block)."""
+    if role == 'king':
+        blocks = [(ROLES[role], HERO_COLORS['purple'])]
+    else:
+        blocks = [(ROLES[role], c) for c in HERO_COLORS.values()] + [(full_outfit(ROLES[role]), c) for c in HERO_COLORS.values()]
+    sheet = Image.new('RGBA', (COLS * 16, 4 * 32 * len(blocks)))
+    for ci, (spec, accent) in enumerate(blocks):
         oy = ci * 128
         for fy in range(4):
             for fx in range(4):
