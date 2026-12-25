@@ -1,204 +1,82 @@
-<p align="center">
-  <img src="docs/banner.jpg" alt="Agent Quest" width="800" />
-</p>
+# Agent Village Factory
 
-<p align="center">
-  <strong>A fantasy village dashboard for Claude Code.</strong>
-  <br />
-  Follow your agents across terminals, apps and IDEs.
-</p>
+A 16 px pixel-art medieval village that shows your Claude Code sessions as they work. You are the king, every session is a knight, and the subagents it launches are villagers with a trade. Use Claude Code as usual, in a terminal, app or IDE: the village reads the local session logs and follows along.
 
-<p align="center">
-  <a href="#features"><img src="https://img.shields.io/badge/Claude_Code-supported-D97757" alt="Claude Code supported" /></a>
-</p>
+This first version only watches. The plan is to grow it into a software factory where the village itself launches agents.
 
-<p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT" /></a>
-  <a href="https://bun.sh"><img src="https://img.shields.io/badge/bun-%E2%89%A51.1-black.svg" alt="Bun ≥ 1.1" /></a>
-  <a href="https://www.buymeacoffee.com/fulvio"><img src="https://img.shields.io/badge/Buy%20me%20a%20beer-%F0%9F%8D%BA-FFDD00?logo=buymeacoffee&logoColor=black" alt="Buy me a beer" /></a>
-</p>
+## What you see
 
-<p align="center">
-  <a href="https://www.fulvioscichilone.it/agent-quest/"><img src="https://img.shields.io/badge/Explore_Agent_Quest-Visit_Website-7C3AED?style=for-the-badge&amp;labelColor=1F2937" alt="Explore Agent Quest — Visit website" /></a>
-</p>
+**Characters**
 
----
+- **King**: you. One, fixed at the castle.
+- **Knight**: every main Claude Code session. Sessions of the same project (same working directory) share a color; a new project picks one no other project uses.
+- **Worker**: a first-level subagent with its own role. Its trade comes from the subagent type:
 
-> **Use Claude Code as usual — in your terminal, app or IDE. Each local session becomes a hero in the village.**
+  | Trade | Subagent types | Works at |
+  |---|---|---|
+  | Carpenter | `implementer`, `feature-implementer`, `build-fixer` | Workshop |
+  | Blacksmith | `tester` | Forge |
+  | Scribe | `reviewer`, `parity-reviewer`, `phase-validator`, `legacy-analyst`, `system-expert` | Library |
+  | Guard | `security-reviewer`, `incident-analyst` | Tower |
+  | Herald | `scribe`, `docs-keeper`, `email-writer`, `timekeeper` | Market stall |
+  | Peasant | any other type | Castle |
 
-Agent Quest is an open-source, browser-based dashboard that turns your Claude Code sessions into fantasy heroes in a 2D village. Follow your agents across terminals, apps, and compatible IDEs through their local session logs.
+- **Critter**: a generic built-in subagent, or any subagent launched by another subagent. It follows whoever launched it: bird (`Explore`), dog (`general-purpose`), owl (`Plan`, `claude-code-guide`), cat (`fork`), chicken (anything else).
 
-Each running agent becomes a hero who walks between buildings based on what it's doing: `Read` sends it to the Library, `Edit` to the Forge, `Bash` to the Arena, and so on. Every hero also shows how much of its context window it has used, which skills and plugins it is running under, and which subagents are working for it.
+**Where a knight goes**
 
-<p align="center">
-  <img src="docs/media/day.gif" alt="Agent Quest — main view" width="820" />
-  <br/>
-  <sub><em>Every hero is an agent — the building it visits tells you what it's doing.</em></sub>
-</p>
+| Doing | Goes to |
+|---|---|
+| `Read`, `Grep`, `Glob` | Library |
+| `Edit`, `Write`, `NotebookEdit` | Workshop |
+| `Bash` | Forge |
+| `git commit`, `push`, `merge`, `rebase`, `cherry-pick` | Market stall |
+| Launching a subagent (`Agent`) | Tower |
+| Thinking, or between tools | Castle |
+| Waiting for your input | Plaza, with a white "!" bubble |
+| Idle, finished or failed | Into the tavern |
 
-<table align="center">
-  <tr>
-    <td align="center" valign="top" width="23%">
-      <img src="docs/media/detail-panel-delegation.png" alt="Detail panel of a main agent: context window, skills and delegation" width="180" />
-      <br/>
-      <sub><em>Main agent — context, skills, delegation</em></sub>
-    </td>
-    <td align="center" valign="top" width="23%">
-      <img src="docs/media/detail-panel-subagent.png" alt="Detail panel of a subagent with its parent and returned tokens" width="180" />
-      <br/>
-      <sub><em>Subagent — role badge, parent, context kept out</em></sub>
-    </td>
-  </tr>
-</table>
+A session counts as idle after 5 minutes without activity and as finished after 30; a subagent, after 2 and 5 minutes (15 if it was mid-task). Finished or failed characters leave the scene 5 minutes after their last activity, idle ones after 2 hours.
 
-## Why?
+While it works, a character holds the tool of its trade (book, hammer and anvil, saw, scroll, spear). A thin bar shows how full its context window is, a soft aura means a skill is active, and a red "!" marks a recent error. No text is drawn over the heads.
 
-Claude Code sessions happen across terminals, apps and IDEs — useful, but not very *alive*. When you run several agents at once (across projects and `~/.claude*` installations), it's hard to feel what they're actually doing. Agent Quest turns that invisible activity into something you can glance at: a little village where every hero is an agent, and where they walk tells you what they're up to.
+**Interface**
 
-## Features
-
-- Real-time visualization of active Claude Code sessions
-- Auto-discovery of every `~/.claude*` directory (supports multiple installations like `~/.claude-work`, `~/.claude-personale`)
-- Activity feed, party bar, and detail panel alongside the village scene
-- Context-window gauge per hero (how close each conversation is to a compaction), plus the hottest main agent in the top bar and an optional "context nearly full" alert
-- Skill & plugin telemetry: which skill a hero is running under, how many tokens each loaded skill or plugin result pushed into the context
-- Subagent hierarchy: knights are main sessions, pawns are subagents — smaller, in the parent's color with a `SUBAGENT · role` badge; they nest under the parent in the party bar, and the parent's panel shows how much context delegation kept out of the main conversation
-- Session polling every 2–3 seconds with live WebSocket updates
+- Hover a character for a tooltip with its name, model, role, task, tool, skill and context; click it to keep the tooltip and open the detail panel (status, context, skills and plugins, delegation, parent, current file or command, project, last message, files modified and errors).
+- The top bar shows the connection, live sessions and how many are waiting.
+- The party list, folded into a small button at the top left, lists the knights with their subagents. Two sessions of one project are told apart by the session title, else the git branch, else `#` and part of the session id.
+- The `>_` button opens a one-line-per-event console of tool calls, waits, permission prompts, errors and finished agents. With a character selected it only shows that one.
+- Settings: desktop notifications, in-app toasts, alerts when a session needs you (input or permission) or fails, sound and volume, and the context bars.
 
 ## Requirements
 
-**Required**
-- [Bun](https://bun.sh) 1.1 or later — the runtime behind both the server and the scripts. If you don't have it: `curl -fsSL https://bun.sh/install | bash`
-- Claude Code with local session logs (`~/.claude*`). Without session logs, the dashboard still starts, but the village stays empty and a banner tells you so.
-- See the [Platform matrix](#platform-matrix) below for OS support.
+- [Bun](https://bun.sh) 1.1 or later.
+- Claude Code with its local session logs in `~/.claude*`. Without them the app still starts, but the village stays empty and a banner says so.
+- Tested on macOS. Linux should work; on Windows use WSL2.
 
-**Optional**
-- [Node.js](https://nodejs.org) 20+ with npm — only if you prefer the `npm run …` command form. If you only have Bun installed, every `npm run X` in this README has an equivalent `bun run X`.
-
-## Quick start
-
-Agent Quest can be set up in **two equivalent ways** — pick the one that matches your platform:
-
-- **Manual install (classic)** — `git clone` + `bun install` + `bun start`. Three commands, full control, works everywhere (macOS, Linux, Windows via WSL2).
-- **One-line install (macOS only)** — a single `curl | bash` that installs Bun if missing, clones the repo, installs dependencies, creates a global `agentquest` command, and launches the app.
-
-They do the same work under the hood. Every daily command has an equivalent:
-
-| With the CLI        | Without (classic)                      |
-|---------------------|----------------------------------------|
-| `agentquest`        | `bun start`                            |
-| `agentquest update` | `git pull --ff-only && bun install`    |
-
-`agentquest update` is a convenience command for end users running an installed copy that tracks `origin/main`. It is not the contributor workflow for feature branches.
-
-### Manual install
-
-Three commands — works on macOS, Linux, and Windows via WSL2:
+## Getting started
 
 ```bash
-git clone https://github.com/FulAppiOS/Agent-Quest.git
-cd Agent-Quest
+git clone https://github.com/atilio-ts/agent-village-factory.git
+cd agent-village-factory
 bun install
 bun start
 ```
 
-That's it: your browser opens on <http://localhost:4445> and the village appears.
+Open <http://localhost:4445>. Every `~/.claude*` directory with a `projects/` folder is picked up (for example `~/.claude` and `~/.claude-work`), and logs are polled every 2 seconds.
 
-Optional — create an `agentquest` shortcut so you can launch from any directory:
+Optionally, link the launcher so you can start it from anywhere:
 
 ```bash
 mkdir -p ~/.local/bin
-ln -s "$PWD/bin/agentquest" ~/.local/bin/agentquest
+ln -s "$PWD/bin/agentvillage" ~/.local/bin/agentvillage
 ```
 
-After the symlink you can run `agentquest` (alias of `bun start`) and `agentquest update` (alias of `git pull --ff-only && bun install`) from anywhere.
+`agentvillage` runs `bun start` after checking Bun, the ports and the dependencies, and opens the browser. `agentvillage update` runs the equivalent of `git pull --ff-only && bun install`.
 
-The village ships with a bundled CC0 16 px art set (under `client/public/assets/themes/village16/`), so there's nothing else to download. A nicer character pack can be added by hand, see [Optional art pack](#optional-art-pack).
+## Permission prompts (optional hook)
 
-### One-line install (macOS only)
-
-*The one-line installer script is macOS-only; Agent Quest itself runs on macOS and Linux, and via WSL2 on Windows — see the manual install above.*
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/FulAppiOS/Agent-Quest/main/install.sh | bash
-```
-
-The installer prints exactly what it's going to do and asks before touching anything. It checks/installs Bun, clones into `~/agent-quest` (override with `--dir <path>`), runs `bun install`, creates an `agentquest` shortcut in `~/.local/bin/`, and offers to launch right away. When it finishes, your browser opens on <http://localhost:4445> and the village appears.
-
-From the next session onwards:
-
-```bash
-agentquest            # same as `agentquest start` — launches and opens the browser
-agentquest update     # git pull + bun install
-```
-
-## Context, skills & subagents
-
-Every hero carries three extra layers of telemetry, all read from the same local logs:
-
-| Layer | What you see | Where it comes from |
-|---|---|---|
-| **Context window** | A bar above the hero (green → amber → orange → red, pulsing from 90%), a `Ctx` stat in the top bar showing the hottest main conversation (click it to open a dropdown comparing every live main agent), and a *Context* section in the detail panel with usage, peak and compaction count | Claude Code: `message.usage` of every assistant line |
-| **Skills & plugins** | A `✦ skill` tag above the hero while a skill's instructions apply; a *Skills & Plugins* section listing every skill loaded (how many times, ~tokens injected) and every plugin / MCP server called (calls, ~tokens of results) | Claude Code: `attributionSkill`, the `Skill` tool and the injected skill body; MCP tool names and result sizes |
-| **Subagents** | Knights are always main sessions; subagents are pawns (archers for ultra-mode workflow squads), drawn smaller in the parent's color with a dimmer italic name and a `SUBAGENT · role` badge, while the parent wears a `⚑ N` badge. They nest in the party bar, and the parent's *Delegation* section shows the context processed by the subagents vs. what they returned | Claude Code: transcript location + `meta.json` |
-Token figures marked `~` are estimates (characters ÷ 4). Claude Code never writes the context
-window size to its logs, so Agent Quest reads the `model` configured in your `settings.json`
-(a `[1m]` suffix means the 1M window), infers 1M once a session exceeds 200k tokens, and
-otherwise assumes 200k. Override it with `AGENT_QUEST_CLAUDE_CONTEXT_WINDOW=<tokens>` when
-starting the server. Context bars and the context alert can be toggled in
-Settings.
-
-## Troubleshooting
-
-**`bun: command not found`** — install Bun first, then re-run the Quick start:
-
-```bash
-curl -fsSL https://bun.sh/install | bash
-```
-
-**`Cannot find module …` on startup** — dependencies weren't installed. From the repo root:
-
-```bash
-bun install
-```
-
-**`EADDRINUSE` on port 4444 or 4445** — another process holds the port. Either free it or override the port via env (see [Configuration](#configuration)). To see what is holding it and kill it:
-
-```bash
-lsof -ti:4444,4445 | xargs kill -9
-```
-
-**`agentquest: command not found` after install** — `~/.local/bin` is not in your `$PATH`. Add it:
-
-```bash
-echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc
-```
-
-**Empty village with a "No Claude Code installation detected" banner** — expected when no `~/.claude*` session storage has been detected. Start a Claude Code session and heroes appear automatically (the banner disappears on its own).
-
-**Assets look broken or the app blocks at boot with "missing asset" screens** — see [Missing assets](#missing-assets).
-
-## Configuration
-
-- `AGENT_QUEST_CLAUDE_CONTEXT_WINDOW` — force the Claude context window size in tokens (e.g. `1000000`) when the `[1m]` hint in `settings.json` doesn't apply to your setup.
-
-Defaults work out of the box. To customize ports or URLs, copy the example env files:
-
-```bash
-cp server/.env.example server/.env
-cp client/.env.example client/.env
-```
-
-| Variable | Where | Default | Purpose |
-|---|---|---|---|
-| `PORT` | server | `4444` | HTTP + WebSocket port |
-| `CLIENT_URL` | server | `http://localhost:4445` | CORS origin |
-| `CLIENT_PORT` | client | `4445` | Vite dev server port |
-| `VITE_WS_URL` | client | `ws://localhost:4444/ws` | Server WebSocket URL |
-
-### Permission prompts (optional hook)
-
-A permission prompt leaves no trace in the session transcript until you answer it, so without help the knight keeps working in its building while it actually waits for you. Claude Code's `Notification` hook fixes that: add this block to `~/.claude/settings.json` (merge it into an existing `hooks` key if you have one). The server never edits that file.
+A permission prompt leaves no trace in the session log until you answer it, so without help the knight keeps working in its building while it actually waits for you. Claude Code's `Notification` hook fixes that: add this block to `~/.claude/settings.json` (merge it into an existing `hooks` key if you have one). The server never edits that file.
 
 ```json
 {
@@ -221,34 +99,34 @@ A permission prompt leaves no trace in the session transcript until you answer i
 
 The URL uses the default port; change `4444` if you run the server with another `PORT`.
 
-With it, a knight waiting for approval stops where it is, shows a yellow bubble and plays a chime (if "Needs you" is on in Settings); the next line of the transcript clears it. Claude Code only sends this notification after the prompt has waited about 6 seconds, so a prompt answered sooner never shows. Without the hook everything else works the same.
+With it, a knight waiting for approval stops where it is, shows a yellow bubble and plays a chime (if "Needs you" is on in Settings); the next line of the log clears it. Claude Code only sends this notification after the prompt has waited about 6 seconds, so a prompt answered sooner never shows. Without the hook everything else works the same.
 
-## Development
+## Configuration
 
-```bash
-npm start              # server + client concurrently   (or: bun start)
-npm run dev:server     # server only (:4444)            (or: bun run dev:server)
-npm run dev:client     # client only (:4445)            (or: bun run dev:client)
-npm run check:assets   # verify every bundled sprite is on disk (or: bun run check:assets)
-cd server && bun test  # run server tests
-```
-
-For installed end-user copies that follow `main`, `agentquest update` runs the equivalent of `git pull --ff-only && bun install`. Contributors on feature branches should use normal Git commands instead.
-
-### Missing assets
-
-If you accidentally delete or move files under `client/public/assets/themes/village16/` (village map, character sheets, critters, effects), the app will tell you:
-
-- The **main app** blocks at boot with a screen that lists the missing files grouped by category (characters / village / logo) and suggests a restore command.
-- Run `bun run check:assets` any time to verify the whole bundled pack ahead of starting the app. Exits non-zero with a detailed list if anything is missing — good for CI or pre-commit.
-
-Restore with:
+Defaults work out of the box. To change them, copy the example env files:
 
 ```bash
-git checkout -- client/public/assets/themes/
+cp server/.env.example server/.env
+cp client/.env.example client/.env
 ```
 
-### Optional art pack
+| Variable | Where | Default | Purpose |
+|---|---|---|---|
+| `PORT` | server | `4444` | HTTP and WebSocket port |
+| `CLIENT_URL` | server | `http://localhost:4445` | CORS origin |
+| `AGENT_QUEST_CLAUDE_CONTEXT_WINDOW` | server | unset | Context window size in tokens for every session |
+| `AGENT_QUEST_LAN` | server and client | off | Serve to other devices on the same network |
+| `CLIENT_PORT` | client | `4445` | Vite dev server port |
+| `VITE_WS_URL` | client | `ws://<host>:4444/ws` | Server WebSocket URL |
+| `AGENTVILLAGE_NO_BANNER` | shell | unset | Skip the ASCII banner of `bun start` and `agentvillage` |
+
+The environment variables keep the `AGENT_QUEST_` prefix of the project this one was forked from.
+
+**Context window.** Claude Code never writes the window size to its logs, so the server reads the `model` set in your `settings.json` (a `[1m]` suffix means the 1M window), switches to 1M once a session passes 200k tokens, and otherwise assumes 200k. `AGENT_QUEST_CLAUDE_CONTEXT_WINDOW` overrides all of that. Token figures marked `~` in the detail panel are estimates (characters ÷ 4).
+
+**LAN access.** Set `AGENT_QUEST_LAN=1` on both sides, for one run (`AGENT_QUEST_LAN=1 bun start`) or in the two `.env` files. The server prints the URLs other devices can open, and the client talks to the same host it was loaded from. This exposes your agents' tool calls, file paths and command output to anyone on that network.
+
+## Optional art pack
 
 The bundled characters are recolors of one CC0 base sprite. If you own the [Top-Down RPG NPC Pack](https://vectoraith.itch.io/top-down-rpg-npc-sprite-pack) by VectoRaith (16×32, 4 directions × 3 frames), the village can use it instead. Its license does not allow redistribution, so it never goes in the repo:
 
@@ -269,72 +147,32 @@ The bundled characters are recolors of one CC0 base sprite. If you own the [Top-
 
 Roles are `king`, `knight`, `carpenter`, `blacksmith`, `scribe`, `guard`, `herald` and `peasant`; any role left out keeps the bundled sprite. Check the direction order against your sheets. The pack has no project colors, so each character gets a small colored mark at its feet. Reload the page to pick up changes; a missing or invalid file only falls back to the bundled art (the browser console says why). Vite copies the folder into `client/dist` when you build, so never publish or share `client/dist` with the pack installed.
 
-## LAN access (view from your phone / iPad)
-
-By default the dev servers only listen on `localhost` for security. To share the village with other devices on the same Wi-Fi (phone, tablet, another laptop), opt in with a single env flag:
+## Development
 
 ```bash
-# macOS / Linux — one-off, for this run only
-AGENT_QUEST_LAN=1 agentquest          # (or: AGENT_QUEST_LAN=1 bun start)
-
-# Permanent — decide once, then just run `agentquest`
-echo "AGENT_QUEST_LAN=1" >> ~/agent-quest/server/.env
-echo "AGENT_QUEST_LAN=1" >> ~/agent-quest/client/.env
-agentquest
+bun start                  # server (:4444) and client (:4445)
+bun run dev:server         # server only
+bun run dev:client         # client only
+bun run check:assets       # every sprite the theme uses is on disk
+cd server && bun test
+cd client && bun test && bun run build
 ```
 
-Any env var documented in this README works identically with `agentquest` — just prefix it on the command line, or add it to the two `.env` files for a persistent choice.
+The village art is generated by [`tools/art`](tools/art/README.md); see [docs/guides/themes.md](docs/guides/themes.md) for how the theme is laid out. If files under `client/public/assets/themes/village16/` go missing, the app stops at boot with the list; restore them with `git checkout -- client/public/assets/themes/`.
 
-At startup the server prints reachable LAN URLs, for example:
+## Troubleshooting
 
-```
-[Server] LAN mode enabled — reachable from other devices at:
-[Server]   http://192.168.1.42:4444 (API)  |  http://192.168.1.42:4445 (UI)
-```
-
-Open the UI URL on the other device. The client auto-detects the host so API and WebSocket calls go to the same Mac. The first time, macOS asks to allow incoming connections — click **Allow**.
-
-> **Security note.** LAN mode exposes your agents' tool calls, file paths and command output to anyone on the same network. Fine at home; think twice on office / café / conference Wi-Fi.
-
-## Platform matrix
-
-|             | macOS | Windows              | Linux |
-|-------------|-------|----------------------|-------|
-| Claude Code | ✓     | ✓ (WSL2 recommended) | ✓     |
-
-Claude Code is exercised on macOS and Windows (via WSL2).
-
-## Windows
-
-Bun officially supports Windows (1.1+), but we don't exercise this project on native Windows and a few dev-tool edge cases exist (file watching under certain paths, spawn semantics). For a frictionless experience on Windows, run Agent Quest inside **WSL2**:
-
-1. Install WSL2 following [Microsoft's guide](https://learn.microsoft.com/en-us/windows/wsl/install) (one command: `wsl --install` in an admin PowerShell).
-2. Open your WSL2 shell (Ubuntu by default) and install Bun:
-
-   ```bash
-   curl -fsSL https://bun.sh/install | bash
-   ```
-
-3. Follow the [Manual install](#manual-install) steps above, inside the WSL2 shell. The one-line installer is macOS-only.
-
-Native Windows (PowerShell / cmd.exe) should also work after this project's cross-platform shell fixes, but isn't routinely tested. If you hit a Windows-only issue, please open a ticket — pull requests welcome.
-
-## Contributing
-
-Issues and pull requests are welcome — bug reports, feature ideas, new building sprites, extra hero classes, anything. See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the short version.
-
-## Support
-
-If Agent Quest makes your agents feel a little more alive, a beer is always welcome 🍺 — every one helps keep the updates flowing.
-
-<p align="left">
-  <a href="https://www.buymeacoffee.com/fulvio"><img src="https://img.buymeacoffee.com/button-api/?text=Buy%20me%20a%20beer&emoji=%F0%9F%8D%BA&slug=fulvio&button_colour=FFDD00&font_colour=000000&font_family=Cookie&outline_colour=000000&coffee_colour=ffffff" alt="Buy me a beer" /></a>
-</p>
+- **`bun: command not found`**: install Bun with `curl -fsSL https://bun.sh/install | bash`.
+- **`Cannot find module …`**: run `bun install` in the repo root.
+- **`EADDRINUSE` on 4444 or 4445**: another program is listening there. Find it with `lsof -nP -iTCP:4444 -sTCP:LISTEN` (or `4445`) and stop that program, or change the port (see [Configuration](#configuration)).
+- **`agentvillage: command not found`**: `~/.local/bin` is not in your `PATH`.
+- **Empty village with a "No Claude Code installation detected" banner**: no `~/.claude*` logs were found yet. Start a session and the knight shows up.
 
 ## Credits
 
-- Village, buildings and base character: [Zelda-like tilesets and sprites](https://opengameart.org/content/zelda-like-tilesets-and-sprites) by ArMM1998, CC0. Recolors, signs, props and critters drawn for this project are CC0 too. Bundled under `client/public/assets/themes/village16/` ([credits](client/public/assets/themes/village16/CREDITS.md)) and rebuilt with [`tools/art`](tools/art/README.md).
+- Fork of [Agent Quest](https://github.com/FulAppiOS/Agent-Quest) by Fulvio Scichilone (MIT). The server keeps close to it; the client and the village are this project's own.
+- Village, buildings and base character: [Zelda-like tilesets and sprites](https://opengameart.org/content/zelda-like-tilesets-and-sprites) by ArMM1998, CC0. Recolors, signs, props and critters drawn for this project are CC0 too ([credits](client/public/assets/themes/village16/CREDITS.md)).
 
 ## License
 
-[MIT](LICENSE) © [Fulvio Scichilone](https://github.com/FulAppiOS)
+[MIT](LICENSE)
