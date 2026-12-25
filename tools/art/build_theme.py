@@ -16,6 +16,7 @@ ch = Image.open(SRC + 'character.png').convert('RGBA')
 tm = Image.open(SRC + 'ZeldatestMap_1.gif').convert('RGBA')
 
 T = 16
+DOOR_TOLERANCE = 4
 W, H = 48 * T, 30 * T
 OUTLINE = (23, 23, 23, 255)
 rng = random.Random(7)
@@ -52,19 +53,18 @@ def draw_ascii(img, x0, y0, rows, pal):
 GRASS = crop((0, 0, 16, 16))
 FLOWERS = crop((0, 128, 16, 144))
 FLOWERS2 = crop((16, 128, 32, 144))
-DARKGRASS = crop((224, 480, 256, 512))
 STONE = crop((224, 176, 240, 192))
 DIRT = tm.crop((32, 208, 48, 224))
 SOIL = crop((0, 544, 32, 576))
 HOUSE1 = crop((96, 0, 176, 80))
 HOUSE2 = crop((176, 0, 256, 80))
+HOUSE2.alpha_composite(HOUSE1.crop((32, 54, 48, 76)), (32, 54))  # the pack draws this house without a door
 HUT = crop((208, 80, 240, 128))
 TREE = crop((80, 256, 112, 288))
 TREE_TEAL = crop((256, 192, 288, 224), ob)
 BUSH = crop((32, 224, 48, 240))
 LOG = crop((48, 80, 96, 96))
 ROCKS = crop((64, 16, 96, 48))
-CRATES = crop((480, 0, 512, 32))
 BARRELS = crop((528, 0, 560, 32))
 BENCH = crop((448, 64, 496, 96))
 STUMP = crop((496, 48, 528, 80))
@@ -82,6 +82,9 @@ WALL_TOP = crop((352, 0, 400, 48))
 WALL_FACE = crop((352, 48, 400, 96))
 POTS = crop((512, 16, 544, 48))
 QUEST = crop((32, 128, 48, 144), ob)
+GRASS_VARIANTS = [crop((c * T, r * T, c * T + T, r * T + T)) for c, r in
+                  ((0, 3), (2, 3), (0, 9), (1, 9), (5, 10), (7, 9), (8, 9), (0, 31), (2, 31))]
+DARK_PATCH = crop((224, 464, 272, 512))
 
 
 
@@ -388,144 +391,275 @@ def main():
         props.append((y + img.height, img, x, y))
 
 
-    tile(GRASS, 0, 0, W, H)
-    for _ in range(70):
-        village.alpha_composite(rng.choice([FLOWERS, FLOWERS2]), (rng.randrange(0, W // T) * T, rng.randrange(0, H // T) * T))
-    for _ in range(14):
-        village.alpha_composite(DARKGRASS, (rng.randrange(0, W // T - 2) * T, rng.randrange(0, H // T - 2) * T))
-
     CX = W // 2
-    # roads (dirt) and plaza (stone)
-    tile(DIRT, CX - 16, 176, CX + 16, H)                    # north-south spine
-    tile(DIRT, 112, 256, W - 112, 288)                      # east-west street
-    tile(DIRT, 144, 224, 176, 256)                          # forge door spur
-    tile(DIRT, W - 176, 224, W - 144, 256)                  # library door spur
-    # workshop, tavern and tower face south: their paths go round the west side to the door
-    tile(DIRT, 104, 288, 120, 412)
-    tile(DIRT, 104, 396, 176, 412)
-    tile(DIRT, 232, 288, 248, 432)
-    tile(DIRT, 232, 416, 304, 432)
-    tile(DIRT, 564, 288, 580, 386)
-    tile(DIRT, 564, 370, 624, 386)
-    tile(STONE, CX - 96, 208, CX + 96, 336)                 # plaza
+    NY, SY = 192, 432                     # north and south street centres
+    PLAZA = (CX - 96, 208, CX + 96, 320)
 
-    # castle (north, centre)
-    cx0 = CX - 112
-    for x in range(cx0 + 40, cx0 + 224 - 40, 16):
-        village.alpha_composite(WALL_TOP.crop((16, 0, 32, 48)), (x, 48))
-        village.alpha_composite(WALL_FACE.crop((16, 0, 32, 48)), (x, 96))
-    put(TOWER, cx0, 40)
-    put(TOWER, cx0 + 224 - 48, 40)
-    put(GATE, CX - 32, 96 + 48 - 56 + 8)
-    put(BANNERS, CX - 72, 104)
-    put(BANNERS, CX + 40, 104)
-    put(CANNON, cx0 + 50, 150)
-    put(CANNON.transpose(Image.FLIP_LEFT_RIGHT), cx0 + 224 - 82, 150)
+    def plot(tx, ty, tw, th):
+        return (tx * T, ty * T, (tx + tw) * T, (ty + th) * T)
 
-    # functional buildings
+    # Room each building may use (castle 7x10 tiles, the rest 5x6), art bottom-centred, door on the street below
+    PLOTS = {
+        'castle': plot(17, 0, 14, 10),
+        'house_nw': plot(2, 5, 5, 6), 'forge': plot(9, 5, 5, 6),
+        'library': plot(34, 5, 5, 6), 'house_ne': plot(41, 5, 5, 6),
+        'workshop': plot(2, 20, 5, 6), 'tavern': plot(9, 20, 5, 6), 'house_s': plot(16, 20, 5, 6),
+        'stall': plot(27, 20, 5, 6), 'tower': plot(34, 20, 5, 6),
+    }
 
+    def front(pid):
+        x0, _, x1, y1 = PLOTS[pid]
+        return ((x0 + x1) // 2, NY if y1 <= NY else SY)
 
-    def building(img, x, y, sign_icon=None, sign_x=0):
+    P = {
+        'gate': (CX, H - 8), 'south': (CX, SY), 'plaza_s': (CX, 314), 'plaza_n': (CX, 214),
+        'plaza_sw': (CX - 32, 314), 'plaza_w': (CX - 32, 264), 'plaza_nw': (CX - 32, 214),
+        'plaza_se': (CX + 32, 314), 'plaza_e': (CX + 32, 264), 'plaza_ne': (CX + 32, 214),
+        'castle': (CX, NY),
+    }
+    for bid in ('forge', 'library', 'workshop', 'tavern', 'stall', 'tower', 'house_nw', 'house_ne'):
+        P[bid] = front(bid)
+    EDGES = [('gate', 'south'), ('south', 'plaza_s'), ('plaza_n', 'castle'),
+             ('plaza_s', 'plaza_sw'), ('plaza_sw', 'plaza_w'), ('plaza_w', 'plaza_nw'), ('plaza_nw', 'plaza_n'),
+             ('plaza_s', 'plaza_se'), ('plaza_se', 'plaza_e'), ('plaza_e', 'plaza_ne'), ('plaza_ne', 'plaza_n'),
+             ('castle', 'forge'), ('castle', 'library'),
+             ('forge', 'house_nw'), ('library', 'house_ne'),
+             ('south', 'tavern'), ('tavern', 'workshop'), ('south', 'stall'), ('stall', 'tower')]
+
+    # ground: grass with variants, darker patches and flowers
+    tile(GRASS, 0, 0, W, H)
+    for ty in range(H // T):
+        for tx in range(W // T):
+            if rng.random() < 0.35:
+                village.alpha_composite(rng.choice(GRASS_VARIANTS), (tx * T, ty * T))
+
+    def patch(src, tx, ty, tw, th):
+        for i in range(tw):
+            for j in range(th):
+                sx = 0 if i == 0 else 2 if i == tw - 1 else 1
+                sy = 0 if j == 0 else 2 if j == th - 1 else 1
+                village.alpha_composite(src.crop((sx * T, sy * T, sx * T + T, sy * T + T)), ((tx + i) * T, (ty + j) * T))
+
+    for _ in range(9):
+        patch(DARK_PATCH, rng.randrange(1, W // T - 6), rng.randrange(1, H // T - 5), rng.randrange(3, 6), rng.randrange(3, 5))
+    for _ in range(80):
+        village.alpha_composite(rng.choice([FLOWERS, FLOWERS2]), (rng.randrange(0, W // T) * T, rng.randrange(0, H // T) * T))
+
+    def ragged_edges(mask, ground):
+        # grass creeps 0-2 px onto the dirt with a dark rim, so roads do not end in straight lines
+        m, v, g = mask.load(), village.load(), ground.load()
+        for y in range(H):
+            for x in range(W):
+                if not m[x, y] or (PLAZA[0] <= x < PLAZA[2] and PLAZA[1] <= y < PLAZA[3]):
+                    continue
+                for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0)):
+                    d = next((k for k in range(1, 4) if not (0 <= x + dx * k < W and 0 <= y + dy * k < H)
+                              or not m[x + dx * k, y + dy * k]), None)
+                    if d is None or not (0 <= x + dx * d < W and 0 <= y + dy * d < H):
+                        continue
+                    key = (x // 3) if dy else (y // 3)
+                    depth = (key * 7919 + (x if dx else y) * 31 + dx * 3 + dy * 5) % 3
+                    if d <= depth:
+                        v[x, y] = g[x, y]
+                    elif d == depth + 1:
+                        v[x, y] = (50, 142, 65, 255)
+                    else:
+                        continue
+                    break
+
+    grass_only = village.copy()
+
+    # roads: one 2-tile strip per edge, dirt aligned to the map grid
+    road = Image.new('L', (W, H))
+    rd = ImageDraw.Draw(road)
+    for a, b in [(P[a], P[b]) for a, b in EDGES]:
+        rd.rectangle((min(a[0], b[0]) - 16, min(a[1], b[1]) - 16, max(a[0], b[0]) + 15, max(a[1], b[1]) + 15), fill=255)
+    rd.rectangle((P['gate'][0] - 16, P['gate'][1], P['gate'][0] + 15, H), fill=255)
+    dirt = Image.new('RGBA', (W, H))
+    for x in range(0, W, T):
+        for y in range(0, H, T):
+            dirt.paste(DIRT, (x, y))
+    village.paste(dirt, (0, 0), road)
+    tile(STONE, *PLAZA)
+    rd.rectangle((PLAZA[0], PLAZA[1], PLAZA[2] - 1, PLAZA[3] - 1), fill=255)
+    ragged_edges(road, grass_only)
+
+    def door_offset(img):
+        # centre of the widest dark run on the door row of a house; other sprites are centred by design
+        if img.width != 80 or img.height != 80:
+            return img.width / 2
+        px, best, run = img.load(), (0, 0), 0
+        for x in range(img.width + 1):
+            dark = x < img.width and px[x, img.height - 14][3] and sum(px[x, img.height - 14][:3]) < 150
+            run = run + 1 if dark else 0
+            if run > best[0]:
+                best = (run, x + 1)
+        return best[1] - best[0] / 2
+
+    sprite_doors = {}
+
+    def building(pid, img, sign_icon=None, sign_x=0):
+        x0, _, x1, y1 = PLOTS[pid]
+        x, y = (x0 + x1 - img.width) // 2, y1 - img.height
+        sprite_doors[pid] = x + door_offset(img)
         put(img, x, y)
         if sign_icon:
             # sorted just in front of the building so it is never hidden behind it
             s = sign(sign_icon)
             props.append((y + img.height + 1, s, x + sign_x, y + img.height - s.height - 2))
 
+    # castle: walls, towers and gate along the bottom of its plot
+    cb = PLOTS['castle'][3]
+    cx0 = CX - 112
+    for x in range(cx0 + 40, cx0 + 224 - 40, 16):
+        village.alpha_composite(WALL_TOP.crop((16, 0, 32, 48)), (x, cb - 104))
+        village.alpha_composite(WALL_FACE.crop((16, 0, 32, 48)), (x, cb - 56))
+    put(TOWER, cx0, cb - 112)
+    put(TOWER, cx0 + 224 - 48, cb - 112)
+    put(GATE, CX - 32, cb - 56)
+    sprite_doors['castle'] = CX - 32 + GATE.width / 2
+    put(BANNERS, CX - 72, cb - 48)
+    put(BANNERS, CX + 40, cb - 48)
 
-    building(SLATE_ROOF1, 120, 146, 'anvil', 62)
-    put(ANVIL, 98, 212)
-    put(FIRE, 100, 196)
-    building(DARK_ROOF2, 120, 316, 'saw', 62)
-    building(BLUE_ROOF2, W - 200, 146, 'book', 4)
-    building(CONE, W - 184, 290, 'shield', -12)
-    building(STALL, CX + 104, 196)
-    building(RED_ROOF, 248, 344, 'mug', 62)
-    put(FOUNTAIN, CX - 24, 236)
-    put(BENCH, CX - 88, 220)
-    put(BENCH, CX - 88, 300)
-    put(STATUE, CX + 56, 292)
-    put(PRODUCE, CX + 108, 300)
-    put(BARRELS, 64, 222)
-    put(CRATES, 206, 214)
-    put(BARRELS, 330, 394)
-    put(LOG, 186, 390)
+    building('forge', SLATE_ROOF1, 'anvil', 62)
+    building('workshop', DARK_ROOF2, 'saw', 62)
+    building('library', BLUE_ROOF2, 'book', 4)
+    building('tower', CONE, 'shield', -12)
+    building('stall', STALL)
+    building('tavern', RED_ROOF, 'mug', 62)
+    building('house_nw', GREEN_ROOF1)
+    building('house_ne', HOUSE2)
+    building('house_s', HOUSE1)
 
-    # filler: houses, hut, graves, gardens, pond
-    put(GREEN_ROOF1, 30, 60)
-    put(HOUSE2, W - 120, 60)
-    put(GREEN_ROOF1, 470, 370)
-    put(HUT, 214, 168)
-    put(GRAVES, W - 120, 160)
-    put(POTS, 200, 330)
-    put(STUMP, 40, 270)
-    put(ROCKS, 640, 250)
-    for gx, gy in ((40, 330), (40, 380)):
-        tile(SOIL, gx, gy, gx + 64, gy + 32)
-    put(fence(72), 36, 320)
-    put(fence(72), 36, 418)
-    put(pond(112, 56), 590, 384)
-    put(LOG, 560, 440)
+    # plaza
+    put(FOUNTAIN, CX - 24, 240)
+    put(BENCH, CX - 88, 222)
+    put(BENCH, CX - 88, 278)
+    put(STATUE, CX + 52, 262)
+    put(CANNON, PLAZA[0] + 2, PLAZA[1] + 2)
+    put(CANNON.transpose(Image.FLIP_LEFT_RIGHT), PLAZA[2] - 34, PLAZA[1] + 2)
 
-    # forest border, denser at the edges, leaves the roads open
-    for _ in range(900):
+    # yards between the streets: gardens to the west, graves and rocks to the east, pond by the tower
+    put(HUT, 112, 128)
+    put(FIRE, 232, 156)
+    put(ANVIL, 248, 160)
+    for gx in (40, 136):
+        tile(SOIL, gx, 272, gx + 64, 304)
+        put(fence(72), gx - 4, 262)
+    put(BARRELS, 216, 276)
+    put(POTS, 236, 296)
+    put(STUMP, 52, 230)
+    put(PRODUCE, 500, 272)
+    put(GRAVES, 620, 262)
+    put(ROCKS, 690, 226)
+    put(pond(112, 56), 624, 344)
+    put(LOG, 650, 400)
+    put(LOG, 186, 304)
+
+    # forest: dense at the edges, sparse elsewhere, never on a road, plot, the plaza or in front of a door
+    keep_out = [PLOTS[p] for p in PLOTS] + [PLAZA]
+    keep_out += [(x - 80, y - 16, x + 80, y + 72) for x, y in (P[b] for b in
+                 ('castle', 'forge', 'library', 'workshop', 'tavern', 'stall', 'tower', 'plaza_s'))]
+    keep_out += [(x, y, x + img.width, y + img.height) for _, img, x, y in props]
+    road_px = road.load()
+
+    def tree_ok(x, y):
+        if any(x < r[2] and x + 32 > r[0] and y < r[3] and y + 32 > r[1] for r in keep_out):
+            return False
+        return not any(0 <= px < W and 0 <= py < H and road_px[px, py]
+                       for px in range(x, x + 33, 8) for py in range(y, y + 33, 8))
+
+    for _ in range(1400):
         x, y = rng.randrange(-16, W - 8), rng.randrange(-20, H - 8)
         edge = min(x + 16, y + 20, W - x - 16, H - y - 16)
-        if edge > 36 + rng.randrange(0, 22):
-            continue
-        if CX - 40 < x + 16 < CX + 40 and y > H - 80:
+        if (edge > 36 + rng.randrange(0, 22) and rng.random() > 0.08) or not tree_ok(x, y):
             continue
         put(rng.choice([TREE, TREE, TREE, TREE_TEAL]), x, y)
-    for x, y in ((230, 120), (520, 120), (320, 440), (100, 470 - 40), (700, 200), (24, 200), (720, 300)):
-        put(BUSH, x, y)
+    for x, y in ((240, 216), (520, 230), (30, 300), (720, 300), (450, 330), (500, 300)):
+        if tree_ok(x - 8, y - 16):
+            put(BUSH, x, y)
 
     blocked = Image.new('L', (W, H))
     for _, img, x, y in sorted(props, key=lambda p: p[0]):
         village.alpha_composite(img, (x, y))
         blocked.paste(255, (x, y, x + img.width, y + img.height), img.getchannel('A'))
+    for r in PLOTS.values():
+        blocked.paste(255, r)
 
     # ---------------------------------------------------------------- road graph for the client
-    # the plaza is walked round the fountain; workshop, tavern and tower are reached by their west side
-    P = {
-        'gate': (CX, H - 8), 'south': (CX, 380), 'plaza_s': (CX, 318), 'plaza_n': (CX, 210),
-        'plaza_sw': (CX - 32, 318), 'plaza_w': (CX - 32, 272), 'plaza_nw': (CX - 32, 210),
-        'plaza_se': (CX + 32, 318), 'plaza_e': (CX + 32, 272), 'plaza_ne': (CX + 32, 210),
-        'castle': (CX, 172), 'west': (160, 272), 'east': (W - 160, 272), 'forge': (160, 238),
-        'workshop_j': (112, 272), 'workshop_c': (112, 404), 'workshop': (160, 404),
-        'library': (W - 160, 238), 'tower_j': (572, 272), 'tower_c': (572, 378), 'tower': (W - 160, 378),
-        'stall': (CX + 144, 296), 'tavern_j': (240, 272), 'tavern_c': (240, 424), 'tavern': (288, 424),
-        'mid_e': (CX + 96, 272), 'stall_j': (CX + 144, 272),
-    }
-    EDGES = [('gate', 'south'), ('south', 'plaza_s'), ('plaza_n', 'castle'),
-             ('plaza_s', 'plaza_sw'), ('plaza_sw', 'plaza_w'), ('plaza_w', 'plaza_nw'), ('plaza_nw', 'plaza_n'),
-             ('plaza_s', 'plaza_se'), ('plaza_se', 'plaza_e'), ('plaza_e', 'plaza_ne'), ('plaza_ne', 'plaza_n'),
-             ('plaza_w', 'tavern_j'), ('tavern_j', 'west'), ('west', 'forge'), ('west', 'workshop_j'),
-             ('workshop_j', 'workshop_c'), ('workshop_c', 'workshop'), ('tavern_j', 'tavern_c'), ('tavern_c', 'tavern'),
-             ('plaza_e', 'mid_e'), ('mid_e', 'stall_j'), ('stall_j', 'tower_j'), ('tower_j', 'east'), ('stall_j', 'stall'),
-             ('east', 'library'), ('tower_j', 'tower_c'), ('tower_c', 'tower')]
     names = list(P)
-    king = (CX - 28, 176)
+    king = (CX - 44, 172)
 
     def free(x, y):
-        # feet clear of every prop and of the king, inside the map
+        # feet clear of every prop, plot and the king, inside the map
         if not (8 <= x < W - 8 and 8 <= y < H - 8) or abs(x - king[0]) + abs(y - king[1]) < 18:
             return False
         return blocked.crop((x - 7, y - 6, x + 8, y + 3)).getbbox() is None
 
-    def slots(door, count=12):
-        # free spots in front of the door, nearest first; heroes never share one
-        spots = [(door[0] + dx, door[1] + row * 20) for row in range(4) for dx in range(-72, 73, 18)]
-        spots.sort(key=lambda p: (abs(p[0] - door[0]) + (p[1] - door[1]) * 1.2, p[0]))
-        return [{'x': x, 'y': y} for x, y in spots if free(x, y)][:count]
+    def walkable(a, b):
+        steps = max(1, int(max(abs(b[0] - a[0]), abs(b[1] - a[1])) // 2))
+        for i in range(steps + 1):
+            x = round(a[0] + (b[0] - a[0]) * i / steps)
+            y = round(a[1] + (b[1] - a[1]) * i / steps)
+            if blocked.crop((x - 7, y - 6, x + 8, y + 3)).getbbox() is not None:
+                return False
+        return True
 
-    BUILDINGS = {bid: {'door': {'x': P[bid][0], 'y': P[bid][1]}, 'slots': slots(P[bid])}
+    def nearest(p):
+        return min(names, key=lambda n: abs(P[n][0] - p[0]) + abs(P[n][1] - p[1]))
+
+    def on_road(p):
+        return 0 <= p[1] < H and all(road.getpixel((p[0] + dx, p[1])) for dx in (-7, 0, 7) if 0 <= p[0] + dx < W)
+
+    def slots(door, count=12):
+        # free spots in front of the door, nearest first, each reached without crossing a prop; heroes never share one
+        cands = [(door[0] + dx, door[1] + row * 20) for row in range(4) for dx in range(-72, 73, 18)]
+        # spots on the road come first, then the ones on grass
+        cands.sort(key=lambda p: (not on_road(p), abs(p[0] - door[0]) + (p[1] - door[1]) * 1.2, p[0]))
+        kept = []
+        for s in cands:
+            if any(abs(s[0] - o[0]) < 18 and abs(s[1] - o[1]) < 20 for o in taken):
+                continue
+            if free(*s) and walkable(P[nearest(s)], s) and all(
+                    walkable(s, k) for k in kept if nearest(k) == nearest(s) and abs(s[0] - k[0]) + abs(s[1] - k[1]) <= 80):
+                kept.append(s)
+        taken.extend(kept[:count])
+        return kept[:count]
+
+    taken = []  # spots already given to another building, so two buildings never share one
+    spots = {bid: slots(P[bid]) for bid in ('castle', 'forge', 'workshop', 'library', 'tower', 'stall')}
+    spots['plaza'] = slots(P['plaza_s'])
+    bad = [f'edge {a}-{b}' for a, b in EDGES if not walkable(P[a], P[b])]
+    bad += [f'{pid} door at x={front(pid)[0]} but the sprite door is at x={dx}' for pid, dx in sprite_doors.items()
+            if abs(front(pid)[0] - dx) > DOOR_TOLERANCE]
+    for bid, ss in spots.items():
+        if len(ss) < 8:
+            bad.append(f'{bid}: only {len(ss)} slots')
+        for i, s in enumerate(ss):
+            if not walkable(P[nearest(s)], s):
+                bad.append(f'{bid} slot {s} from {nearest(s)}')
+            for t in ss[i + 1:]:
+                if nearest(s) == nearest(t) and abs(s[0] - t[0]) + abs(s[1] - t[1]) <= 80 and not walkable(s, t):
+                    bad.append(f'{bid} slots {s}-{t}')
+    every = [(bid, s) for bid, ss in spots.items() for s in ss]
+    for i, (ba, a) in enumerate(every):
+        for bb, b in every[i + 1:]:
+            if abs(a[0] - b[0]) < 18 and abs(a[1] - b[1]) < 20:
+                bad.append(f'{ba} slot {a} overlaps {bb} slot {b}')
+    if bad:
+        raise SystemExit('layout check failed:\n  ' + '\n  '.join(bad))
+
+    def pt(p):
+        return {'x': p[0], 'y': p[1]}
+
+    BUILDINGS = {bid: {'door': pt(P[bid]), 'slots': [pt(s) for s in spots[bid]]}
                  for bid in ('castle', 'forge', 'workshop', 'library', 'tower', 'stall')}
-    BUILDINGS['tavern'] = {'door': {'x': P['tavern'][0], 'y': P['tavern'][1]}, 'slots': []}
-    BUILDINGS['plaza'] = {'door': {'x': P['plaza_s'][0], 'y': P['plaza_s'][1]}, 'slots': slots(P['plaza_s'])}
+    BUILDINGS['tavern'] = {'door': pt(P['tavern']), 'slots': []}
+    BUILDINGS['plaza'] = {'door': pt(P['plaza_s']), 'slots': [pt(s) for s in spots['plaza']]}
     layout = {
         'width': W, 'height': H, 'tileSize': T,
-        'spawn': {'x': P['gate'][0], 'y': P['gate'][1]},
-        'king': {'x': king[0], 'y': king[1]},
+        'spawn': pt(P['gate']),
+        'king': pt(king),
         'buildings': BUILDINGS,
         'waypoints': [{'x': P[n][0], 'y': P[n][1], 'id': n} for n in names],
         'edges': [[names.index(a), names.index(b)] for a, b in EDGES],

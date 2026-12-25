@@ -25,7 +25,7 @@ Under `client/public/assets/themes/village16/`:
 
 ## Layout
 
-`client/src/game/data/village-layout.json` is written by the same script. It holds the map size, the gate where new characters walk in, the king's spot, each building's door, the free spots in front of each door (the tavern has none, since characters go inside), and the road graph that `road-network.ts` walks.
+`client/src/game/data/village-layout.json` is written by the same script. It holds the map size, the gate where new characters walk in, the king's spot, each building's door, the free spots in front of each door (the tavern has none, since characters go inside), and the road graph that `road-network.ts` walks. Every door faces a street and every street ends at a building or the gate. Each building has a plot (its footprint, 14×10 tiles for the castle and 5×6 for the rest) kept clear of roads, spots and trees, so larger art fits on the same layout. The two filler houses at the ends of the north street are on the road graph too, so every house can be reached. At build time the script stops with `layout check failed` if a road leg or spot crosses a building, the fountain, the pond or a prop, if a door is more than 4 px off the door drawn in its sprite, or if a building has fewer than 8 spots. Spots on the road are preferred over spots on grass.
 
 Buildings by activity (`building-layout.ts`) and by trade (`roles.ts`):
 
