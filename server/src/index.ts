@@ -105,6 +105,11 @@ function broadcastAgentEventSideEffects(event: ParsedEvent, agent: AgentState): 
     wsServer.broadcastActivityLog(event.sessionId, tc.name, detail, tc.timestamp);
   }
 
+  // Every failed tool result gets a row, whatever its error level.
+  if (event.toolError !== undefined && event.errorText !== undefined) {
+    wsServer.broadcastActivityLog(event.sessionId, 'Error', event.errorText, event.timestamp);
+  }
+
   // Skills loaded without a Skill tool call still get a feed row.
   if (event.skillInvocations !== undefined && !event.toolCalls.some((tc) => tc.name === 'Skill')) {
     for (const name of event.skillInvocations) {

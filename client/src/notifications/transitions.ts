@@ -34,8 +34,8 @@ export function snapshotOf(a: AgentState): AgentSnapshot {
  *
  * Mid-turn errors are deliberately NOT a transition here: a failed tool call is
  * usually recovered from within the same turn, so it isn't task completion. The
- * caller folds "ended with an error" into the waiting transition instead (by
- * inspecting `lastErrorAt` when the turn actually ends), and debounces waiting
+ * caller folds "ended with an error" into the waiting transition instead (when
+ * `errorLevel` is 'severe' as the turn actually ends), and debounces waiting
  * to drop inferred-turn-end false positives.
  *
  * Agents seen for the first time only seed the baseline and never alert — so an

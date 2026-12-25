@@ -28,7 +28,7 @@ export default function App() {
       setToasts((prev) => {
         const key = `${p.agentId}:${p.category}`;
         const without = prev.filter((t) => t.key !== key);
-        return [{ ...p, key }, ...without].slice(0, 5);
+        return [{ ...p, key, at: Date.now() }, ...without].slice(0, 5);
       });
     }
   }, [settings.inAppToasts]);

@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'bun:test';
-import { parseJsonlLine, toolNameToActivity, extractFileFromToolUse, parseUsage, parseTaskNotification, SKILL_BODY_PREFIX } from './session-parser';
+import { parseJsonlLine, toolNameToActivity, extractFileFromToolUse, parseUsage, parseTaskNotification, SKILL_BODY_PREFIX, classifyToolError, type ToolErrorKind } from './session-parser';
 
 describe('parseUsage', () => {
   test('keeps cache read and cache write (creation) in separate buckets', () => {
@@ -415,7 +415,7 @@ describe('parseJsonlLine', () => {
     expect(result!.isTurnEnd).toBe(false);
   });
 
-  test('parses user-role tool_result with is_error:true into hasError event', () => {
+  test('parses user-role tool_result with is_error:true into a toolError event', () => {
     const line = JSON.stringify({
       type: 'user',
       uuid: 'err-1',
@@ -432,7 +432,7 @@ describe('parseJsonlLine', () => {
 
     const result = parseJsonlLine(line);
     expect(result).not.toBeNull();
-    expect(result!.hasError).toBe(true);
+    expect(result!.toolError).toBe('minor');
     expect(result!.kind).toBe('tool');
   });
 
@@ -452,7 +452,7 @@ describe('parseJsonlLine', () => {
     const ev = parseJsonlLine(line);
     expect(ev).not.toBeNull();
     expect(ev!.kind).toBe('telemetry');
-    expect(ev!.hasError).toBeUndefined();
+    expect(ev!.toolError).toBeUndefined();
     expect(ev!.toolCalls).toEqual([]);
   });
 
@@ -548,7 +548,7 @@ describe('parseJsonlLine telemetry', () => {
     expect(ev.kind).toBe('telemetry');
     expect(ev.toolResults).toEqual([{ toolUseId: 'tu-1', chars: 8 }, { toolUseId: 'tu-2', chars: 6 }]);
     expect(ev.toolCalls).toEqual([]);
-    expect(ev.hasError).toBeUndefined();
+    expect(ev.toolError).toBeUndefined();
   });
 
   test('error tool_result lines stay debugging events and still report result sizes', () => {
@@ -559,7 +559,7 @@ describe('parseJsonlLine telemetry', () => {
     const ev = parseJsonlLine(line)!;
     expect(ev.kind).toBe('tool');
     expect(ev.activity).toBe('debugging');
-    expect(ev.hasError).toBe(true);
+    expect(ev.toolError).toBe('minor');
     expect(ev.toolResults).toEqual([{ toolUseId: 'tu-1', chars: 4 }]);
   });
 
@@ -637,5 +637,55 @@ describe('session title and branch', () => {
   test('message lines carry their branch, except HEAD', () => {
     expect(parseJsonlLine(asst('feature/x'))!.gitBranch).toBe('feature/x');
     expect(parseJsonlLine(asst('HEAD'))!.gitBranch).toBeUndefined();
+  });
+});
+
+describe('tool error classification', () => {
+  test.each([
+    ["The user doesn't want to proceed with this tool use.", 'user'],
+    ['PreToolUse:Bash hook error: permission denied by policy', 'hook'],
+    ['Permission for this action was denied by the auto mode classifier', 'denied'],
+    ['Exit code 1', 'minor'],
+    ['Exit code 1\ncat: x: Permission denied', 'minor'],
+  ])('%s -> %s', (text, kind) => {
+    expect(classifyToolError(text)).toBe(kind as ToolErrorKind);
+  });
+
+  test('reads text blocks and keeps the worst error of the line', () => {
+    const line = JSON.stringify({
+      type: 'user', uuid: 'e', parentUuid: null, timestamp: '2026-04-15T17:30:00.000Z', sessionId: 's',
+      message: { role: 'user', content: [
+        { type: 'tool_result', tool_use_id: 'a', is_error: true, content: 'Exit code 1' },
+        { type: 'tool_result', tool_use_id: 'b', is_error: true, content: [{ type: 'text', text: 'Permission to use Bash has been denied.' }] },
+      ] },
+    });
+    const ev = parseJsonlLine(line)!;
+    expect(ev.toolError).toBe('denied');
+    expect(ev.errorText).toBe('Permission to use Bash has been denied.');
+    expect(ev.toolSuccesses).toBe(0);
+  });
+
+  test('counts the successful results that share the line', () => {
+    const line = JSON.stringify({
+      type: 'user', uuid: 'e', parentUuid: null, timestamp: '2026-04-15T17:30:00.000Z', sessionId: 's',
+      message: { role: 'user', content: [
+        { type: 'tool_result', tool_use_id: 'a', is_error: true, content: 'Exit code 2\nmore' },
+        { type: 'tool_result', tool_use_id: 'b', content: 'ok' },
+      ] },
+    });
+    const ev = parseJsonlLine(line)!;
+    expect(ev.toolSuccesses).toBe(1);
+    expect(ev.errorText).toBe('Exit code 2');
+  });
+
+  test('flags the synthetic API error line', () => {
+    const line = JSON.stringify({
+      type: 'assistant', uuid: 'x', parentUuid: null, timestamp: '2026-04-15T17:30:00.000Z', sessionId: 's',
+      isApiErrorMessage: true,
+      message: { role: 'assistant', model: '<synthetic>', stop_reason: 'stop_sequence', content: [{ type: 'text', text: 'Not logged in' }] },
+    });
+    const ev = parseJsonlLine(line)!;
+    expect(ev.apiError).toBe(true);
+    expect(ev.isTurnEnd).toBe(true);
   });
 });

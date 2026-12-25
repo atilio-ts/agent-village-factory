@@ -16,6 +16,9 @@ export type HeroColor = (typeof HERO_COLORS)[number];
 export const AGENT_SOURCES = ['claude'] as const;
 export type AgentSource = (typeof AGENT_SOURCES)[number];
 
+/** medium: denied or repeated failures, shown on the map; severe: also raises an alert. */
+export type ErrorLevel = 'medium' | 'severe';
+
 // --- Agent activity (maps to village buildings) ---
 export type AgentActivity =
   | 'reading'    // Read, Grep, Glob
@@ -107,7 +110,8 @@ export interface AgentState {
   filesModified: string[];
   lastEvent: number;      // timestamp ms
   lastMessage?: string;   // last text output from agent
-  lastErrorAt?: number;   // timestamp ms of last tool_result with is_error:true
+  lastErrorAt?: number;   // timestamp ms of the last error worth showing (see errorLevel)
+  errorLevel?: ErrorLevel; // medium clears on the next successful tool result, both on the next prompt
   busy?: boolean;         // true when agent is mid-turn (user prompt or tool_use without isTurnEnd)
   currentTask?: string;   // current user prompt (from JSONL last-prompt) — what the agent is working on
   cwd: string;            // project working directory
@@ -203,6 +207,8 @@ export interface JsonlLine {
   attributionPlugin?: string;
   /** True on the user line that carries the post-compaction summary. */
   isCompactSummary?: boolean;
+  /** True on the synthetic assistant line Claude Code writes for an API failure (login, usage limit, overload). */
+  isApiErrorMessage?: boolean;
   /** True on synthetic user lines injected by Claude Code (skill bodies, reminders). */
   isMeta?: boolean;
 }

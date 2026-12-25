@@ -80,6 +80,8 @@ function askedQuestion(toolCalls: ToolCall[]): string | undefined {
   return typeof first?.question === 'string' && first.question.length > 0 ? first.question : undefined;
 }
 
+export type ToolErrorKind = 'user' | 'hook' | 'minor' | 'denied';
+
 export interface ParsedEvent {
   sessionId: string;
   slug: string | undefined;
@@ -121,8 +123,18 @@ export interface ParsedEvent {
   currentTask?: string;
   /** True when assistant message has only text blocks (turn ended, awaiting user). */
   isTurnEnd?: boolean;
-  /** True when this user-message line carried at least one tool_result with is_error:true. */
-  hasError?: boolean;
+  /**
+   * Worst tool_result with is_error:true on this user line: 'user' when the user
+   * rejected the call, 'hook' when a PreToolUse hook blocked it, 'denied' when a
+   * permission check refused it, 'minor' otherwise.
+   */
+  toolError?: ToolErrorKind;
+  /** First line of the worst error's text, for the activity feed. */
+  errorText?: string;
+  /** Tool results on the same line that succeeded. */
+  toolSuccesses?: number;
+  /** True on the synthetic assistant line of an API failure (login, usage limit, overload). */
+  apiError?: boolean;
   /**
    * True when this event was synthesized from a session-state dump (e.g. `last-prompt`)
    * rather than a timestamped user/assistant message. The state manager must not use it
@@ -187,6 +199,29 @@ function toolResultChars(content: JsonlToolResult['content']): number {
     if (typeof block === 'object' && block !== null && typeof block.text === 'string') total += block.text.length;
   }
   return total;
+}
+
+function toolResultText(content: JsonlToolResult['content']): string {
+  if (typeof content === 'string') return content;
+  if (!Array.isArray(content)) return '';
+  return content.map((b) => (typeof b === 'object' && b !== null && typeof b.text === 'string' ? b.text : '')).join('\n');
+}
+
+const TOOL_ERROR_RANK: Record<ToolErrorKind, number> = { user: 0, hook: 1, minor: 2, denied: 3 };
+const ERROR_TEXT_MAX = 200;
+
+/** Claude Code's own denials start with "Permission"; a Bash stderr "Permission denied" does not. */
+export function classifyToolError(text: string): ToolErrorKind {
+  const t = text.trimStart();
+  if (t.startsWith("The user doesn't want to")) return 'user';
+  if (t.startsWith('PreToolUse:')) return 'hook';
+  if (/^permission\b.*\bdenied/i.test(t)) return 'denied';
+  return 'minor';
+}
+
+function firstLine(text: string): string {
+  const line = text.trimStart().split('\n', 1)[0] ?? '';
+  return line.length > ERROR_TEXT_MAX ? `${line.slice(0, ERROR_TEXT_MAX)}…` : line;
 }
 
 /** Build an event that carries only accounting data (see `ParsedEvent.kind`). */
@@ -297,14 +332,25 @@ function parseMessageLine(userLine: JsonlLine): ParsedEvent | null {
   if (userLine.type === 'user' && userLine.message?.role === 'user' && Array.isArray(userLine.message.content)) {
     const blocks = userLine.message.content;
     const toolResults: Array<{ toolUseId: string; chars: number }> = [];
-    let hasError = false;
+    let toolError: ToolErrorKind | undefined;
+    let errorText: string | undefined;
+    let toolSuccesses = 0;
     for (const b of blocks) {
       if (typeof b !== 'object' || b === null || b.type !== 'tool_result') continue;
       const r = b as JsonlToolResult & { is_error?: boolean };
-      if (r.is_error === true) hasError = true;
+      if (r.is_error === true) {
+        const text = toolResultText(r.content);
+        const kind = classifyToolError(text);
+        if (toolError === undefined || TOOL_ERROR_RANK[kind] > TOOL_ERROR_RANK[toolError]) {
+          toolError = kind;
+          errorText = firstLine(text);
+        }
+      } else {
+        toolSuccesses += 1;
+      }
       toolResults.push({ toolUseId: r.tool_use_id, chars: toolResultChars(r.content) });
     }
-    if (hasError) {
+    if (toolError !== undefined) {
       return {
         sessionId: userLine.sessionId,
         slug: userLine.slug,
@@ -315,7 +361,9 @@ function parseMessageLine(userLine: JsonlLine): ParsedEvent | null {
         command: undefined,
         cwd: userLine.cwd,
         kind: 'tool',
-        hasError: true,
+        toolError,
+        errorText,
+        toolSuccesses,
         toolResults,
       };
     }
@@ -455,6 +503,7 @@ function parseMessageLine(userLine: JsonlLine): ParsedEvent | null {
     lastMessage,
     kind: 'tool',
     isTurnEnd,
+    apiError: asst.isApiErrorMessage === true ? true : undefined,
     model,
     usage,
     usageMessageId,

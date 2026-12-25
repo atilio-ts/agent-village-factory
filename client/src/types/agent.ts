@@ -112,6 +112,8 @@ export interface AgentState {
   lastEvent: number;
   lastMessage?: string;
   lastErrorAt?: number;
+  /** medium: shown on the map, clears on the next successful tool result; severe: also alerts, clears on the next prompt. */
+  errorLevel?: 'medium' | 'severe';
   busy?: boolean;
   currentTask?: string;
   cwd: string;

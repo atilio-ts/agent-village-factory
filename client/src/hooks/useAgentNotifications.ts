@@ -44,7 +44,7 @@ function bodyFor(a: AgentAlert): string {
  * active within a poll cycle, cancelling the pending alert.
  */
 const WAITING_DEBOUNCE_MS = 5000;
-/** An error this recent when the turn ends means the turn ended *with* an error. */
+/** A severe error this recent when the turn ends means the turn ended *with* an error. */
 const ERROR_RECENT_MS = 60_000;
 
 function showDesktopNotification(a: AgentAlert, onActivate: (id: string) => void): void {
@@ -155,7 +155,7 @@ export function useAgentNotifications(
         if (a === undefined || a.status !== 'waiting') return; // resumed → not done
         // Fold "ended with an error" into the turn-end: if the just-ended turn
         // had a recent error, surface it as an error alert instead of waiting.
-        const endedWithError = a.lastErrorAt !== undefined && (Date.now() - a.lastErrorAt) < ERROR_RECENT_MS;
+        const endedWithError = a.errorLevel === 'severe' && a.lastErrorAt !== undefined && (Date.now() - a.lastErrorAt) < ERROR_RECENT_MS;
         fire({ agentId: alert.agentId, name: alert.name, category: endedWithError ? 'error' : 'waiting' });
       }, WAITING_DEBOUNCE_MS);
       pendingRef.current.set(alert.agentId, timer);

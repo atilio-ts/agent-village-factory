@@ -13,12 +13,9 @@ export function isPath(detail: string): boolean {
   return /\/[\w.-]+\.[a-zA-Z0-9]+$/.test(detail);
 }
 
-/**
- * Heuristic: this entry represents a failed Bash invocation.
- * Bash-only — other tools surface their own errors differently and we don't
- * have structured exit codes in the activity log right now.
- */
+/** A failed tool result row, or a Bash row whose detail shows a failure. */
 export function isError(action: string, detail: string): boolean {
+  if (action === 'Error') return true;
   if (action !== 'Bash') return false;
   if (detail.includes('→ exit ')) return true;
   if (detail.startsWith('error:')) return true;

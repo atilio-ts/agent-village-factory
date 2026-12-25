@@ -61,19 +61,99 @@ describe('AgentStateManager', () => {
     expect(result!.agent.currentActivity).toBe('idle');
   });
 
-  test('hasError event records lastErrorAt', () => {
-    const mgr = new AgentStateManager();
-    mgr.processEvent(makeEvent());
-    const errTs = Date.now();
-    mgr.processEvent(makeEvent({
-      hasError: true,
-      timestamp: errTs,
-      activity: 'debugging',
-      toolCalls: [],
-      file: undefined,
-    }));
+  describe('error levels', () => {
+    const fail = (toolError: ParsedEvent['toolError'], timestamp = Date.now()) =>
+      makeEvent({ toolError, timestamp, activity: 'debugging', toolCalls: [], file: undefined });
+    const turnEnd = (extra: Partial<ParsedEvent> = {}) =>
+      makeEvent({ isTurnEnd: true, activity: 'thinking', toolCalls: [], file: undefined, ...extra });
+    const success = () => makeEvent({ kind: 'telemetry', toolResults: [{ toolUseId: 'tu-x', chars: 2 }], toolCalls: [] });
 
-    expect(mgr.getAgent('sess-1')!.lastErrorAt).toBe(errTs);
+    test('a minor failure stays out of the map', () => {
+      const mgr = new AgentStateManager();
+      mgr.processEvent(makeEvent());
+      mgr.processEvent(fail('minor'));
+      expect(mgr.getAgent('sess-1')!.errorLevel).toBeUndefined();
+      expect(mgr.getAgent('sess-1')!.lastErrorAt).toBeUndefined();
+    });
+
+    test('a denial or three failures in a row are medium', () => {
+      const mgr = new AgentStateManager();
+      mgr.processEvent(makeEvent());
+      const ts = Date.now();
+      mgr.processEvent(fail('denied', ts));
+      expect(mgr.getAgent('sess-1')!.errorLevel).toBe('medium');
+      expect(mgr.getAgent('sess-1')!.lastErrorAt).toBe(ts);
+
+      const other = new AgentStateManager();
+      other.processEvent(makeEvent());
+      other.processEvent(fail('minor'));
+      other.processEvent(fail('minor'));
+      expect(other.getAgent('sess-1')!.errorLevel).toBeUndefined();
+      other.processEvent(fail('minor'));
+      expect(other.getAgent('sess-1')!.errorLevel).toBe('medium');
+    });
+
+    test('a turn that ends on a failed tool is severe', () => {
+      const mgr = new AgentStateManager();
+      mgr.processEvent(makeEvent());
+      mgr.processEvent(fail('minor'));
+      mgr.processEvent(turnEnd());
+      expect(mgr.getAgent('sess-1')!.errorLevel).toBe('severe');
+    });
+
+    test('an API error is severe', () => {
+      const mgr = new AgentStateManager();
+      mgr.processEvent(makeEvent());
+      mgr.processEvent(turnEnd({ apiError: true }));
+      expect(mgr.getAgent('sess-1')!.errorLevel).toBe('severe');
+    });
+
+    test('a user rejection before the turn ends raises nothing', () => {
+      const mgr = new AgentStateManager();
+      mgr.processEvent(makeEvent());
+      mgr.processEvent(fail('user'));
+      mgr.processEvent(turnEnd());
+      expect(mgr.getAgent('sess-1')!.errorLevel).toBeUndefined();
+    });
+
+    test('a turn that ends on a hook block is not severe', () => {
+      const mgr = new AgentStateManager();
+      mgr.processEvent(makeEvent());
+      mgr.processEvent(fail('hook'));
+      mgr.processEvent(turnEnd());
+      expect(mgr.getAgent('sess-1')!.errorLevel).toBeUndefined();
+    });
+
+    test('failures that share a line with a success do not add up', () => {
+      const mgr = new AgentStateManager();
+      mgr.processEvent(makeEvent());
+      for (let i = 0; i < 3; i++) mgr.processEvent(makeEvent({ ...fail('minor'), toolSuccesses: 1 }));
+      expect(mgr.getAgent('sess-1')!.errorLevel).toBeUndefined();
+      mgr.processEvent(turnEnd());
+      expect(mgr.getAgent('sess-1')!.errorLevel).toBeUndefined();
+    });
+
+    test('a severe error survives late results and clears on the next prompt', () => {
+      const mgr = new AgentStateManager();
+      mgr.processEvent(makeEvent());
+      mgr.processEvent(turnEnd({ apiError: true }));
+      mgr.processEvent(success());
+      expect(mgr.getAgent('sess-1')!.errorLevel).toBe('severe');
+      mgr.processEvent(makeEvent({ kind: 'task', currentTask: 'again', activity: 'thinking', toolCalls: [], file: undefined }));
+      expect(mgr.getAgent('sess-1')!.errorLevel).toBeUndefined();
+      expect(mgr.getAgent('sess-1')!.lastErrorAt).toBeUndefined();
+    });
+
+    test('a successful tool result clears the error', () => {
+      const mgr = new AgentStateManager();
+      mgr.processEvent(makeEvent());
+      mgr.processEvent(fail('denied'));
+      mgr.processEvent(success());
+      expect(mgr.getAgent('sess-1')!.errorLevel).toBeUndefined();
+      expect(mgr.getAgent('sess-1')!.lastErrorAt).toBeUndefined();
+      mgr.processEvent(turnEnd());
+      expect(mgr.getAgent('sess-1')!.errorLevel).toBeUndefined();
+    });
   });
 
   test('busy agent does NOT flip to idle within busy grace window', () => {

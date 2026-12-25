@@ -1,4 +1,4 @@
-import type { AgentSource, AgentState, ContextUsage, HeroClass, HeroColor, PluginUsage, SkillUsage } from '../types';
+import type { AgentSource, AgentState, ContextUsage, ErrorLevel, HeroClass, HeroColor, PluginUsage, SkillUsage } from '../types';
 import { HERO_COLORS, estimateTokens } from '../types';
 import { USER_INPUT_TOOLS, type ParsedEvent } from '../parsers/session-parser';
 import { resolveContextWindow } from './context-window';
@@ -16,6 +16,13 @@ const PENDING_AGENT_RESULTS_CAP = 1000;
 const PENDING_HINTS_CAP = 200;
 /** A compaction episode (markers + the zero/drop samples around it) is over once a real sample lands, or after this long. */
 const COMPACTION_EPISODE_MAX_MS = 10 * 60_000;
+const REPEATED_TOOL_ERRORS = 3;
+
+/** Raise the agent's error level; never lowers it. */
+function flagError(agent: AgentState, level: ErrorLevel, timestamp: number): void {
+  if (agent.errorLevel !== 'severe') agent.errorLevel = level;
+  agent.lastErrorAt = timestamp;
+}
 
 function cwdBasename(cwd: string): string {
   const parts = cwd.split('/').filter((p) => p.length > 0);
@@ -182,6 +189,10 @@ interface AgentTelemetry {
   compactionPending: boolean;
   /** AskUserQuestion / ExitPlanMode tool_use ids still waiting for the user's answer. */
   pendingUserInput: Set<string>;
+  /** Failed tool results since the last success, user rejections aside. */
+  failedTools: number;
+  /** The latest failure was a PreToolUse hook block. */
+  lastFailWasHook: boolean;
 }
 
 /** Telemetry that arrived before the session's first real event. */
@@ -395,9 +406,7 @@ export class AgentStateManager {
 
   /** Overlay turn-end ('waiting') and error timestamps on top of derived status. */
   private applyTurnAndError(agent: AgentState, event: ParsedEvent): void {
-    if (event.hasError === true) {
-      agent.lastErrorAt = event.timestamp;
-    }
+    this.applyError(agent, event);
     if (event.isTurnEnd === true) {
       agent.busy = false;
       // Turn end only takes effect when the agent isn't already idle/completed.
@@ -412,9 +421,43 @@ export class AgentStateManager {
     }
   }
 
+  /**
+   * Minor failures only reach the feed. Denials or REPEATED_TOOL_ERRORS in a row
+   * show on the map; an API error or a turn that ends on a failed tool (hook
+   * blocks aside) also alerts.
+   */
+  private applyError(agent: AgentState, event: ParsedEvent): void {
+    const t = this.telemetryFor(agent);
+    if (event.toolError === 'user' || (event.toolSuccesses ?? 0) > 0) {
+      t.failedTools = 0;
+      if ((event.toolSuccesses ?? 0) > 0) this.clearError(agent, true);
+    } else if (event.toolError !== undefined) {
+      t.failedTools += 1;
+      t.lastFailWasHook = event.toolError === 'hook';
+      if (t.failedTools >= REPEATED_TOOL_ERRORS) flagError(agent, 'medium', event.timestamp);
+    }
+    if (event.toolError === 'denied') flagError(agent, 'medium', event.timestamp);
+    if (event.apiError === true || (event.isTurnEnd === true && t.failedTools > 0 && !t.lastFailWasHook)) {
+      flagError(agent, 'severe', event.timestamp);
+    }
+    if (event.isTurnEnd === true) t.failedTools = 0;
+  }
+
+  /** A severe error lasts until the user's next prompt, so the turn-end alert can still read it. */
+  private clearError(agent: AgentState, keepSevere: boolean): boolean {
+    if (agent.errorLevel === undefined || (keepSevere && agent.errorLevel === 'severe')) return false;
+    agent.errorLevel = undefined;
+    agent.lastErrorAt = undefined;
+    return true;
+  }
+
   private applyTaskUpdate(agent: AgentState, event: ParsedEvent): void {
     if (event.currentTask !== undefined) {
       agent.currentTask = event.currentTask;
+    }
+    if (event.isResumeHint !== true) {
+      this.telemetryFor(agent).failedTools = 0;
+      this.clearError(agent, false);
     }
     // A user prompt is real activity: bump lastEvent so the agent gets revived
     // out of idle/completed when the next applyDerivedStatus runs.
@@ -663,6 +706,8 @@ export class AgentStateManager {
       pendingSkillLoads: [],
       compactionPending: false,
       pendingUserInput: new Set(),
+      failedTools: 0,
+      lastFailWasHook: false,
     });
     return agent;
   }
@@ -670,7 +715,7 @@ export class AgentStateManager {
   private telemetryFor(agent: AgentState): AgentTelemetry {
     let t = this.telemetry.get(agent.id);
     if (t === undefined) {
-      t = { toolUseIndex: new Map(), pendingSkillLoads: [], compactionPending: false, pendingUserInput: new Set() };
+      t = { toolUseIndex: new Map(), pendingSkillLoads: [], compactionPending: false, pendingUserInput: new Set(), failedTools: 0, lastFailWasHook: false };
       this.telemetry.set(agent.id, t);
     }
     return t;
@@ -968,6 +1013,10 @@ export class AgentStateManager {
       changed.add(agent);
     }
     if (event.skillLoad !== undefined && this.applySkillLoad(agent, event)) changed.add(agent);
+    if ((event.toolResults?.length ?? 0) > 0) {
+      this.telemetryFor(agent).failedTools = 0;
+      if (this.clearError(agent, true)) changed.add(agent);
+    }
     for (const result of event.toolResults ?? []) {
       for (const a of this.applyToolResult(agent, result.toolUseId, result.chars)) changed.add(a);
       if (this.telemetryFor(agent).pendingUserInput.delete(result.toolUseId) && agent.status === 'waiting') {
