@@ -15,6 +15,18 @@ const render = (a: AgentState, agents: AgentState[] = [a]) =>
   renderToStaticMarkup(createElement(DetailPanel, { agent: a, agents, onClose: () => {}, onSelectAgent: () => {} }));
 
 describe('DetailPanel', () => {
+  test('the header shows the session label with the name and the agent as the role', () => {
+    const html = render(agent({ title: 'Etapa 7', agentSetting: 'tester' }));
+    expect(html).toContain('village · Etapa 7');
+    expect(html).toContain('<div class="detail-class">tester</div>');
+  });
+
+  test('a subagent shows its type as the role, a plain session shows none', () => {
+    const sub = agent({ id: 'agent-1', isSubagent: true, parentId: 's1', depth: 1, subagentType: 'reviewer' });
+    expect(render(sub)).toContain('<div class="detail-class">reviewer</div>');
+    expect(render(agent({}))).not.toContain('detail-class');
+  });
+
   test('lists token kinds with a total and never a cost', () => {
     const html = render(agent({}));
     expect(html).toContain('Tokens');

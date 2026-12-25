@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import {
-  HERO_LABEL_COLOR, modelBadge, displayActivity, formatTokens, isSubagentAgent, sessionLabel,
+  HERO_LABEL_COLOR, agentLabel, agentRole, modelBadge, displayActivity, formatTokens, isSubagentAgent,
   type AgentState,
 } from '../types/agent';
 import { HeroAvatar } from './HeroAvatar';
@@ -85,10 +85,10 @@ export function DetailPanel({ agent, agents, onClose, onSelectAgent }: DetailPan
         </span>
         <div className="detail-topbar-body">
           <div className="detail-name-row">
-            <span className="detail-name" style={{ color: HERO_LABEL_COLOR[agent.heroColor] }}>{agent.name}</span>
+            <span className="detail-name" style={{ color: HERO_LABEL_COLOR[agent.heroColor] }} title={agentLabel(agent, agents)}>{agentLabel(agent, agents)}</span>
           </div>
           {(() => {
-            const role = isSubagentAgent(agent) ? agent.subagentType : sessionLabel(agent, agents);
+            const role = agentRole(agent);
             return role === undefined ? null : <div className="detail-class">{role}</div>;
           })()}
         </div>

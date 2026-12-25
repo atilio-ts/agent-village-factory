@@ -212,6 +212,10 @@ export function sessionLabel(agent: AgentState, agents: readonly AgentState[]): 
 }
 
 /** Project name plus the session label when there is one. */
+/** Role shown next to the name: the subagent type, or the agent a session was started with. */
+export const agentRole = (agent: Pick<AgentState, 'subagentType' | 'agentSetting'>): string | undefined =>
+  agent.subagentType ?? agent.agentSetting;
+
 export function agentLabel(agent: AgentState, agents: readonly AgentState[]): string {
   const label = sessionLabel(agent, agents);
   return label === undefined ? agent.name : `${agent.name} · ${label}`;

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { eventBridge } from '../game/EventBridge';
 import type { TooltipAnchor } from '../game/tooltipAnchor';
 import {
-  CONTEXT_LEVEL_COLOR, HERO_LABEL_COLOR, agentLabel, contextLevel, contextPct, skillShortName,
+  CONTEXT_LEVEL_COLOR, HERO_LABEL_COLOR, agentLabel, agentRole, contextLevel, contextPct, skillShortName,
   type AgentState,
 } from '../types/agent';
 import './VillageTooltip.css';
@@ -52,12 +52,13 @@ export function tooltipContent(agent: AgentState, agents: readonly AgentState[] 
   const pct = contextPct(agent.context);
   const t = agent.tokenUsage;
   const tokens = t.input + t.output + t.cacheRead + t.cacheWrite;
+  const role = agentRole(agent);
   const line = agent.status === 'active' && agent.permission !== undefined ? `needs permission · ${clip(agent.permission.message, TOOL_MAX)}`
     : detail !== undefined && agent.status === 'active' ? `${state} · ${detail}` : state;
   return {
     name: clip(agentLabel(agent, agents), NAME_MAX),
     color: HERO_LABEL_COLOR[agent.heroColor],
-    role: agent.subagentType === undefined ? null : clip(agent.subagentType, LABEL_MAX),
+    role: role === undefined ? null : clip(role, LABEL_MAX),
     task: agent.currentTask ? clip(agent.currentTask, TASK_MAX) : null,
     tool: agent.turnStart === undefined || agent.status !== 'active' ? line : `${line} · ${elapsed(agent.turnStart, now)}`,
     usage: tokens === 0 && pct === null ? null : {

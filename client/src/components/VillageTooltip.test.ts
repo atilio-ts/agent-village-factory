@@ -42,6 +42,11 @@ describe('tooltipContent', () => {
     expect(c.role).toBe('tester');
     expect(JSON.stringify(c)).not.toContain('OPUS');
   });
+
+  test('a session shows the agent it runs as, and no role without one', () => {
+    expect(tooltipContent(agent({ agentSetting: 'reviewer' })).role).toBe('reviewer');
+    expect(tooltipContent(agent({})).role).toBeNull();
+  });
 });
 
 describe('turn time', () => {
