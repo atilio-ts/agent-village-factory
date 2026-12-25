@@ -116,6 +116,8 @@ export interface AgentState {
   errorLevel?: 'medium' | 'severe';
   busy?: boolean;
   currentTask?: string;
+  /** Time of the user's latest typed prompt: the start of the current turn. */
+  turnStart?: number;
   cwd: string;
   /** Session title from the transcript's ai-title line. */
   title?: string;

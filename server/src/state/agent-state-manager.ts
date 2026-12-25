@@ -487,6 +487,7 @@ export class AgentStateManager {
       agent.currentTask = event.currentTask;
     }
     if (event.isResumeHint !== true) {
+      agent.turnStart = event.timestamp;
       resetFailures(this.telemetryFor(agent));
       this.clearError(agent, false);
     }
@@ -720,6 +721,7 @@ export class AgentStateManager {
       lastEvent: event.timestamp,
       lastMessage: event.lastMessage,
       currentTask: event.currentTask,
+      turnStart: event.kind === 'task' ? event.timestamp : undefined,
       cwd: event.cwd ?? '',
       configDir: meta.configDir ?? '',
       source: meta.source ?? 'claude',

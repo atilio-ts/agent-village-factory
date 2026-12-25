@@ -114,6 +114,8 @@ export interface AgentState {
   errorLevel?: ErrorLevel; // medium clears on the next successful tool result, both on the next prompt
   busy?: boolean;         // true when agent is mid-turn (user prompt or tool_use without isTurnEnd)
   currentTask?: string;   // current user prompt (from JSONL last-prompt) — what the agent is working on
+  /** Time of the user's latest typed prompt: the start of the current turn. */
+  turnStart?: number;
   cwd: string;            // project working directory
   title?: string;         // session title from the transcript's ai-title line
   agentSetting?: string;  // agent the session runs as (`claude --agent <name>`)
