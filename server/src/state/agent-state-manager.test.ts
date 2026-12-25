@@ -462,7 +462,6 @@ describe('AgentStateManager', () => {
   test('subagent idle is resurrected by a fresh tool event', () => {
     const mgr = new AgentStateManager({
       subagentIdleThresholdMs: 120_000,
-      subagentBusyIdleGraceMs: 180_000,
       subagentCompletedThresholdMs: 5 * 60_000,
     });
     const subId = 'agent-aside_question-43e8a1e24296c9a5';
@@ -1190,6 +1189,7 @@ describe('AgentStateManager review fixes', () => {
     mgr.processEvent(telem({ taskNotification: { toolUseId: 'toolu_C', resultChars: 594 } }));
     expect(mgr.getAgent('agent-bg')!.returnedTokens).toBe(149);
   });
+
   test('a task-notification completes a subagent stuck mid-turn until it is resumed', () => {
     const mgr = new AgentStateManager();
     mgr.processEvent(makeEvent({ sessionId: 'agent-stuck', timestamp: T0, kind: 'tool', isTurnEnd: false }), { isSubagent: true, parentId: 'sess-1', spawnToolUseId: 'toolu_D' });
@@ -1235,7 +1235,6 @@ describe('AgentStateManager review fixes', () => {
     mgr.refreshAll();
     expect(mgr.getAgent('agent-late')).toMatchObject({ status: 'completed', busy: false });
   });
-
 
   test('a skill body is matched to the pending invocation whose name ends with the path basename, not blindly FIFO', () => {
     const mgr = new AgentStateManager();

@@ -209,7 +209,7 @@ const providerHandlers: ProviderHandlers = {
 
 const claudeProvider = new ClaudeProvider({ maxAgeMs: SESSION_MAX_AGE_MS });
 
-function allConfigDirs(): string[] {
+function allConfigDirs(): readonly string[] {
   return claudeProvider.getConfigDirs();
 }
 
