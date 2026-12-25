@@ -1406,6 +1406,22 @@ describe('session title and branch', () => {
     expect(r!.agent.agentSetting).toBe('reviewer');
   });
 
+  test('an empty agent setting clears the previous agent', () => {
+    const mgr = new AgentStateManager();
+    mgr.processEvent(makeEvent({ kind: 'telemetry', agentSetting: 'tester', timestamp: 0, toolCalls: [] }));
+    mgr.processEvent(makeEvent());
+    const r = mgr.processEvent(makeEvent({ kind: 'telemetry', agentSetting: '', timestamp: 0, toolCalls: [] }));
+    expect(r).not.toBeNull();
+    expect(r!.agent.agentSetting).toBeUndefined();
+  });
+
+  test('an empty agent setting that arrives before the session leaves no agent', () => {
+    const mgr = new AgentStateManager();
+    mgr.processEvent(makeEvent({ kind: 'telemetry', agentSetting: '', timestamp: 0, toolCalls: [] }));
+    const r = mgr.processEvent(makeEvent());
+    expect(r!.agent.agentSetting).toBeUndefined();
+  });
+
   test('a title line does not wake a waiting session', () => {
     const mgr = new AgentStateManager();
     mgr.processEvent(makeEvent());

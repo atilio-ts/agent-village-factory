@@ -668,8 +668,9 @@ describe('session title and branch', () => {
     expect(e!.timestamp).toBe(0);
   });
 
-  test('an empty agent-setting is ignored', () => {
-    expect(parseJsonlLine(JSON.stringify({ type: 'agent-setting', agentSetting: '', sessionId: 's' }))).toBeNull();
+  test('an empty agent-setting is kept so the session drops its agent', () => {
+    const e = parseJsonlLine(JSON.stringify({ type: 'agent-setting', agentSetting: '', sessionId: 's' }));
+    expect(e!.agentSetting).toBe('');
   });
 
   test('message lines carry their branch, except HEAD', () => {

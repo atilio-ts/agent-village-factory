@@ -1,6 +1,9 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, spyOn, test } from 'bun:test';
+import { HERO_LABEL_COLOR } from '../../types/agent';
 import { buildRoleSheet, detectLocalArt, localArt, parseMapping, type Pixels } from './localArt';
 import { FRAME_H, FRAME_W, SHEET_COLS, charFrame } from './village16';
+
+const hexRgbOf = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
 
 const valid = {
   framesPerDirection: 3,
@@ -19,6 +22,25 @@ describe('parseMapping', () => {
     expect(parseMapping({ ...valid, roles: { wizard: { sheet: 'a.png', col: 0, row: 0 } } })).toBeNull();
     expect(parseMapping({ ...valid, roles: { scribe: { sheet: '../secret.png', col: 0, row: 0 } } })).toBeNull();
     expect(parseMapping('<!doctype html>')).toBeNull();
+  });
+
+  test('warns about ignored roles and maps the removed knight to peasant', () => {
+    const warn = spyOn(console, 'warn').mockImplementation(() => {});
+    const cell = { sheet: 'people.png', col: 0, row: 0 };
+    const m = parseMapping({ ...valid, roles: { ...valid.roles, knight: cell, wizard: cell } });
+    expect(m?.roles.peasant).toEqual(cell);
+    expect(warn.mock.calls.flat().join(' ')).toContain('wizard');
+    expect(warn.mock.calls.flat().join(' ')).not.toContain('knight');
+    warn.mockRestore();
+  });
+
+  test('an explicit peasant wins over knight in either key order', () => {
+    const warn = spyOn(console, 'warn').mockImplementation(() => {});
+    const knight = { sheet: 'old.png', col: 1, row: 1 };
+    const peasant = { sheet: 'new.png', col: 2, row: 2 };
+    expect(parseMapping({ ...valid, roles: { knight, peasant } })?.roles.peasant).toEqual(peasant);
+    expect(parseMapping({ ...valid, roles: { peasant, knight } })?.roles.peasant).toEqual(peasant);
+    warn.mockRestore();
   });
 
   test('rejects directions outside 0..3 or repeated', () => {
@@ -94,6 +116,8 @@ describe('buildRoleSheet', () => {
 
   test('professions get the trim and the full-outfit blocks', () => {
     expect(sheet.height).toBe(16 * 4 * FRAME_H);
+    const o = frameOrigin(charFrame({ role: 'scribe', color: 'red', outfit: 'full' }, 0, 0));
+    expect(px(sheet, o.x + 7, o.y + 29)).toEqual([...hexRgbOf(HERO_LABEL_COLOR.red), 255]);
   });
 
   test('the king gets a single color block', () => {

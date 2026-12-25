@@ -28,7 +28,7 @@ const BUILDING_FOR_ACTIVITY: Record<AgentActivity, BuildingId> = {
   debugging: 'tower',
   reviewing: 'tower',
   git: 'stall',
-  // Status, not activity, sends agents to the tavern; an active knight between tools waits at the castle.
+  // Status, not activity, sends agents to the tavern; an active session between tools waits at the castle.
   idle: 'castle',
 };
 

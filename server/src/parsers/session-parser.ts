@@ -287,7 +287,7 @@ export function parseJsonlLine(raw: string): ParsedEvent | null {
 
   if (parsed.type === 'agent-setting') {
     const a = parsed as JsonlLine;
-    if (typeof a.agentSetting !== 'string' || a.agentSetting.length === 0) return null;
+    if (typeof a.agentSetting !== 'string') return null;
     return {
       sessionId: a.sessionId, slug: undefined, timestamp: 0, activity: 'idle', toolCalls: [],
       file: undefined, command: undefined, cwd: undefined, kind: 'telemetry', agentSetting: a.agentSetting,

@@ -17,6 +17,7 @@ describe('lookForAgent', () => {
   });
 
   test('a session never becomes a critter, whatever its agent', () => {
+    expect(lookForAgent(agentSession(''))).toMatchObject({ kind: 'person', role: 'peasant' });
     expect(lookForAgent(agentSession('Explore'))).toMatchObject({ kind: 'person', role: 'peasant' });
     expect(lookForAgent(agentSession('constructor'))).toMatchObject({ kind: 'person', role: 'peasant' });
   });

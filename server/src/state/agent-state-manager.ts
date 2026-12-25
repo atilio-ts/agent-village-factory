@@ -763,8 +763,9 @@ export class AgentStateManager {
       agent.title = event.title;
       changed = true;
     }
-    if (event.agentSetting !== undefined && event.agentSetting !== agent.agentSetting) {
-      agent.agentSetting = event.agentSetting;
+    const setting = event.agentSetting === '' ? undefined : event.agentSetting;
+    if (event.agentSetting !== undefined && setting !== agent.agentSetting) {
+      agent.agentSetting = setting;
       changed = true;
     }
     if (event.gitBranch !== undefined && event.gitBranch !== agent.gitBranch) {
@@ -781,7 +782,7 @@ export class AgentStateManager {
     if (model === undefined && window === undefined && event.title === undefined && event.agentSetting === undefined) return;
     const hints = this.pendingHints.get(event.sessionId) ?? {};
     if (event.title !== undefined) hints.title = event.title;
-    if (event.agentSetting !== undefined) hints.agentSetting = event.agentSetting;
+    if (event.agentSetting !== undefined) hints.agentSetting = event.agentSetting === '' ? undefined : event.agentSetting;
     if (model !== undefined) hints.model = model;
     if (window !== undefined) hints.window = window;
     if (!this.pendingHints.has(event.sessionId)) evictOldest(this.pendingHints, PENDING_HINTS_CAP);

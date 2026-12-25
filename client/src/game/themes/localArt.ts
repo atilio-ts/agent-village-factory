@@ -49,9 +49,15 @@ export function parseMapping(raw: unknown): PackMapping | null {
   const roles: Partial<Record<PersonRole, PackCell>> = {};
   for (const [role, cell] of Object.entries((m.roles ?? {}) as Record<string, unknown>)) {
     const c = cell as Partial<PackCell> | null;
-    if (!(PERSON_ROLES as readonly string[]).includes(role) || c === null || typeof c !== 'object') continue;
+    if (role === 'knight' && 'peasant' in (m.roles as object)) continue;
+    const key = role === 'knight' ? 'peasant' : role;
+    if (!(PERSON_ROLES as readonly string[]).includes(key)) {
+      console.warn(`village16.json: ignoring unknown role "${role}"`);
+      continue;
+    }
+    if (c === null || typeof c !== 'object') continue;
     if (typeof c.sheet !== 'string' || !SHEET_NAME.test(c.sheet) || !isInt(c.col) || !isInt(c.row)) continue;
-    roles[role as PersonRole] = { sheet: c.sheet, col: c.col, row: c.row };
+    roles[key as PersonRole] = { sheet: c.sheet, col: c.col, row: c.row };
   }
   if (Object.keys(roles).length === 0) return null;
   return { framesPerDirection: frames, directions: dirs as Record<Direction, number>, walk: walk as number[], roles };

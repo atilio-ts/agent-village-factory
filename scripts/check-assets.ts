@@ -29,10 +29,13 @@ interface Expected {
   size?: { width: number; height: number };
 }
 
-/** Width and height from the IHDR chunk of a PNG file. */
-function pngSize(file: string): { width: number; height: number } {
-  const head = readFileSync(file).subarray(16, 24);
-  return { width: head.readUInt32BE(0), height: head.readUInt32BE(4) };
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+/** Width and height from the IHDR chunk of a PNG file, or null when the file is not a readable PNG. */
+function pngSize(file: string): { width: number; height: number } | null {
+  const bytes = readFileSync(file);
+  if (bytes.length < 24 || !bytes.subarray(0, 8).equals(PNG_SIGNATURE)) return null;
+  return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
 }
 
 function collectExpected(): Expected[] {
@@ -65,6 +68,10 @@ function main(): number {
     }
     if (e.size === undefined) continue;
     const got = pngSize(full);
+    if (got === null) {
+      wrongSize.push(`  [${e.source}] ${e.path}: not a valid PNG`);
+      continue;
+    }
     if (got.width !== e.size.width || got.height !== e.size.height) {
       wrongSize.push(`  [${e.source}] ${e.path}: ${got.width}×${got.height}, expected ${e.size.width}×${e.size.height}`);
     }
