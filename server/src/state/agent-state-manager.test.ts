@@ -731,7 +731,7 @@ describe('AgentStateManager', () => {
     });
   });
 
-  describe('markTurnEnd (Stop hook)', () => {
+  describe('markTurnEnd', () => {
     test('promotes an active agent to waiting and reports the change', () => {
       const mgr = new AgentStateManager();
       mgr.processEvent(makeEvent());

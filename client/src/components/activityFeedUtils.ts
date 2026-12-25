@@ -28,8 +28,6 @@ export function isError(action: string, detail: string): boolean {
 /**
  * Race fallback: a log entry can theoretically arrive before its agent:new.
  * Derive a readable name from the id so we don't show "agent-aside_" truncated.
- * Mirror the existing logic from ActivityFeed.tsx pre-redesign — innocuous if
- * the race never fires.
  */
 export function getAgentNameFallback(agentId: string): string {
   if (agentId.startsWith('agent-')) {

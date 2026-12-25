@@ -1,4 +1,4 @@
-// --- Hero classes (3 unit types, assigned cyclically) ---
+// --- Hero class: warrior for a session, archer for a Workflow agent, pawn for other subagents ---
 export const HERO_CLASSES = ['warrior', 'archer', 'pawn'] as const;
 export type HeroClass = (typeof HERO_CLASSES)[number];
 
@@ -18,14 +18,14 @@ export type AgentSource = (typeof AGENT_SOURCES)[number];
 
 // --- Agent activity (maps to village buildings) ---
 export type AgentActivity =
-  | 'reading'    // Library: Read, Grep, Glob
-  | 'editing'    // Forge: Edit, Write
-  | 'thinking'   // Wizard Tower: long text, thinking blocks
-  | 'bash'       // Arena: Bash
-  | 'idle'       // Tavern: no activity
-  | 'git'        // Chapel: git commit/push inside Bash
-  | 'debugging'  // Alchemist Shop: fix after errors
-  | 'reviewing'; // Watchtower: Agent subagent, review
+  | 'reading'    // Read, Grep, Glob
+  | 'editing'    // Edit, Write, NotebookEdit
+  | 'thinking'   // text and thinking blocks
+  | 'bash'       // Bash
+  | 'idle'       // no activity
+  | 'git'        // git commit/push/merge/rebase/cherry-pick inside Bash
+  | 'debugging'  // fix after errors
+  | 'reviewing'; // Agent subagent
 
 // --- Tool call record ---
 export interface ToolCall {

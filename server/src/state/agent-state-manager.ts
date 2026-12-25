@@ -50,12 +50,7 @@ function deriveAgentName(slug: string | undefined, cwd: string | undefined, sess
   return sessionId.slice(0, 8);
 }
 
-/**
- * Hero class by role: every main conversation is a knight (`warrior`); the
- * agents working for it are pawns, and ultra-mode Workflow squads are archers.
- * The class is the first thing the eye reads on the map, so it must never be
- * ambiguous between "the agent I'm talking to" and "its helpers".
- */
+/** Hero class: warrior for a main session, archer for a Workflow agent, pawn for other subagents. */
 function heroClassFor(isSubagent: boolean, isWorkflow: boolean): HeroClass {
   if (!isSubagent) return 'warrior';
   return isWorkflow ? 'archer' : 'pawn';
@@ -122,7 +117,7 @@ export interface SessionMeta {
   /** Subagent nesting level: 1 = spawned by the session, 2+ = spawned by a subagent. */
   depth?: number;
   subagentType?: string;
-  /** True for ultra-mode Workflow agents (rendered as archers). */
+  /** True for ultra-mode Workflow agents. */
   isWorkflow?: boolean;
   /** The parent's Agent tool_use id that spawned this subagent — links its returned result size. */
   spawnToolUseId?: string;
@@ -180,8 +175,8 @@ interface AgentTelemetry {
   /** Skill names invoked whose bodies haven't been seen yet (matched by name, else FIFO). */
   pendingSkillLoads: string[];
   /**
-   * True from a compaction marker until the next real context sample: both
-   * CLIs write two markers per compaction and a zero/dropped sample between
+   * True from a compaction marker until the next real context sample: Claude
+   * Code writes two markers per compaction and a zero/dropped sample between
    * them, which would otherwise count the same compaction 2-3 times.
    */
   compactionPending: boolean;
@@ -408,8 +403,7 @@ export class AgentStateManager {
       // Turn end only takes effect when the agent isn't already idle/completed.
       if (agent.status === 'active' || agent.status === 'waiting') {
         agent.status = 'waiting';
-        // Drop activity to 'idle' so the hero walks to the tavern, not the
-        // Wizard Tower (which is mapped to 'thinking', the parser's default).
+        // 'idle' activity keeps the hero off the thinking building while it waits.
         agent.currentActivity = 'idle';
       }
     } else {
@@ -426,9 +420,7 @@ export class AgentStateManager {
     // out of idle/completed when the next applyDerivedStatus runs.
     agent.lastEvent = event.timestamp;
     agent.busy = true;
-    // If the hero was parked at the Tavern (idle) and the new task event signals
-    // thinking, move it to the Wizard Tower — without teleporting heroes that
-    // are already mid-activity (reading/editing/bash/…).
+    // A resting hero that starts thinking leaves idle; heroes already mid-activity keep theirs.
     if (agent.currentActivity === 'idle' && event.activity === 'thinking') {
       agent.currentActivity = 'thinking';
     }
@@ -446,15 +438,7 @@ export class AgentStateManager {
     delete agent.permission;
   }
 
-  /**
-   * Authoritative turn-end pushed by the Claude Code `Stop` hook: the main
-   * agent finished responding and is waiting for the user. Mirrors the JSONL
-   * `isTurnEnd` path (only promotes an active/waiting agent, never resurrects an
-   * idle/completed one, and never touches subagents) but arrives immediately and
-   * without the inference's false positives. Does not bump `lastEvent` — the
-   * idle/completed timers still run off real activity. Returns true if the
-   * agent's visible state changed (so the caller can broadcast).
-   */
+  /** Turn end like the JSONL `isTurnEnd` path, for an active main session; true if its visible state changed. */
   markTurnEnd(sessionId: string): boolean {
     const agent = this.agents.get(sessionId);
     if (agent === undefined) return false;

@@ -15,7 +15,7 @@ const TOOL_ACTIVITY_MAP: Record<string, AgentActivity> = {
   Write: 'editing',
   Bash: 'bash',
   NotebookEdit: 'editing',
-  // Dispatching a subagent (Task/code review/etc.) → Watchtower.
+  // Dispatching a subagent → tower.
   Agent: 'reviewing',
 };
 
@@ -38,7 +38,7 @@ function asNonNegInt(v: unknown): number {
  * WRITE tokens (`cache_creation_input_tokens`, billed at 1.25×–2× input) are kept
  * SEPARATE: writes are 12.5–20× more expensive than reads, so folding them into
  * a single "cached" bucket and pricing it at the read rate massively misprices a
- * session (the old behaviour). Returns undefined when there's no usable usage
+ * session. Returns undefined when there's no usable usage
  * data so we don't manufacture zero rows.
  */
 export function parseUsage(

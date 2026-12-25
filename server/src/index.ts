@@ -210,7 +210,7 @@ function allConfigDirs(): string[] {
 
 // --- Lifecycle: active → idle (5m) → completed (30m) → removed (2h, keep min 5) ---
 setInterval(() => {
-  // Phase 1: active → idle (5 min without events)
+  // active → idle (5 min without events)
   const idled = stateManager.checkIdleAgents(IDLE_THRESHOLD_MS);
   for (const sessionId of idled) {
     const agent = stateManager.getAgent(sessionId);
@@ -219,7 +219,7 @@ setInterval(() => {
     }
   }
 
-  // Phase 2: idle → completed (30 min without events)
+  // idle → completed (30 min without events)
   const completed = stateManager.checkCompletedAgents(COMPLETED_THRESHOLD_MS);
   for (const sessionId of completed) {
     const agent = stateManager.getAgent(sessionId);
@@ -228,7 +228,7 @@ setInterval(() => {
     }
   }
 
-  // Phase 3: remove completed agents older than 2h (always keep at least 5)
+  // remove completed agents older than 2h (always keep at least 5)
   const removed = stateManager.cleanupStaleAgents(STALE_THRESHOLD_MS, MIN_VISIBLE_AGENTS);
   for (const sessionId of removed) {
     wsServer.broadcastAgentComplete(sessionId);
@@ -239,10 +239,7 @@ setInterval(() => {
   }
 }, 30_000);
 
-// Start both providers before the HTTP server so the very first client
-// connection's snapshot already carries the discovered configDirs (instead
-// of racing the async auto-discovery and incorrectly reporting "no agent
-// CLI install").
+// Start the provider before the HTTP server so the first snapshot already carries the discovered configDirs.
 await claudeProvider.start(providerHandlers);
 
 if (allConfigDirs().length === 0) {
@@ -299,7 +296,7 @@ const server = Bun.serve({
       wsServer.handleClose(ws);
     },
     message() {
-      // Client-to-server messages not needed in Phase 1
+      // The client sends nothing.
     },
   },
 });

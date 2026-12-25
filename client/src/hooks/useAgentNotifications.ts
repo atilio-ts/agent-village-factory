@@ -114,9 +114,7 @@ export function useAgentNotifications(
     if (!categoryEnabled(s, alert.category)) return;
     if (s.notificationsEnabled) showDesktopNotification(alert, onActivateRef.current);
     if (s.soundEnabled) playChime(alert.category, s.volume);
-    // Always surface the alert to the app (notification history + toast). The
-    // app gates the transient toast on its own setting; the history records
-    // every alert regardless, so the menu is a complete log.
+    // Surface every alert to the app; it gates the toast on its own setting.
     onAlertRef.current({
       agentId: alert.agentId,
       name: alert.name,

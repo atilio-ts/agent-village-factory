@@ -13,8 +13,8 @@ export const AGENT_SOURCES = ['claude'] as const;
 export type AgentSource = (typeof AGENT_SOURCES)[number];
 
 /**
- * Hero color tinted for text labels on dark backgrounds (Phaser name tag,
- * Party Bar, Detail Panel, Activity Feed rows). Bright enough to read
+ * Hero color tinted for text labels on dark backgrounds (Party Bar, Detail
+ * Panel, Activity Feed rows). Bright enough to read
  * against #1a1a2e.
  */
 export const HERO_LABEL_COLOR: Record<HeroColor, string> = {
@@ -125,14 +125,13 @@ export interface AgentState {
   source: AgentSource;
   /** Raw model id from Claude Code (e.g. `claude-opus-4-6`). Undefined when the JSONL predates the field. */
   model?: string;
-  /** True for Claude Code subagents (Task tool). Set by the server once it
-   * sends the flag; until then `isSubagentAgent()` falls back to the id prefix. */
+  /** True for Claude Code subagents (Task tool). */
   isSubagent?: boolean;
   /** Context-window occupancy; undefined until the first usage sample. */
   context?: ContextUsage;
-  /** Skills loaded this session. Optional on the client for snapshots from older servers. */
+  /** Skills loaded this session. */
   skills?: SkillUsage[];
-  /** Plugins / MCP servers called this session. Optional for the same reason. */
+  /** Plugins / MCP servers called this session. */
   plugins?: PluginUsage[];
   /** Skill the latest assistant message was attributed to. */
   activeSkill?: string;
@@ -167,7 +166,7 @@ export function contextLevel(pct: number): ContextLevel {
   return 'ok';
 }
 
-/** Color per saturation level — shared by the Phaser bar, Party Bar, Detail Panel and Top Bar. */
+/** Color per saturation level — shared by the Phaser bar, Detail Panel and tooltip. */
 export const CONTEXT_LEVEL_COLOR: Record<ContextLevel, string> = {
   ok:       '#7ED9A0',
   warn:     '#FFD27A',
@@ -188,13 +187,7 @@ export function formatTokens(n: number): string {
   return String(Math.round(n));
 }
 
-/**
- * Whether an agent is a subagent (spawned via the Task tool) rather than a
- * top-level session. Prefers the explicit server flag; falls back to the
- * `agent-` session-id prefix the server uses internally, so this is correct
- * even before the flag ships. Used to suppress
- * per-subagent notifications and to nest heroes under their parent.
- */
+/** Whether an agent is a subagent rather than a top-level session; falls back to the `agent-` id prefix. */
 export function isSubagentAgent(a: Pick<AgentState, 'id' | 'isSubagent'>): boolean {
   if (typeof a.isSubagent === 'boolean') return a.isSubagent;
   return a.id.startsWith('agent-');
@@ -236,17 +229,11 @@ export function displayActivity(agent: Pick<AgentState, 'status' | 'currentActiv
   }
 }
 
-/**
- * Compact badge for the model id (e.g. `claude-opus-4-6` → `OPUS`). Returns
- * null for sessions whose JSONL predates `message.model`,
- * so the UI can skip the badge entirely rather than rendering a placeholder.
- * The color echoes the activity palette used on the Phaser canvas so a reader
- * builds one mental mapping across views.
- */
+/** Compact badge for the model id (`claude-opus-4-6` → `OPUS`); null when the JSONL has no model. */
 export interface ModelBadge {
   /** Short, uppercase label (e.g. `OPUS`). */
   short: string;
-  /** Hex color, 6-char, suitable for the same `${c}80` / `${c}14` treatment as source badges. */
+  /** Hex color, 6 chars. */
   color: string;
 }
 
