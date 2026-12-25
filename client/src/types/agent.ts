@@ -188,7 +188,7 @@ export function skillShortName(name: string): string {
 
 /** Compact token count: 999 → `999`, 1234 → `1.2k`, 1_200_000 → `1.2M`. */
 export function formatTokens(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 999_950) return `${(n / 1_000_000).toFixed(1)}M`;
   if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
   return String(Math.round(n));
 }

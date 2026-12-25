@@ -18,6 +18,10 @@ const PENDING_HINTS_CAP = 200;
 const COMPACTION_EPISODE_MAX_MS = 10 * 60_000;
 const REPEATED_TOOL_ERRORS = 3;
 
+function isUsableTime(ts: number): boolean {
+  return Number.isFinite(ts) && ts > 0;
+}
+
 /** Raise the agent's error level; never lowers it. */
 function flagError(agent: AgentState, level: ErrorLevel, timestamp: number): void {
   if (agent.errorLevel !== 'severe') agent.errorLevel = level;
@@ -487,7 +491,7 @@ export class AgentStateManager {
       agent.currentTask = event.currentTask;
     }
     if (event.isResumeHint !== true) {
-      agent.turnStart = event.timestamp;
+      if (isUsableTime(event.timestamp)) agent.turnStart = event.timestamp;
       resetFailures(this.telemetryFor(agent));
       this.clearError(agent, false);
     }
@@ -721,7 +725,7 @@ export class AgentStateManager {
       lastEvent: event.timestamp,
       lastMessage: event.lastMessage,
       currentTask: event.currentTask,
-      turnStart: event.kind === 'task' ? event.timestamp : undefined,
+      turnStart: event.kind === 'task' && isUsableTime(event.timestamp) ? event.timestamp : undefined,
       cwd: event.cwd ?? '',
       configDir: meta.configDir ?? '',
       source: meta.source ?? 'claude',

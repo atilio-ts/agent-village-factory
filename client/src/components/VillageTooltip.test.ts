@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { elapsed, shortTokens, tooltipContent } from './VillageTooltip';
+import { elapsed, isTicking, tooltipContent } from './VillageTooltip';
 import type { AgentState } from '../types/agent';
 
 const agent = (over: Partial<AgentState>): AgentState => ({
@@ -32,7 +32,7 @@ describe('tooltipContent', () => {
       tokenUsage: { input: 1_000, output: 4_000, cacheRead: 38_000, cacheWrite: 2_000 }, cost: 3.5,
       context: { used: 124_000, window: 200_000 } as AgentState['context'],
     })).usage;
-    expect(usage?.tokens).toBe('45k tok');
+    expect(usage?.tokens).toBe('45.0k tok');
     expect(usage?.context?.pct).toBe(62);
     expect(JSON.stringify(usage)).not.toContain('$');
   });
@@ -69,6 +69,15 @@ describe('turn time', () => {
     expect(tooltipContent(agent({ status: 'error', turnStart: t0 }), [], t0 + 60_000).tool).toBe('error');
   });
 
+  test.each(['idle', 'waiting', 'completed', 'error'] as const)('the tool line of a %s agent does not end in a time', (status) => {
+    const tool = tooltipContent(agent({ status, turnStart: t0, permission: { since: t0, message: 'use Bash' } }), [], t0 + 42_000).tool;
+    expect(tool).not.toMatch(/· \d+[smh]/);
+  });
+
+  test('an active agent shows it', () => {
+    expect(tooltipContent(agent({ turnStart: t0 }), [], t0 + 42_000).tool).toMatch(/· 42s$/);
+  });
+
   test('is left out before the first prompt', () => {
     expect(tooltipContent(agent({}), [], t0).tool).toBe('editing');
   });
@@ -77,15 +86,6 @@ describe('turn time', () => {
     expect(elapsed(t0, t0 - 5_000)).toBe('0s');
     expect(elapsed(t0, t0 + 59_000)).toBe('59s');
     expect(elapsed(t0, t0 + 65 * 60_000)).toBe('1h 5m');
-  });
-});
-
-describe('shortTokens', () => {
-  test('rounds to whole thousands and switches to millions', () => {
-    expect(shortTokens(950)).toBe('950');
-    expect(shortTokens(45_400)).toBe('45k');
-    expect(shortTokens(999_600)).toBe('1.0M');
-    expect(shortTokens(1_234_000)).toBe('1.2M');
   });
 });
 
@@ -118,5 +118,14 @@ describe('session label', () => {
   test('subagents keep their own name', () => {
     const w = agent({ id: 'agent-w', name: 'tester', isSubagent: true, cwd: '/p/village', title: 'Parent' });
     expect(tooltipContent(w, [s1, w]).name).toBe('tester');
+  });
+});
+
+describe('isTicking', () => {
+  test('only an active agent with a turn start ticks', () => {
+    expect(isTicking(agent({ status: 'active', turnStart: 1 }))).toBe(true);
+    expect(isTicking(agent({ status: 'active', turnStart: undefined }))).toBe(false);
+    expect(isTicking(agent({ status: 'waiting', turnStart: 1 }))).toBe(false);
+    expect(isTicking(undefined)).toBe(false);
   });
 });

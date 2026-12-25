@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'bun:test';
 import {
-  contextLevel, contextPct, estimateTokens, formatTokens, skillShortName,
+  agentRole, contextLevel, contextPct, estimateTokens, formatTokens, skillShortName,
   type ContextUsage,
 } from './agent';
 
@@ -60,5 +60,19 @@ describe('formatTokens', () => {
     expect(formatTokens(1_234)).toBe('1.2k');
     expect(formatTokens(144_059)).toBe('144.1k');
     expect(formatTokens(1_200_000)).toBe('1.2M');
+  });
+
+  it('never prints 1000.0k at the million boundary', () => {
+    expect(formatTokens(999_949)).toBe('999.9k');
+    expect(formatTokens(999_999)).toBe('1.0M');
+    expect(formatTokens(1_000_000)).toBe('1.0M');
+  });
+});
+
+describe('agentRole', () => {
+  it('treats an empty agent setting as no role', () => {
+    expect(agentRole({ agentSetting: '' })).toBeUndefined();
+    expect(agentRole({ agentSetting: 'tester' })).toBe('tester');
+    expect(agentRole({ subagentType: 'reviewer', agentSetting: '' })).toBe('reviewer');
   });
 });

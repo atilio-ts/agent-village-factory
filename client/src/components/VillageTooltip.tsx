@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { eventBridge } from '../game/EventBridge';
 import type { TooltipAnchor } from '../game/tooltipAnchor';
 import {
-  CONTEXT_LEVEL_COLOR, HERO_LABEL_COLOR, agentLabel, agentRole, contextLevel, contextPct, skillShortName,
+  CONTEXT_LEVEL_COLOR, HERO_LABEL_COLOR, agentLabel, agentRole, contextLevel, contextPct, formatTokens, skillShortName,
   type AgentState,
 } from '../types/agent';
 import './VillageTooltip.css';
@@ -19,11 +19,8 @@ function clip(text: string, max: number): string {
   return single.length > max ? `${single.slice(0, max - 1)}…` : single;
 }
 
-/** Compact token count: 950, 45k, 1.2M. */
-export function shortTokens(n: number): string {
-  if (n >= 999_500) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${Math.round(n / 1_000)}k`;
-  return String(Math.round(n));
+export function isTicking(agent: AgentState | undefined): boolean {
+  return agent?.status === 'active' && agent.turnStart !== undefined;
 }
 
 /** Time elapsed since `start`: 42s, 7m, 1h 5m. */
@@ -62,7 +59,7 @@ export function tooltipContent(agent: AgentState, agents: readonly AgentState[] 
     task: agent.currentTask ? clip(agent.currentTask, TASK_MAX) : null,
     tool: agent.turnStart === undefined || agent.status !== 'active' ? line : `${line} · ${elapsed(agent.turnStart, now)}`,
     usage: tokens === 0 && pct === null ? null : {
-      tokens: `${shortTokens(tokens)} tok`,
+      tokens: `${formatTokens(tokens)} tok`,
       context: pct === null ? null : { pct: Math.round(pct), color: CONTEXT_LEVEL_COLOR[contextLevel(pct)] },
     },
     skill: agent.activeSkill ? skillShortName(agent.activeSkill) : null,
@@ -103,14 +100,14 @@ export function VillageTooltip({ agents }: { agents: AgentState[] }) {
   }, []);
 
   const agent = targetId === null ? undefined : agents.find((a) => a.id === targetId);
-  const visible = agent !== undefined;
-  // The elapsed time ticks in React only while the box is shown; the Phaser loop stays asleep.
+  const ticking = isTicking(agent);
+  // The elapsed time ticks in React only while an active turn is shown; the Phaser loop stays asleep.
   const [, setTick] = useState(0);
   useEffect(() => {
-    if (!visible) return;
+    if (!ticking) return;
     const id = setInterval(() => setTick((n) => n + 1), 1000);
     return () => clearInterval(id);
-  }, [visible]);
+  }, [ticking]);
   useLayoutEffect(() => {
     if (boxRef.current !== null && anchorRef.current !== null) place(boxRef.current, anchorRef.current);
   });

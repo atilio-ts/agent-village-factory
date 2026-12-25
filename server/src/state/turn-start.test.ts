@@ -57,4 +57,16 @@ describe('turnStart', () => {
     expect(feed(mgr, prompt(60, 'and now the detail panel'))?.turnStart).toBe(T0 + 60_000);
     expect(feed(mgr, prompt(90, [{ type: 'text', text: 'one more' }]))?.turnStart).toBe(T0 + 90_000);
   });
+
+  test('an agent created by a prompt with an unreadable timestamp has no turn start', () => {
+    const bad = JSON.stringify({ ...base, type: 'user', timestamp: 'garbage', message: { role: 'user', content: 'first' } });
+    expect(feed(new AgentStateManager(), bad)?.turnStart).toBeUndefined();
+  });
+
+  test('a prompt with an unreadable timestamp leaves the turn start alone', () => {
+    const mgr = new AgentStateManager();
+    feed(mgr, prompt(0));
+    const bad = JSON.stringify({ ...base, type: 'user', timestamp: 'garbage', message: { role: 'user', content: 'later' } });
+    expect(feed(mgr, bad)?.turnStart).toBe(T0);
+  });
 });
