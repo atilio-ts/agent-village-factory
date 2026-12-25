@@ -401,7 +401,7 @@ def main():
     def plot(tx, ty, tw, th):
         return (tx * T, ty * T, (tx + tw) * T, (ty + th) * T)
 
-    # Room each building may use (castle 7x10 tiles, the rest 5x6), art bottom-centred, door on the street below
+    # Room each building may use (castle 14x10 tiles, the rest 5x6), art bottom-centred, door on the street below
     PLOTS = {
         'castle': plot(17, 0, 14, 10),
         'house_nw': plot(2, 5, 5, 6), 'forge': plot(9, 5, 5, 6),
@@ -543,21 +543,28 @@ def main():
     put(CANNON.transpose(Image.FLIP_LEFT_RIGHT), PLAZA[2] - 34, PLAZA[1] + 2)
 
     # yards between the streets: gardens to the west, graves and rocks to the east, pond by the tower
-    put(HUT, 112, 128)
-    put(FIRE, 232, 156)
-    put(ANVIL, 248, 160)
+    yard_rects = []
+
+    def yard(img, x, y):
+        yard_rects.append((x, y, x + img.width, y + img.height))
+        put(img, x, y)
+
+    yard(HUT, 112, 128)
+    yard(FIRE, 232, 156)
+    yard(ANVIL, 248, 160)
     for gx in (40, 136):
         tile(SOIL, gx, 272, gx + 64, 304)
-        put(fence(72), gx - 4, 262)
-    put(BARRELS, 216, 276)
-    put(POTS, 236, 296)
-    put(STUMP, 52, 230)
-    put(PRODUCE, 500, 272)
-    put(GRAVES, 620, 262)
-    put(ROCKS, 690, 226)
-    put(pond(112, 56), 624, 344)
-    put(LOG, 650, 400)
-    put(LOG, 186, 304)
+        yard_rects.append((gx, 272, gx + 64, 304))
+        yard(fence(72), gx - 4, 262)
+    yard(BARRELS, 216, 276)
+    yard(POTS, 236, 288)
+    yard(STUMP, 52, 230)
+    yard(PRODUCE, 500, 272)
+    yard(GRAVES, 620, 262)
+    yard(ROCKS, 690, 226)
+    yard(pond(112, 56), 624, 344)
+    yard(LOG, 650, 400)
+    yard(LOG, 186, 304)
 
     # forest: dense at the edges, sparse elsewhere, never on a road, plot, the plaza or in front of a door
     keep_out = [PLOTS[p] for p in PLOTS] + [PLAZA]
@@ -633,6 +640,11 @@ def main():
     spots = {bid: slots(P[bid]) for bid in ('castle', 'forge', 'workshop', 'library', 'tower', 'stall')}
     spots['plaza'] = slots(P['plaza_s'])
     bad = [f'edge {a}-{b}' for a, b in EDGES if not walkable(P[a], P[b])]
+    for r in yard_rects:
+        if any(r[0] < p[2] and r[2] > p[0] and r[1] < p[3] and r[3] > p[1] for p in [*PLOTS.values(), PLAZA]):
+            bad.append(f'yard prop at {r} overlaps a plot or the plaza')
+        elif road.crop(r).getbbox() is not None:
+            bad.append(f'yard prop at {r} overlaps a road')
     bad += [f'{pid} door at x={front(pid)[0]} but the sprite door is at x={dx}' for pid, dx in sprite_doors.items()
             if abs(front(pid)[0] - dx) > DOOR_TOLERANCE]
     for bid, ss in spots.items():
