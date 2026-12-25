@@ -1190,6 +1190,52 @@ describe('AgentStateManager review fixes', () => {
     mgr.processEvent(telem({ taskNotification: { toolUseId: 'toolu_C', resultChars: 594 } }));
     expect(mgr.getAgent('agent-bg')!.returnedTokens).toBe(149);
   });
+  test('a task-notification completes a subagent stuck mid-turn until it is resumed', () => {
+    const mgr = new AgentStateManager();
+    mgr.processEvent(makeEvent({ sessionId: 'agent-stuck', timestamp: T0, kind: 'tool', isTurnEnd: false }), { isSubagent: true, parentId: 'sess-1', spawnToolUseId: 'toolu_D' });
+    mgr.processEvent(asst({ toolCalls: [{ id: 'toolu_D', name: 'Agent', timestamp: T0, input: {} }], activity: 'reviewing', file: undefined }));
+    expect(mgr.getAgent('agent-stuck')).toMatchObject({ status: 'active', busy: true });
+
+    const r = mgr.processEvent(telem({ timestamp: T0 + 1_000, taskNotification: { toolUseId: 'toolu_D', resultChars: 10 } }))!;
+    expect(r.agent).toMatchObject({ id: 'agent-stuck', status: 'completed', busy: false });
+
+    // A child line written before the notification but read after it, and the periodic refresh, keep it done.
+    mgr.processEvent(makeEvent({ sessionId: 'agent-stuck', timestamp: T0 + 500, kind: 'tool', isTurnEnd: false }));
+    expect(mgr.getAgent('agent-stuck')).toMatchObject({ status: 'completed', busy: false });
+    mgr.refreshAll();
+    expect(mgr.getAgent('agent-stuck')!.status).toBe('completed');
+
+    mgr.processEvent(makeEvent({ sessionId: 'agent-stuck', timestamp: T0 + 2_000, kind: 'tool', isTurnEnd: false }));
+    expect(mgr.getAgent('agent-stuck')).toMatchObject({ status: 'active', busy: true });
+    mgr.refreshAll();
+    expect(mgr.getAgent('agent-stuck')!.status).toBe('active');
+  });
+
+  test('a task-notification for a non-agent background task is not kept for a later subagent', () => {
+    const mgr = new AgentStateManager();
+    mgr.processEvent(telem({ timestamp: T0 + 1_000, taskNotification: { toolUseId: 'toolu_bash', resultChars: 10 } }));
+    const r = mgr.processEvent(
+      makeEvent({ sessionId: 'agent-other', timestamp: T0 + 500, kind: 'tool', isTurnEnd: false }),
+      { isSubagent: true, parentId: 'sess-1', spawnToolUseId: 'toolu_bash' },
+    )!;
+    expect(r.agent).toMatchObject({ status: 'active', busy: true });
+  });
+
+  test('a task-notification read before its subagent is discovered still completes it', () => {
+    const mgr = new AgentStateManager();
+    mgr.processEvent(asst({ toolCalls: [{ id: 'toolu_E', name: 'Agent', timestamp: T0, input: {} }], activity: 'reviewing', file: undefined }));
+    mgr.processEvent(telem({ toolResults: [{ toolUseId: 'toolu_E', chars: 100 }] })); // launch ack
+    mgr.processEvent(telem({ timestamp: T0 + 1_000, taskNotification: { toolUseId: 'toolu_E', resultChars: 10 } }));
+
+    const r = mgr.processEvent(
+      makeEvent({ sessionId: 'agent-late', timestamp: T0 + 500, kind: 'tool', isTurnEnd: false }),
+      { isSubagent: true, parentId: 'sess-1', spawnToolUseId: 'toolu_E' },
+    )!;
+    expect(r.agent).toMatchObject({ status: 'completed', returnedTokens: 3 });
+    mgr.refreshAll();
+    expect(mgr.getAgent('agent-late')).toMatchObject({ status: 'completed', busy: false });
+  });
+
 
   test('a skill body is matched to the pending invocation whose name ends with the path basename, not blindly FIFO', () => {
     const mgr = new AgentStateManager();

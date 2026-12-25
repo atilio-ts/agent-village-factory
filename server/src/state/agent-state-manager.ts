@@ -201,6 +201,8 @@ interface AgentTelemetry {
   realFailures: number;
   /** A permission denial happened since the last success. */
   deniedSinceSuccess: boolean;
+  /** When the parent got this subagent's task-notification; later events mean it was resumed. */
+  stoppedAt?: number;
 }
 
 /** Telemetry that arrived before the session's first real event. */
@@ -219,6 +221,8 @@ export class AgentStateManager {
   private spawnIndex = new Map<string, string>();
   /** Subagent results (tokens) seen before their child agent was discovered. */
   private pendingAgentResults = new Map<string, number>();
+  /** Task-notification timestamps seen before their child agent was discovered. */
+  private pendingStops = new Map<string, number>();
   /** Model / window telemetry seen before the agent existed, applied on creation. */
   private pendingHints = new Map<string, SessionHints>();
   private colorIndex = 0;
@@ -363,6 +367,15 @@ export class AgentStateManager {
     const age = Date.now() - agent.lastEvent;
 
     if (agent.isSubagent) {
+      if (this.isStopped(agent)) {
+        agent.status = 'completed';
+        agent.currentActivity = 'idle';
+        agent.busy = false;
+        return;
+      }
+      // A newer event means the subagent was resumed.
+      const t = this.telemetry.get(agent.id);
+      if (t !== undefined) delete t.stoppedAt;
       // Busy subagents are mid-tool: a single long Edit / MCP call / Opus turn
       // can take many minutes without writing new JSONL lines. Keep them active
       // until the crash timeout, otherwise they flicker completed→active when
@@ -423,10 +436,16 @@ export class AgentStateManager {
         // 'idle' activity keeps the hero off the thinking building while it waits.
         agent.currentActivity = 'idle';
       }
-    } else {
+    } else if (!this.isStopped(agent)) {
       // Any non-task non-turn-end event means the agent is mid-turn.
       agent.busy = true;
     }
+  }
+
+  /** A subagent whose task-notification arrived and that wrote nothing newer since. */
+  private isStopped(agent: AgentState): boolean {
+    const stoppedAt = this.telemetry.get(agent.id)?.stoppedAt;
+    return stoppedAt !== undefined && agent.lastEvent <= stoppedAt;
   }
 
   /**
@@ -779,6 +798,11 @@ export class AgentStateManager {
       this.pendingAgentResults.delete(spawnToolUseId);
       child.returnedTokens = (child.returnedTokens ?? 0) + pending;
     }
+    const stoppedAt = this.pendingStops.get(spawnToolUseId);
+    if (stoppedAt !== undefined) {
+      this.pendingStops.delete(spawnToolUseId);
+      this.telemetryFor(child).stoppedAt = stoppedAt;
+    }
   }
 
   /**
@@ -1042,7 +1066,20 @@ export class AgentStateManager {
     if (event.taskNotification !== undefined) {
       // The notification carries the subagent's actual report; it replaces the
       // launch acknowledgement credited from the Agent tool_result.
-      for (const a of this.applyAgentResult(event.taskNotification.toolUseId, event.taskNotification.resultChars, 'set')) changed.add(a);
+      // It also means the subagent stopped: its own transcript may end mid-turn.
+      // Background Bash runs notify too; only Agent spawns were linked or parked by their launch ack.
+      const { toolUseId, resultChars } = event.taskNotification;
+      const isSpawn = this.spawnIndex.has(toolUseId) || this.pendingAgentResults.has(toolUseId);
+      const stopped = isSpawn ? this.applyAgentResult(toolUseId, resultChars, 'set') : [];
+      if (isSpawn && stopped.length === 0) {
+        evictOldest(this.pendingStops, PENDING_AGENT_RESULTS_CAP);
+        this.pendingStops.set(toolUseId, event.timestamp);
+      }
+      for (const a of stopped) {
+        this.telemetryFor(a).stoppedAt = event.timestamp;
+        this.applyDerivedStatus(a);
+        changed.add(a);
+      }
     }
     // Keep this agent first so the caller broadcasts the obvious one as `agent`.
     const out = [...changed];

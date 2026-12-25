@@ -187,6 +187,10 @@ export interface JsonlLine {
   cwd?: string;
   slug?: string;
   gitBranch?: string;
+  /** Only on `type: 'queue-operation'` lines: enqueue, dequeue or remove. */
+  operation?: string;
+  /** Only on `type: 'queue-operation'` lines: the queued text. */
+  content?: string;
   /** Only on `type: 'ai-title'` lines. */
   aiTitle?: string;
   message?: {

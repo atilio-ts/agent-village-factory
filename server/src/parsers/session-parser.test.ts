@@ -592,6 +592,32 @@ describe('parseJsonlLine telemetry', () => {
     expect(ev.currentTask).toBeUndefined();
   });
 
+  test('a task-notification enqueued as a queue-operation line is telemetry; other queue operations are ignored', () => {
+    const content = '<task-notification>\n<task-id>a1</task-id>\n<tool-use-id>toolu_01Q</tool-use-id>\n<status>completed</status>\n<result>Report</result>\n</task-notification>';
+    const queued = { type: 'queue-operation', timestamp: base.timestamp, sessionId: base.sessionId, content };
+    const ev = parseJsonlLine(JSON.stringify({ ...queued, operation: 'enqueue' }))!;
+    expect(ev.kind).toBe('telemetry');
+    expect(ev.taskNotification).toEqual({ toolUseId: 'toolu_01Q', resultChars: 'Report'.length });
+    expect(parseJsonlLine(JSON.stringify({ ...queued, operation: 'remove' }))).toBeNull();
+    expect(parseJsonlLine(JSON.stringify({ ...queued, operation: 'enqueue', content: 'next prompt' }))).toBeNull();
+  });
+
+  test('a SubagentHandback call ends the subagent turn', () => {
+    const line = JSON.stringify({
+      ...base, type: 'assistant',
+      message: { role: 'assistant', stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'toolu_H', name: 'SubagentHandback', input: {} }] },
+    });
+    expect(parseJsonlLine(line)!.isTurnEnd).toBe(true);
+    const mixed = JSON.stringify({
+      ...base, type: 'assistant',
+      message: { role: 'assistant', stop_reason: 'tool_use', content: [
+        { type: 'tool_use', id: 'toolu_R', name: 'Read', input: { file_path: '/a.ts' } },
+        { type: 'tool_use', id: 'toolu_H2', name: 'SubagentHandback', input: {} },
+      ] },
+    });
+    expect(parseJsonlLine(mixed)!.isTurnEnd).toBe(true);
+  });
+
   test('parseTaskNotification rejects ordinary prompts and notifications without a tool-use id', () => {
     expect(parseTaskNotification('fix the bug')).toBeNull();
     expect(parseTaskNotification('<task-notification><task-id>a</task-id></task-notification>')).toBeNull();

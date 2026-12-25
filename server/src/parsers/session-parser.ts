@@ -69,6 +69,9 @@ export function extractFileFromToolUse(
 /** Tools that stop the turn until the user answers. */
 export const USER_INPUT_TOOLS = new Set(['AskUserQuestion', 'ExitPlanMode']);
 
+/** A background subagent's last call: it hands its report to the parent and stops. */
+const HANDBACK_TOOL = 'SubagentHandback';
+
 /** Stop reasons that mean the message continues after this line. */
 const CONTINUING_STOP_REASONS = new Set(['tool_use', 'pause_turn']);
 
@@ -281,6 +284,11 @@ export function parseJsonlLine(raw: string): ParsedEvent | null {
   }
 
   const line = parsed as JsonlLine;
+  // Claude Code enqueues a background subagent's task-notification here instead of writing it as a user line.
+  if (line.type === 'queue-operation') {
+    const notification = line.operation === 'enqueue' && typeof line.content === 'string' ? parseTaskNotification(line.content) : null;
+    return notification === null ? null : telemetryEvent(line, { taskNotification: notification });
+  }
   const event = parseMessageLine(line);
   // 'HEAD' is what Claude Code writes outside a repo or on a detached head.
   if (event !== null && typeof line.gitBranch === 'string' && line.gitBranch.length > 0 && line.gitBranch !== 'HEAD') {
@@ -469,7 +477,7 @@ function parseMessageLine(userLine: JsonlLine): ParsedEvent | null {
   // A missing stop_reason (older transcripts) keeps the text-only rule.
   const stopReason = asst.message.stop_reason ?? undefined;
   const isTurnEnd = (toolCalls.length === 0 && lastMessage !== undefined && (stopReason === undefined || !CONTINUING_STOP_REASONS.has(stopReason)))
-    || toolCalls.some((tc) => USER_INPUT_TOOLS.has(tc.name));
+    || toolCalls.some((tc) => USER_INPUT_TOOLS.has(tc.name) || tc.name === HANDBACK_TOOL);
   if (lastMessage === undefined) lastMessage = askedQuestion(toolCalls);
 
   const model = typeof asst.message.model === 'string' && asst.message.model.length > 0
