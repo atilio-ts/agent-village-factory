@@ -64,7 +64,7 @@ export function useAgentState(): AgentStateHook {
 
       case 'agent:new':
         known.current.set(event.agent.id, event.agent);
-        setAgents((prev) => [...prev, event.agent]);
+        setAgents((prev) => [...prev.filter((a) => a.id !== event.agent.id), event.agent]);
         break;
 
       case 'agent:update':
