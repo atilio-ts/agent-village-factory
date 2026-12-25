@@ -660,6 +660,18 @@ describe('session title and branch', () => {
     expect(parseJsonlLine(JSON.stringify({ type: 'ai-title', aiTitle: '', sessionId: 's' }))).toBeNull();
   });
 
+  test('an agent-setting line becomes a telemetry event with the agent name', () => {
+    const e = parseJsonlLine(JSON.stringify({ type: 'agent-setting', agentSetting: 'tester', sessionId: 's' }));
+    expect(e!.kind).toBe('telemetry');
+    expect(e!.sessionId).toBe('s');
+    expect(e!.agentSetting).toBe('tester');
+    expect(e!.timestamp).toBe(0);
+  });
+
+  test('an empty agent-setting is ignored', () => {
+    expect(parseJsonlLine(JSON.stringify({ type: 'agent-setting', agentSetting: '', sessionId: 's' }))).toBeNull();
+  });
+
   test('message lines carry their branch, except HEAD', () => {
     expect(parseJsonlLine(asst('feature/x'))!.gitBranch).toBe('feature/x');
     expect(parseJsonlLine(asst('HEAD'))!.gitBranch).toBeUndefined();

@@ -119,6 +119,8 @@ export interface AgentState {
   cwd: string;
   /** Session title from the transcript's ai-title line. */
   title?: string;
+  /** Agent the session runs as (`claude --agent <name>`). */
+  agentSetting?: string;
   /** Branch of the session's latest line; omitted outside a repo. */
   gitBranch?: string;
   /** Pending permission prompt, reported by the Notification hook. */

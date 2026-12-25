@@ -116,6 +116,7 @@ export interface AgentState {
   currentTask?: string;   // current user prompt (from JSONL last-prompt) — what the agent is working on
   cwd: string;            // project working directory
   title?: string;         // session title from the transcript's ai-title line
+  agentSetting?: string;  // agent the session runs as (`claude --agent <name>`)
   gitBranch?: string;     // branch of the session's latest line, omitted outside a repo
   permission?: { since: number; message: string }; // pending permission prompt, from the Notification hook
   configDir: string;      // Config dir of the provider that produced the session (e.g. ~/.claude,
@@ -193,6 +194,8 @@ export interface JsonlLine {
   content?: string;
   /** Only on `type: 'ai-title'` lines. */
   aiTitle?: string;
+  /** Only on `type: 'agent-setting'` lines. */
+  agentSetting?: string;
   message?: {
     role: 'user' | 'assistant' | 'system';
     content: string | Array<JsonlToolUse | JsonlToolResult | { type: string; text?: string }>;

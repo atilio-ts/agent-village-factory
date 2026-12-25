@@ -210,6 +210,7 @@ interface SessionHints {
   model?: string;
   window?: number;
   title?: string;
+  agentSetting?: string;
 }
 
 export class AgentStateManager {
@@ -752,12 +753,16 @@ export class AgentStateManager {
     return t;
   }
 
-  /** Title and branch belong to the session; subagent transcripts repeat the parent's. */
+  /** Title, agent and branch belong to the session; subagent transcripts repeat the parent's. */
   private applySessionLabels(agent: AgentState, event: ParsedEvent): boolean {
     if (agent.isSubagent) return false;
     let changed = false;
     if (event.title !== undefined && event.title !== agent.title) {
       agent.title = event.title;
+      changed = true;
+    }
+    if (event.agentSetting !== undefined && event.agentSetting !== agent.agentSetting) {
+      agent.agentSetting = event.agentSetting;
       changed = true;
     }
     if (event.gitBranch !== undefined && event.gitBranch !== agent.gitBranch) {
@@ -767,13 +772,14 @@ export class AgentStateManager {
     return changed;
   }
 
-  /** Remember model/window/title telemetry for a session we haven't created yet. */
+  /** Remember model/window/title/agent telemetry for a session we haven't created yet. */
   private stashHints(event: ParsedEvent): void {
     const model = isRealModelId(event.model) ? event.model : undefined;
     const window = event.contextSample?.window;
-    if (model === undefined && window === undefined && event.title === undefined) return;
+    if (model === undefined && window === undefined && event.title === undefined && event.agentSetting === undefined) return;
     const hints = this.pendingHints.get(event.sessionId) ?? {};
     if (event.title !== undefined) hints.title = event.title;
+    if (event.agentSetting !== undefined) hints.agentSetting = event.agentSetting;
     if (model !== undefined) hints.model = model;
     if (window !== undefined) hints.window = window;
     if (!this.pendingHints.has(event.sessionId)) evictOldest(this.pendingHints, PENDING_HINTS_CAP);
@@ -786,6 +792,7 @@ export class AgentStateManager {
     this.pendingHints.delete(agent.id);
     if (hints.model !== undefined && agent.model === undefined) agent.model = hints.model;
     if (hints.title !== undefined && !agent.isSubagent && agent.title === undefined) agent.title = hints.title;
+    if (hints.agentSetting !== undefined && !agent.isSubagent && agent.agentSetting === undefined) agent.agentSetting = hints.agentSetting;
     if (hints.window !== undefined) this.applyContextSample(agent, { window: hints.window }, ts, 'reported');
   }
 

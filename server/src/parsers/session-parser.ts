@@ -120,6 +120,8 @@ export interface ParsedEvent {
   taskNotification?: { toolUseId: string; resultChars: number };
   /** Session title Claude Code writes on `ai-title` lines. */
   title?: string;
+  /** Agent the session runs as (`claude --agent <name>`), from the `agent-setting` line. */
+  agentSetting?: string;
   /** Git branch the session was on when it wrote this line. */
   gitBranch?: string;
   /** Current user prompt — populated on 'task' events only. */
@@ -280,6 +282,15 @@ export function parseJsonlLine(raw: string): ParsedEvent | null {
     return {
       sessionId: t.sessionId, slug: undefined, timestamp: 0, activity: 'idle', toolCalls: [],
       file: undefined, command: undefined, cwd: undefined, kind: 'telemetry', title: t.aiTitle,
+    };
+  }
+
+  if (parsed.type === 'agent-setting') {
+    const a = parsed as JsonlLine;
+    if (typeof a.agentSetting !== 'string' || a.agentSetting.length === 0) return null;
+    return {
+      sessionId: a.sessionId, slug: undefined, timestamp: 0, activity: 'idle', toolCalls: [],
+      file: undefined, command: undefined, cwd: undefined, kind: 'telemetry', agentSetting: a.agentSetting,
     };
   }
 

@@ -1392,6 +1392,20 @@ describe('session title and branch', () => {
     expect(mgr.processEvent(makeEvent())!.agent.title).toBe('Etapa 5');
   });
 
+  test('an agent setting seen before the session exists is applied when it appears', () => {
+    const mgr = new AgentStateManager();
+    expect(mgr.processEvent(makeEvent({ kind: 'telemetry', agentSetting: 'tester', timestamp: 0, toolCalls: [] }))).toBeNull();
+    expect(mgr.processEvent(makeEvent())!.agent.agentSetting).toBe('tester');
+  });
+
+  test('an agent setting on an existing session replaces the old one and reports the change', () => {
+    const mgr = new AgentStateManager();
+    mgr.processEvent(makeEvent({ kind: 'telemetry', agentSetting: 'tester', timestamp: 0, toolCalls: [] }));
+    mgr.processEvent(makeEvent());
+    const r = mgr.processEvent(makeEvent({ kind: 'telemetry', agentSetting: 'reviewer', timestamp: 0, toolCalls: [] }));
+    expect(r!.agent.agentSetting).toBe('reviewer');
+  });
+
   test('a title line does not wake a waiting session', () => {
     const mgr = new AgentStateManager();
     mgr.processEvent(makeEvent());
