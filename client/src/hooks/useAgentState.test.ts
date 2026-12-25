@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { statusEntry } from './useAgentState';
+import { statusEntry, upsertAgent } from './useAgentState';
 import type { AgentState } from '../types/agent';
 
 const agent = (over: Partial<AgentState>): AgentState => ({
@@ -28,5 +28,17 @@ describe('statusEntry', () => {
     expect(statusEntry(agent({ status: 'waiting' }), agent({ status: 'waiting' }), 1)).toBeNull();
     expect(statusEntry(agent({}), agent({ status: 'idle' }), 1)).toBeNull();
     expect(statusEntry(agent({ id: 'agent-x', isSubagent: true }), agent({ id: 'agent-x', isSubagent: true, status: 'waiting' }), 1)).toBeNull();
+  });
+});
+
+describe('upsertAgent', () => {
+  test('a re-announced agent replaces the old one in place', () => {
+    const list = [agent({ id: 'a' }), agent({ id: 'b' }), agent({ id: 'c' })];
+    const next = upsertAgent(list, agent({ id: 'b', status: 'waiting' }));
+    expect(next.map((a) => [a.id, a.status])).toEqual([['a', 'active'], ['b', 'waiting'], ['c', 'active']]);
+  });
+
+  test('a new agent is appended', () => {
+    expect(upsertAgent([agent({ id: 'a' })], agent({ id: 'b' })).map((a) => a.id)).toEqual(['a', 'b']);
   });
 });

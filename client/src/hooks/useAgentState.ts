@@ -35,6 +35,10 @@ export function statusEntry(before: AgentState | undefined, after: AgentState, n
   return { agentId: after.id, action, detail, timestamp: now };
 }
 
+/** Replaces the agent with the same id in place, or appends it. */
+export const upsertAgent = (prev: AgentState[], agent: AgentState): AgentState[] =>
+  prev.some((a) => a.id === agent.id) ? prev.map((a) => (a.id === agent.id ? agent : a)) : [...prev, agent];
+
 const pushEntry = (prev: ActivityLogEntry[], entry: ActivityLogEntry, max = MAX_LOG_ENTRIES) => [entry, ...prev].slice(0, max);
 
 export function useAgentState(): AgentStateHook {
@@ -63,8 +67,8 @@ export function useAgentState(): AgentStateHook {
         break;
 
       case 'agent:new':
-        known.current.set(event.agent.id, event.agent);
-        setAgents((prev) => [...prev.filter((a) => a.id !== event.agent.id), event.agent]);
+        track(event.agent);
+        setAgents((prev) => upsertAgent(prev, event.agent));
         break;
 
       case 'agent:update':
@@ -74,16 +78,11 @@ export function useAgentState(): AgentStateHook {
         );
         break;
 
-      case 'agent:complete': {
-        const before = known.current.get(event.id);
-        if (before !== undefined) track({ ...before, status: 'completed', currentActivity: 'idle' });
-        setAgents((prev) =>
-          prev.map((a) =>
-            a.id === event.id ? { ...a, status: 'completed' as const, currentActivity: 'idle' as const } : a,
-          ),
-        );
+      // Sent only when the server drops a stale agent.
+      case 'agent:complete':
+        known.current.delete(event.id);
+        setAgents((prev) => prev.filter((a) => a.id !== event.id));
         break;
-      }
 
       case 'activity:log': {
         const { agentId, action, detail, timestamp } = event;
