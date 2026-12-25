@@ -39,6 +39,8 @@ export function statusEntry(before: AgentState | undefined, after: AgentState, n
 export const upsertAgent = (prev: AgentState[], agent: AgentState): AgentState[] =>
   prev.some((a) => a.id === agent.id) ? prev.map((a) => (a.id === agent.id ? agent : a)) : [...prev, agent];
 
+export const removeAgent = (prev: AgentState[], id: string): AgentState[] => prev.filter((a) => a.id !== id);
+
 const pushEntry = (prev: ActivityLogEntry[], entry: ActivityLogEntry, max = MAX_LOG_ENTRIES) => [entry, ...prev].slice(0, max);
 
 export function useAgentState(): AgentStateHook {
@@ -78,10 +80,9 @@ export function useAgentState(): AgentStateHook {
         );
         break;
 
-      // Sent only when the server drops a stale agent.
-      case 'agent:complete':
+      case 'agent:remove':
         known.current.delete(event.id);
-        setAgents((prev) => prev.filter((a) => a.id !== event.id));
+        setAgents((prev) => removeAgent(prev, event.id));
         break;
 
       case 'activity:log': {

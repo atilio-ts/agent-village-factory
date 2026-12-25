@@ -279,6 +279,6 @@ export interface ActivityLogEntry {
 export type WsEvent =
   | { type: 'agent:update'; agent: AgentState }
   | { type: 'agent:new'; agent: AgentState }
-  | { type: 'agent:complete'; id: string }
+  | { type: 'agent:remove'; id: string }
   | { type: 'activity:log'; agentId: string; action: string; detail: string; timestamp: number }
   | { type: 'snapshot'; agents: AgentState[]; configDirs: string[] };

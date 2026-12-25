@@ -236,7 +236,7 @@ setInterval(() => {
   // remove completed agents older than 2h (always keep at least 5)
   const removed = stateManager.cleanupStaleAgents(STALE_THRESHOLD_MS, MIN_VISIBLE_AGENTS);
   for (const sessionId of removed) {
-    wsServer.broadcastAgentComplete(sessionId);
+    wsServer.broadcastAgentRemove(sessionId);
   }
 
   if (removed.length > 0) {

@@ -21,8 +21,8 @@ describe('WebSocketServer', () => {
     const b: string[] = [];
     server.handleOpen(fakeClient(a));
     server.handleOpen(fakeClient(b));
-    server.broadcastAgentComplete('s1');
-    expect(JSON.parse(a[0]!)).toEqual({ type: 'agent:complete', id: 's1' });
+    server.broadcastAgentRemove('s1');
+    expect(JSON.parse(a[0]!)).toEqual({ type: 'agent:remove', id: 's1' });
     expect(b).toHaveLength(1);
   });
 });

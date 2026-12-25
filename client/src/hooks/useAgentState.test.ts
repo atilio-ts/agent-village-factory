@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { statusEntry, upsertAgent } from './useAgentState';
+import { removeAgent, statusEntry, upsertAgent } from './useAgentState';
 import type { AgentState } from '../types/agent';
 
 const agent = (over: Partial<AgentState>): AgentState => ({
@@ -40,5 +40,13 @@ describe('upsertAgent', () => {
 
   test('a new agent is appended', () => {
     expect(upsertAgent([agent({ id: 'a' })], agent({ id: 'b' })).map((a) => a.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('removeAgent', () => {
+  test('drops only the agent with that id', () => {
+    const list = [agent({ id: 'a' }), agent({ id: 'b' })];
+    expect(removeAgent(list, 'a').map((a) => a.id)).toEqual(['b']);
+    expect(removeAgent(list, 'x')).toEqual(list);
   });
 });

@@ -34,8 +34,8 @@ export class WebSocketServer {
     this.broadcast({ type: 'agent:new', agent });
   }
 
-  broadcastAgentComplete(id: string): void {
-    this.broadcast({ type: 'agent:complete', id });
+  broadcastAgentRemove(id: string): void {
+    this.broadcast({ type: 'agent:remove', id });
   }
 
   broadcastActivityLog(agentId: string, action: string, detail: string, timestamp: number): void {

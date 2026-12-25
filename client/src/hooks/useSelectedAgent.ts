@@ -3,6 +3,7 @@ import { useState, useCallback } from 'react';
 export interface SelectedAgentHook {
   selectedAgentId: string | null;
   selectAgent: (id: string | null) => void;
+  clearSelection: () => void;
 }
 
 export function useSelectedAgent(): SelectedAgentHook {
@@ -12,5 +13,7 @@ export function useSelectedAgent(): SelectedAgentHook {
     setSelectedAgentId((prev) => (prev === id ? null : id));
   }, []);
 
-  return { selectedAgentId, selectAgent };
+  const clearSelection = useCallback(() => setSelectedAgentId(null), []);
+
+  return { selectedAgentId, selectAgent, clearSelection };
 }

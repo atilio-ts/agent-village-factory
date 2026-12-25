@@ -17,7 +17,7 @@ import './App.css';
 
 export default function App() {
   const { agents, activityLog, connected, configDirs } = useAgentState();
-  const { selectedAgentId, selectAgent } = useSelectedAgent();
+  const { selectedAgentId, selectAgent, clearSelection } = useSelectedAgent();
   const [villageReady, setVillageReady] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settings, updateSettings] = useSettings();
@@ -40,6 +40,11 @@ export default function App() {
   const selectedAgent = selectedAgentId !== null
     ? agents.find((a) => a.id === selectedAgentId) ?? null
     : null;
+
+  // The server can drop the selected agent; the feed and scene would stay filtered on it.
+  useEffect(() => {
+    if (selectedAgentId !== null && selectedAgent === null) clearSelection();
+  }, [selectedAgentId, selectedAgent, clearSelection]);
 
   const handleSelectAgent = useCallback((id: string | null) => {
     selectAgent(id);
