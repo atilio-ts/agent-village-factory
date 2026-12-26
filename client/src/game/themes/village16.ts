@@ -5,7 +5,7 @@ import type { Critter, HeroAction, PersonLook, PersonRole } from '../data/roles'
 export const BASE = 'assets/themes/village16';
 export const FRAME_W = 16;
 export const FRAME_H = 32;
-export const SHEET_COLS = 14;
+export const SHEET_COLS = 16;
 export const ROWS_PER_COLOR = 4;
 export const CRITTER_SIZE = 16;
 
@@ -24,13 +24,13 @@ export type ActionAnim = Exclude<HeroAction, 'slash'> | 'slash-right' | 'slash-l
 export interface ActionStrip { row: number; col: number; frames: number; fps: number; dir: Direction }
 /** Written by tools/art/people.py (STRIPS): keep both tables in step. */
 export const ACTION_STRIP: Record<ActionAnim, ActionStrip> = {
-  hammer: { row: 0, col: 4, frames: 2, fps: 3, dir: 'down' },
-  saw: { row: 0, col: 6, frames: 2, fps: 3, dir: 'down' },
-  stir: { row: 0, col: 8, frames: 4, fps: 6, dir: 'down' },
+  hammer: { row: 0, col: 4, frames: 4, fps: 6, dir: 'down' },
+  saw: { row: 0, col: 8, frames: 4, fps: 6, dir: 'down' },
+  stir: { row: 0, col: 12, frames: 4, fps: 6, dir: 'down' },
   cast: { row: 1, col: 4, frames: 4, fps: 4, dir: 'down' },
   gaze: { row: 1, col: 8, frames: 4, fps: 4, dir: 'down' },
   write: { row: 2, col: 4, frames: 3, fps: 4, dir: 'down' },
-  pin: { row: 2, col: 7, frames: 3, fps: 4, dir: 'up' },
+  pin: { row: 2, col: 7, frames: 4, fps: 3, dir: 'up' },
   'slash-right': { row: 3, col: 4, frames: 4, fps: 6, dir: 'right' },
   'slash-left': { row: 3, col: 8, frames: 4, fps: 6, dir: 'left' },
 };

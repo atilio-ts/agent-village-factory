@@ -9,7 +9,7 @@ import type { AgentState, HeroColor } from '../../types/agent';
 describe('charFrame', () => {
   const trim = (color: HeroColor) => ({ role: 'writer', color, outfit: 'trim' }) as const;
 
-  test('walks the color blocks of the 4-row, 14-column sheet', () => {
+  test('walks the color blocks of the 4-row, 16-column sheet', () => {
     expect(charFrame(trim('blue'), 0, 0)).toBe(0);
     expect(charFrame(trim('yellow'), 0, 0)).toBe(4 * SHEET_COLS);
     expect(charFrame(trim('green'), 3, 3)).toBe((7 * 4 + 3) * SHEET_COLS + 3);
@@ -86,7 +86,7 @@ describe('avatarCrop', () => {
   } as AgentState);
 
   test('a session shows the face of its full-outfit block', () => {
-    expect(avatarCrop(agent({}))).toMatchObject({ sheetW: 224, sheetH: 2048, x: 0, y: (8 + 2) * 128 + 8 });
+    expect(avatarCrop(agent({}))).toMatchObject({ sheetW: 256, sheetH: 2048, x: 0, y: (8 + 2) * 128 + 8 });
     expect(avatarCrop(agent({ agentSetting: 'tester' })).url).toEndWith('/chars/alchemist.png');
   });
 

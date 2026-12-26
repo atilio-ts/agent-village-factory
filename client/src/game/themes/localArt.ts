@@ -97,7 +97,7 @@ function copyFrame(src: Pixels, sx: number, sy: number, dst: Pixels, dx: number,
 }
 
 /** Copy what a bundled action frame adds over the plain frame of its direction: the prop. */
-// shortcut: raised arms and sword swings differ from the plain frame and leak in, draw real pose frames once the pack is mapped.
+// shortcut: posed arms, tools and swings differ from the plain frame and leak bundled body pixels in, draw pose frames once the pack is mapped.
 function overlayProp(base: Pixels, withProp: { x: number; y: number }, plain: { x: number; y: number }, dst: Pixels, dx: number, dy: number): void {
   for (let y = 0; y < FRAME_H; y++) {
     for (let x = 0; x < FRAME_W; x++) {

@@ -158,43 +158,62 @@ def sign(icon):
     return img
 
 
+ANVIL_PAL = {'k': OUTLINE, 'G': (150, 154, 170, 255), 'g': (104, 106, 124, 255), 'j': (66, 66, 82, 255),
+             'H': (255, 250, 200, 255), 'F': (255, 214, 80, 255), 'f': (240, 120, 40, 255),
+             'N': (150, 100, 62, 255), 'n': (104, 68, 42, 255), 'd': (70, 46, 30, 255)}
+# Anvil on a stump with a red-hot bar where the hammer lands; drawn in front of the smith, to the right.
 ANVIL = Image.new('RGBA', (16, 16))
 draw_ascii(ANVIL, 0, 0, [
-    '................', '................', '................', '................', '................',
-    '.kkkkkkkkkkk....', 'kGGGGGGGGGGGk...', '.kggggggggggkk..', '..kkkggggkkk....', '....kgggk.......',
-    '....kgggk.......', '...kgggggk......', '..kkkkkkkkk.....', '..nnnnnnnnnn....', '..kkkkkkkkkk....', '................',
-], ICON)
+    '................', '................', '................', '.kkkkkk.........', 'kkHFfFfkkkkkk...',
+    'kGGGGGGGGGGGGkk.', 'kggggggggggggGGk', '.kjjgggggjjkkkk.', '...kkgggkk......', '...kjgggjk......',
+    '..kjjjjjjjk.....', '.kNNNNNNNNNk....', '.knndnnnndnk....', '..kkkkkkkkk.....', '................',
+    '................',
+], ANVIL_PAL)
 
-PAPER = {'p': (245, 238, 215, 255), 'l': (150, 140, 120, 255), 'r': (200, 50, 50, 255)}
+BOARD_PAL = {'k': (30, 24, 36, 255), 'R': (220, 50, 56, 255), 'r': (240, 90, 80, 255), 'Q': (120, 30, 36, 255),
+             'l': (196, 140, 86, 255), 'L': (150, 98, 56, 255), 'o': (100, 64, 38, 255), 'w': (252, 252, 246, 255),
+             'W': (212, 208, 200, 255), 'p': (250, 236, 210, 255), 'q': (150, 140, 130, 255), 'y': (255, 230, 120, 255),
+             'G': (214, 196, 150, 255), 'g': (150, 110, 70, 255), 'z': (0, 0, 0, 60)}
+BOARD = [
+    '......kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk........', '....kkRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRkk......',
+    '...kRrRrRrRrRrRrRrRrRrRrRrRrRrRrRrRrRrRrRrk.....', '..kRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRk....',
+    '.kQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQk...', '.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk...',
+    '...kLk..................................kLk.....', '..kkLkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkLkk....',
+    '..kllllllllllllllllllllllllllllllllllllllllk....', '..klLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLk....',
+    '..klLkkkkkkkkLLkkkkkkkLLLLkkkkkkkkkLLLLLLLLk....', '..klLkwwwwwwkLLkpppppkLLLLkwwwwwwwkLkkkkkkLk....',
+    '..klLkwqqqqwkLLkpqqpkkLLLLkwqqqqqwkLkyyyykLk....', '..klLkwwwwwwkLLkpppppkLLLLkwwwwwwwkLkyRRykLk....',
+    '..klLkwqqqwwkLLkpqqqpkLLLLkwqqqqwwkLkyyyykLk....', '..klLkwwwwwwkLLkpppppkLLLLkwwwwwwwkLkkkkkkLk....',
+    '..klLkwqqqqwkLLkkkkkkkLLLLkwqqqqqwkLLLLLLLLk....', '..klLkwwwwwWkLLLLLLLLLLLLLkwwwwwwWkLLLLLLLLk....',
+    '..klLkkkkkkkkLLLLLLLLLLLLLkkkkkkkkkLLLLLLLLk....', '..klLLLLLLLLLLLLkkkkkkkkkLLLLLLLLLLLLLLLLLLk....',
+    '..klLLLLLLLLLLLLkGGGGGGGkLLLLLLLLLLLLLLLLLLk....', '..klLLLLLLLLLLLLkGgRgGGGkLLLLLLLLLLLLLLLLLLk....',
+    '..klLLLLLLLLLLLLkGGGgGGGkLLLLLLLLLLLLLLLLLLk....', '..klLLLLLLLLLLLLkGGgGGRGkLLLLLLLLLLLLLLLLLLk....',
+    '..klLLLLLLLLLLLLkGGGGGGGkLLLLLLLLLLLLLLLLLLk....', '..klLLLLLLLLLLLLkkkkkkkkkLLLLLLLLLLLLLLLLLLk....',
+    '..kooooooooooooooooooooooooooooooooooooooook....', '..kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk....',
+    '...kLk..................................kLk.....', '...kLk..................................kLk.....',
+    '...kLk..................................kLk.....', '...kLk..................................kLk.....',
+    '...kok..................................kok.....', '..zzzzz................................zzzzz....',
+]
 
 
 def notice_board():
-    """Wooden notice board on two posts under a little roof, with pinned notices."""
-    img = Image.new('RGBA', (48, 48))
-    d = ImageDraw.Draw(img)
-    for x in (6, 39):
-        d.rectangle((x, 10, x + 3, 47), fill=WOOD['d'], outline=WOOD['o'])
-    d.polygon([(0, 12), (8, 2), (39, 2), (47, 12)], fill=(150, 60, 50, 255), outline=WOOD['o'])
-    d.line((9, 4, 38, 4), fill=(190, 90, 70, 255))
-    d.rectangle((3, 12, 44, 38), fill=WOOD['w'], outline=WOOD['o'])
-    d.line((4, 13, 43, 13), fill=WOOD['W'])
-    d.line((4, 37, 43, 37), fill=WOOD['d'])
-    for x, y, w, h in ((7, 16, 10, 12), (20, 15, 9, 9), (31, 17, 10, 13), (20, 26, 9, 9)):
-        d.rectangle((x, y, x + w, y + h), fill=PAPER['p'], outline=WOOD['o'])
-        for ly in range(y + 3, y + h - 1, 2):
-            d.line((x + 2, ly, x + w - 2, ly), fill=PAPER['l'])
-        d.point((x + w // 2, y + 1), fill=PAPER['r'])
+    """Wide notice board on two posts under a flat red roof, with notices and a map pinned on it."""
+    img = Image.new('RGBA', (len(BOARD[0]), len(BOARD)))
+    draw_ascii(img, 0, 0, BOARD, BOARD_PAL)
     return img
 
 
-SCARE = {'k': (30, 24, 36, 255), 'y': (236, 200, 96, 255), 'Y': (190, 150, 60, 255), 'N': (214, 176, 124, 255),
-         'n': (122, 84, 56, 255), 'd': (90, 61, 45, 255), 'r': (176, 64, 64, 255), 'R': (130, 40, 44, 255),
-         'b': (80, 110, 180, 255), 'e': (40, 30, 45, 255), 'z': (0, 0, 0, 60)}
+SCARE = {'k': (30, 24, 36, 255), 'H': (130, 84, 46, 255), 'h': (96, 60, 34, 255), 'g': (120, 170, 60, 255),
+         'G': (90, 140, 50, 255), 'f': (232, 200, 140, 255), 'F': (200, 164, 108, 255), 'e': (40, 30, 36, 255),
+         'R': (220, 80, 50, 255), 'y': (240, 204, 90, 255), 'Y': (200, 156, 60, 255), 'B': (80, 120, 200, 255),
+         'b': (56, 90, 160, 255), 'r': (210, 70, 60, 255), 'o': (240, 150, 60, 255), 'N': (130, 90, 56, 255),
+         'z': (0, 0, 0, 60)}
+# Pointed hat, burlap face with a stitched smile, patched shirt, straw hands, on a short pole.
 SCARECROW_ART = [
-    '......kkkk......', '....kkyyyykk....', '..kkyyyYyyyykk..', '.kYYYYYYYYYYYYk.', '..kkkNNNNNNkkk..', '....kNeNNeNk....',
-    '....kNNNNNNk....', '.....kNkkNk.....', 'kkkkkknNNnkkkkkk', 'kyndnnnnnnnndnyk', 'kkkkkkrrrrkkkkkk', '....krRrrRrk....',
-    '....krrbbrrk....', '....kyrrrryk....', '.....kykkyk.....', '.......kn.......', '.......kn.......', '.......kn.......',
-    '......kknk......', '.....kdnndk.....', '.....zkkkkz.....',
+    '.......kk.......', '......kHhk......', '.....kHHhhk.....', '.....kHgHhk.....', '....kGGGGGGk....',
+    '..kkHHHHHHHHkk..', '...kkkkkkkkkk...', '....kffffffk....', '....kfeffefk....', '....kffRRffk....',
+    '....kFekkeFk....', 'y...kkFFFFkk...y', 'Yykkkkyyyykkkkyy', '.YkBBBByyBBrrkY.', 'y.kbBBBBBBBrrky.',
+    '...kBoBBBBBBk...', '...kBoBBkBBbk...', '...kkkkkkkkkk...', '....yYkNkYy.....', '.......kNk......',
+    '.....zkkkkz.....',
 ]
 SCARECROW_W, SCARECROW_H = 16, len(SCARECROW_ART)
 
@@ -205,13 +224,13 @@ def scarecrow_sheet():
         img = Image.new('RGBA', (SCARECROW_W, SCARECROW_H))
         draw_ascii(img, 0, 0, SCARECROW_ART, SCARE)
         if lean:
-            top = img.crop((0, 0, SCARECROW_W, 15))
-            img.paste(Image.new('RGBA', (SCARECROW_W, 15)), (0, 0))
-            img.alpha_composite(top.crop((max(0, -lean), 0, SCARECROW_W - max(0, lean), 15)), (max(0, lean), 0))
+            top = img.crop((0, 0, SCARECROW_W, 18))
+            img.paste(Image.new('RGBA', (SCARECROW_W, 18)), (0, 0))
+            img.alpha_composite(top.crop((max(0, -lean), 0, SCARECROW_W - max(0, lean), 18)), (max(0, lean), 0))
         for x, y in straw:
             img.putpixel((x, y), SCARE['y'])
         return img
-    frames = [frame(0), frame(0), frame(2, ((1, 6), (0, 11), (2, 3))), frame(-1)]
+    frames = [frame(0), frame(0), frame(2, ((1, 7), (0, 12), (2, 4))), frame(-1)]
     sheet = Image.new('RGBA', (SCARECROW_W * len(frames), SCARECROW_H))
     for k, f in enumerate(frames):
         sheet.alpha_composite(f, (k * SCARECROW_W, 0))
@@ -273,46 +292,54 @@ def pond(w, h):
 
 
 # ---------------------------------------------------------------- critters (16x16, 2 frames)
-CR = {'k': OUTLINE, 'w': (250, 250, 245, 255), 'W': (215, 210, 200, 255), 'r': (210, 50, 50, 255), 'y': (245, 190, 50, 255),
-      'b': (90, 140, 220, 255), 'B': (150, 190, 245, 255), 'n': (150, 100, 60, 255), 'N': (200, 150, 95, 255),
-      'd': (90, 60, 40, 255), 'o': (180, 140, 90, 255), 'O': (225, 195, 140, 255), 'g': (110, 110, 120, 255),
-      'G': (165, 165, 175, 255), 'e': (42, 43, 53, 102)}
+CR = {'k': (30, 24, 36, 255), 'z': (0, 0, 0, 60), 'e': (30, 24, 36, 255), 'w': (252, 252, 246, 255),
+      'W': (212, 208, 200, 255), 'V': (170, 164, 156, 255), 'R': (220, 50, 56, 255), 'Y': (250, 190, 50, 255),
+      'O': (214, 130, 30, 255), 'b': (130, 190, 250, 255), 'B': (70, 130, 220, 255), 'N': (40, 80, 160, 255),
+      'p': (250, 236, 210, 255), 'l': (196, 140, 86, 255), 'L': (150, 98, 56, 255), 'o': (100, 64, 38, 255),
+      'P': (240, 170, 170, 255), 'h': (186, 150, 110, 255), 'H': (140, 106, 72, 255), 'G': (92, 66, 44, 255),
+      'y': (255, 230, 120, 255), 'g': (170, 170, 180, 255), 'm': (124, 124, 136, 255), 'n': (82, 82, 96, 255),
+      'c': (250, 160, 70, 255), 'C': (214, 112, 40, 255)}
 CRITTERS = {
     'chicken': [
-        ['................', '................', '................', '.....kk.........', '....krrk........', '...kwwwwk.......',
-         '..ykwkwwk.......', '...kwwwwkkk.....', '....kwwwwwwk....', '....kwwWwwwwk...', '....kwwWWwwk....', '.....kwwwwk.....',
-         '......kyky......', '......kykyk.....', '.....eeeeee.....', '................'],
-        ['................', '................', '................', '................', '.....kk.........', '....krrk........',
-         '...kwwwwk.......', '..ykwkwwkkk.....', '...kwwwwwwwk....', '....kwwWwwwwk...', '....kwwWWwwk....', '.....kwwwwk.....',
-         '......kyky......', '.....kyk.yk.....', '.....eeeeee.....', '................']],
+        ['................', '.........kk.....', '........kRRk....', '.......kRwwkk...', '.......kwwewYk..', '.......kwwwkYYk.',
+         '..kk...kwwwRkk..', '.kwwk.kwwwwRk...', '.kwWwkwwwwwwk...', '.kWwwwwwwwWwk...', '..kWwwwwwWWWk...', '...kWWWWWWWk....',
+         '....kkkkkkk.....', '.....kY.kY......', '....kYYkkYY.....', '....zzzzzzzz....'],
+        ['................', '................', '.........kk.....', '........kRRk....', '..kk...kRwwkk...', '.kwwk..kwwewYk..',
+         '.kwWwkkwwwkYYk..', '.kWwwwwwwwRkk...', '..kWwwwwwwRk....', '..kWwwwwwWWk....', '...kWWWWWWWk....', '....kkkkkkk.....',
+         '.....kY..kY.....', '....kYY..kYY....', '....kkk..kkk....', '....zzzzzzzz....'],
+    ],
     'bird': [
-        ['................', '................', '................', '................', '................', '......kkk.......',
-         '.....kbbbk......', '....ykbkbk......', '.....kbbbbk.....', '.....kBBbbbk....', '......kBBbbbk...', '.......kkkkk....',
-         '........y.y.....', '................', '.......eeee.....', '................'],
-        ['................', '................', '................', '..kk........kk..', '..kbk......kbk..', '...kbkkkkkkbk...',
-         '....kbbbbbbk....', '...ykbkbbkbk....', '....kbbbbbbk....', '.....kBBBBk.....', '......kkkk......', '................',
-         '................', '................', '.......eeee.....', '................']],
+        ['................', '................', '................', '................', '................', '.........kkk....',
+         '........kbBBk...', '.......kbBeBYk..', '..kkk..kBBBBkY..', '.kNBBkkBpppBk...', '..kNBBBBpppBk...', '...kNNBBBBBk....',
+         '....kkkkkkk.....', '......kY.kY.....', '......kk.kk.....', '.....zzzzzz.....'],
+        ['................', '................', '................', '...kk...........', '..kNBk...kkk....', '..kNBBk.kbBBk...',
+         '...kNBBkbBeBYk..', '....kNBBBBBBkY..', '.....kBBpppBk...', '.....kBBpppBk...', '......kBBBBk....', '.......kkkk.....',
+         '.......kY.kY....', '.......kk.kk....', '................', '.....zzzzzz.....'],
+    ],
     'dog': [
-        ['................', '................', '................', '.kk.............', 'kddk............', 'kdnnkk..........',
-         'knknnnk.....k...', 'knnnnnnk...knk..', '.kkknnnkkkknk...', '...knnnnnnnnk...', '...kNNnnnnnnk...', '...kNNNNNnnk....',
-         '...knk.kk.knk...', '...kk..kk.kk....', '..eeeeeeeeeee...', '................'],
-        ['................', '................', '................', '.kk.............', 'kddk.........k..', 'kdnnkk......knk.',
-         'knknnnk....knk..', 'knnnnnnk...kk...', '.kkknnnkkkknk...', '...knnnnnnnnk...', '...kNNnnnnnnk...', '...kNNNNNnnk....',
-         '..knk..kk..knk..', '..kk...kk...kk..', '..eeeeeeeeeee...', '................']],
+        ['................', '................', '................', '..........kk....', '.........kLLkk..', '..k......klllLlk',
+         '.kLk....klllelkk', '.kLk...kllllllPk', '..kLkkklllllkkk.', '..klllllllllk...', '..kllllllllLk...', '..kLLllllLLLk...',
+         '..kLkkkLkkkLk...', '..kok..kok.ok...', '..kk...kk..kk...', '..zzzzzzzzzzz...'],
+        ['................', '................', '................', '..........kk....', '.........kLLkk..', '.........klllLlk',
+         'kk......klllelkk', 'kLk....kllllllPk', '.kLkkkklllllkkk.', '..klllllllllk...', '..kllllllllLk...', '..kLLllllLLLk...',
+         '...kLkkLkkkLk...', '...kok.kok.ok...', '...kk..kk..kk...', '..zzzzzzzzzzz...'],
+    ],
     'owl': [
-        ['................', '................', '....k......k....', '....kkkkkkkk....', '...kddddddddk...', '...kOOkddkOOk...',
-         '...kOkOddOkOk...', '...kOOkyykOOk...', '...kdddyydddk...', '...kdoooooodk...', '...kdoOoOoodk...', '...kdoooooodk...',
-         '....kddddddk....', '.....ky..yk.....', '....eeeeeeee....', '................'],
-        ['................', '................', '....k......k....', '....kkkkkkkk....', '...kddddddddk...', '...kddkddkddk...',
-         '...kdkkddkkdk...', '...kddkyykddk...', '...kdddyydddk...', '...kdoooooodk...', '...kdoOoOoodk...', '...kdoooooodk...',
-         '....kddddddk....', '.....ky..yk.....', '....eeeeeeee....', '................']],
+        ['................', '................', '...k.......k....', '...kHk...kHk....', '...kHHkkkHHk....', '..kHhhhhhhhHk...',
+         '..kHwwhhhwwHk...', '..kweywhweywk...', '..kHwwhYhwwHk...', '..kHHhhYhhHHk...', '.kHhpppppppHHk..', '.kHHphpphppHHk..',
+         '.kGHHpppppHHGk..', '..kGHHHHHHHGk...', '...kYkkkkYk.....', '....zzzzzzzz....'],
+        ['................', '................', '...k.......k....', '...kHk...kHk....', '...kHHkkkHHk....', '..kHhhhhhhhHk...',
+         '..kHwwhhhwwHk...', '..kwkkwhwkkwk...', '..kHwwhYhwwHk...', '..kHHhhYhhHHk...', 'kkHhpppppppHHkk.', 'kHHHphpphppHHHk.',
+         '.kGHHpppppHHGk..', '..kGHHHHHHHGk...', '...kYkkkkYk.....', '....zzzzzzzz....'],
+    ],
     'cat': [
-        ['................', '................', '................', '.k.k............', 'kgkgk...........', 'kgggk...........',
-         'kykyk.......k...', 'kGggk......kgk..', '.kkggkkkkkkgk...', '...kgggggggk....', '...kGGgggggk....', '...kGGGGgggk....',
-         '...kgk.kk.kgk...', '...kk..kk..kk...', '..eeeeeeeeeee...', '................'],
-        ['................', '................', '................', '.k.k............', 'kgkgk...........', 'kgggk.......k...',
-         'kykyk......kgk..', 'kGggk......kgk..', '.kkggkkkkkkgk...', '...kgggggggk....', '...kGGgggggk....', '...kGGGGgggk....',
-         '..kgk..kk..kgk..', '..kk...kk...kk..', '..eeeeeeeeeee...', '................']],
+        ['................', '................', '................', '................', '..........k.k...', '.k.......kCkCk..',
+         'kCk......kcccCk.', 'kCk.....kcecekk.', '.kCk....kcccPck.', '..kCkkkkkcccck..', '..kcccCcCcccCk..', '..kcCccCcccCCk..',
+         '..kCkkCkkkkCk...', '..kck.kck.kck...', '..kk..kk..kk....', '..zzzzzzzzzzz...'],
+        ['................', '................', '................', '................', '..........k.k...', '.........kCkCk..',
+         '.........kcccCk.', 'kkk.....kcecekk.', 'kCCk....kcccPck.', '.kCCkkkkkcccck..', '..kcccCcCcccCk..', '..kcCccCcccCCk..',
+         '...kCkCkkkkCk...', '...kck.kckck....', '...kk..kk.kk....', '..zzzzzzzzzzz...'],
+    ],
 }
 
 
@@ -322,7 +349,8 @@ def critter_sheet():
         for k, rows in enumerate(frames):
             f = Image.new('RGBA', (16, 16))
             draw_ascii(f, 0, 0, rows, CR)
-            sheet.alpha_composite(f, (k * 16, i * 16))
+            # drawn facing right; the sheet faces left because the client flips critters walking right
+            sheet.alpha_composite(f.transpose(Image.FLIP_LEFT_RIGHT), (k * 16, i * 16))
     return sheet
 
 

@@ -9,6 +9,7 @@ function fakeObject(): unknown {
   const chain = () => obj;
   for (const m of ['setOrigin', 'setData', 'setDepth', 'setVisible', 'setPosition', 'setFrame', 'setFlipX', 'setTexture',
     'setInteractive', 'disableInteractive', 'destroy', 'on', 'setStrokeStyle', 'setSize', 'setFillStyle']) obj[m] = chain;
+  obj.setFlipX = (flip: boolean) => { obj.flipX = flip; return obj; };
   obj.play = () => { (obj.anims as { isPlaying: boolean }).isPlaying = true; return obj; };
   obj.stop = () => { (obj.anims as { isPlaying: boolean }).isPlaying = false; return obj; };
   return obj;
@@ -90,6 +91,15 @@ describe('HeroSprite.isBusy', () => {
     const h = hero(villager, 'idle', 'idle');
     h.moveTo(200, 0, 'idle');
     expect(h.isBusy).toBe(true);
+  });
+
+  test('a critter faces the way it walks, its frames being drawn facing left', () => {
+    const h = hero({ kind: 'critter', critter: 'dog' }, 'idle', 'idle');
+    const sprite = (h as unknown as { sprite: { flipX?: boolean } }).sprite;
+    h.moveTo(20, 0, 'idle');
+    expect(sprite.flipX).toBe(true);
+    h.moveTo(-20, 0, 'idle');
+    expect(sprite.flipX).toBe(false);
   });
 
   test('placing a hero on its spot skips the walk', () => {

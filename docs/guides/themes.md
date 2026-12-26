@@ -9,30 +9,30 @@ Under `client/public/assets/themes/village16/`:
 | File | What it is |
 |---|---|
 | `village.png` | The whole static map in one image: castle, forge, workshop, library, laboratory, post office, mage tower, barracks, notice board, plaza and tavern, plus the market stall, forest, pond, fields and graves as scenery. 48×30 tiles (768×480 px). |
-| `chars/<role>.png` | One sheet per person role: `king`, `carpenter`, `blacksmith`, `alchemist`, `mage`, `sage`, `knight`, `writer`, `peasant`. Every profession wears its own clothes and headwear over the pack's character: crown and cape, cap and apron, smith's apron, goggles and coat, pointed hat and robe, white beard and robe, plumed helmet and armor, beret with a quill. Built by `tools/art/people.py`. |
-| `critters.png` | 16×16 critters, one row each in this order: chicken, bird, dog, owl, cat; two frames per row. |
+| `chars/<role>.png` | One sheet per person role: `king`, `carpenter`, `blacksmith`, `alchemist`, `mage`, `sage`, `knight`, `writer`, `peasant`. Every profession wears its own clothes and headwear over the pack's character: crown and cape, cap and apron, smith's apron, goggles and coat, pointed hat and robe, white beard and robe, an open helm with grill bars, a plume in the cloth color and shaded plate, beret with a quill. Built by `tools/art/people.py`. |
+| `critters.png` | 16×16 critters, one row each in this order: chicken, bird, dog, owl, cat; two frames per row, facing left (the client flips them walking right). |
 | `aura.png` | Two 24×32 glow frames shown while a skill is active. |
 | `quest.png`, `error.png`, `permission.png` | Markers over a character: waiting for input, recent error, pending permission prompt. |
-| `anvil.png` | Anvil placed next to the blacksmith's hammer action. |
-| `scarecrow.png` | Four 16×21 frames of the training scarecrow: still, still, struck, springing back. It only moves while a knight strikes it. |
+| `anvil.png` | Anvil on a stump with a red-hot bar, drawn in front of the blacksmith's hammer action. |
+| `scarecrow.png` | Four 16×21 frames of the training scarecrow (pointed hat, burlap face, patched shirt): still, still, struck, springing back. It only moves while a knight strikes it. |
 | `dove.png` | Four 16×16 frames of a dove carrying a letter, flying right; one leaves the post office on each external call. |
 | `CREDITS.md` | License and credits of the art. |
 
 ## Character sheets
 
-- Frames are 16×32, 14 columns per row (224 px wide).
+- Frames are 16×32, 16 columns per row (256 px wide).
 - Each color in `HERO_COLORS` gets a block of 4 rows: down, right, up, left. Profession sheets hold the worker blocks (only the belt in the color) and then the session blocks (shirt and pants in the color), 16 blocks in all; the king has a single block.
-- Columns 0 to 3 are the walk cycle. Columns 4 to 13 hold the work animations of every block, whatever the direction of the row they sit in:
+- Columns 0 to 3 are the walk cycle. Columns 4 to 15 hold the work animations of every block, whatever the direction of the row they sit in:
 
 | Action | Row, columns | Frames | Body faces | Who |
 |---|---|---|---|---|
-| hammer | 0, 4–5 | 2 | front | blacksmith, sessions at the forge |
-| saw | 0, 6–7 | 2 | front | carpenter, sessions at the workshop |
-| stir | 0, 8–11 | 4 | front | alchemist (cauldron), sessions at the laboratory |
+| hammer | 0, 4–7 | 4 | front | blacksmith (raise, swing, strike with sparks, bounce), sessions at the forge |
+| saw | 0, 8–11 | 4 | front | carpenter (plank on a sawhorse), sessions at the workshop |
+| stir | 0, 12–15 | 4 | front | alchemist (cauldron), sessions at the laboratory |
 | cast | 1, 4–7 | 4 | front | mage (staff and flash), sessions at the mage tower |
 | gaze | 1, 8–11 | 4 | front | sage (crystal ball) |
 | write | 2, 4–6 | 3 | front | writer (quill on a lectern), sessions at the library |
-| pin | 2, 7–9 | 3 | back | sessions at the notice board |
+| pin | 2, 7–10 | 4 | back | sessions at the notice board (reads it, reaches up to touch a notice) |
 | slash-right, slash-left | 3, 4–7 and 8–11 | 4 | side | knight at a scarecrow (knight sheet only) |
 
 - The frame math lives in `client/src/game/themes/village16.ts` (`charFrame`, `critterFrame`, `ACTION_STRIP`); `STRIPS` in `people.py` must match `ACTION_STRIP`.
