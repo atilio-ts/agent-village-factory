@@ -7,7 +7,7 @@ import {
 } from '../data/building-layout';
 import type { AgentState } from '../../types/agent';
 import { worldToViewport, type CanvasBox, type TooltipAnchor } from '../tooltipAnchor';
-import { KING_LOOK, destinationFor, lookForAgent, lookKey } from '../data/roles';
+import { KING_LOOK, destinationFor, hideAt, lookForAgent, lookKey } from '../data/roles';
 import { charFrame, charTextureKey } from '../themes/village16';
 import { sceneRenderScale } from '../dpr';
 
@@ -23,10 +23,6 @@ function zoomAroundPointer(cam: Phaser.Cameras.Scene2D.Camera, sx: number, sy: n
   cam.scrollY += before.y - after.y;
 }
 
-/** Hide agents idle for longer than this from the Phaser scene (kept in PartyBar). */
-const IDLE_HIDE_THRESHOLD_MS = 2 * 60 * 60 * 1000; // 2 hours
-/** Finished agents stay around this long, enough to watch them walk into the tavern. */
-const DONE_HIDE_THRESHOLD_MS = 5 * 60 * 1000;
 
 export class VillageScene extends Phaser.Scene {
   private heroes = new Map<string, HeroSprite>();
@@ -411,11 +407,6 @@ export class VillageScene extends Phaser.Scene {
   private handleAgentUpdate(agents: AgentState[]): void {
     const now = Date.now();
 
-    const hideAt = (a: AgentState): number | null => {
-      if (a.status === 'completed' || a.status === 'error') return a.lastEvent + DONE_HIDE_THRESHOLD_MS;
-      if (a.status === 'idle') return a.lastEvent + IDLE_HIDE_THRESHOLD_MS;
-      return null;
-    };
     const visible = agents.filter((a) => (hideAt(a) ?? Infinity) >= now);
     this.scheduleExpiry(agents, visible.map(hideAt).filter((t): t is number => t !== null));
 
@@ -468,6 +459,7 @@ export class VillageScene extends Phaser.Scene {
         hero.setInside(inside, startsInside);
         hero.setActivity(agent.currentActivity);
         hero.setStatus(agent.status);
+        hero.setBusy(agent.busy);
         hero.setPermission(agent.permission !== undefined);
         hero.setErrorTimestamp(agent.lastErrorAt);
         hero.setContextBarVisible(this.showContextBars);
@@ -492,6 +484,7 @@ export class VillageScene extends Phaser.Scene {
       if (existing.isHidden && !inside) exitDelays.set(agent.id, exitDelays.size * TAVERN_EXIT_STAGGER_MS);
       existing.setInside(inside);
       existing.setStatus(agent.status);
+      existing.setBusy(agent.busy);
       existing.setPermission(agent.permission !== undefined);
       existing.setErrorTimestamp(agent.lastErrorAt);
       existing.setContext(agent.context);

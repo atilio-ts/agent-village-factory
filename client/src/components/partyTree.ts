@@ -11,8 +11,7 @@ const STATUS_ORDER: Record<AgentState['status'], number> = {
   active: 0,
   waiting: 1,
   idle: 2,
-  error: 3,
-  completed: 4,
+  completed: 3,
 };
 
 function byStatus(a: AgentState, b: AgentState): number {

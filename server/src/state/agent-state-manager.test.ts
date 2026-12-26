@@ -876,13 +876,13 @@ describe('AgentStateManager', () => {
       expect(mgr.getAgent('sess-1')!.status).toBe('waiting');
     });
 
-    test('a waiting agent still ages into idle after the idle threshold', () => {
+    test('a waiting agent without pid data does not age into idle', () => {
       const mgr = new AgentStateManager({ idleThresholdMs: 5 * 60_000, completedThresholdMs: 30 * 60_000 });
       mgr.processEvent(makeEvent());
       mgr.markTurnEnd('sess-1');
       mgr.getAgent('sess-1')!.lastEvent = Date.now() - 10 * 60_000; // silent 10 min
       mgr.refreshAll();
-      expect(mgr.getAgent('sess-1')!.status).toBe('idle');
+      expect(mgr.getAgent('sess-1')!.status).toBe('waiting');
     });
 
     test('genuine new activity moves a waiting agent back to active', () => {
@@ -931,17 +931,13 @@ describe('AgentStateManager', () => {
       expect(mgr.getAgent('sess-1')!.status).toBe('completed');
     });
 
-    test('waiting agents are aged by refreshAll, not the 30s active/idle sweep', () => {
+    test('waiting agents without a live pid are completed by the sweep and by refreshAll', () => {
       const mgr = new AgentStateManager({ idleThresholdMs: 5 * 60_000, completedThresholdMs: 30 * 60_000 });
       mgr.processEvent(makeEvent());
       mgr.markTurnEnd('sess-1');
       mgr.getAgent('sess-1')!.lastEvent = Date.now() - 40 * 60_000;
-      // checkIdleAgents/checkCompletedAgents only act on active/idle — a waiting
-      // agent is deliberately left untouched by them...
       mgr.checkIdleAgents(5 * 60_000);
-      mgr.checkCompletedAgents(30 * 60_000);
       expect(mgr.getAgent('sess-1')!.status).toBe('waiting');
-      // ...it's refreshAll (the 10s re-derive) that ages it to completed.
       mgr.refreshAll();
       expect(mgr.getAgent('sess-1')!.status).toBe('completed');
     });

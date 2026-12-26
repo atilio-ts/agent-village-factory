@@ -66,10 +66,9 @@ describe('turn time', () => {
     expect(tooltipContent(agent({ status: 'idle', turnStart: t0 }), [], t0 + 185 * 60_000).tool).toBe('idle');
     expect(tooltipContent(agent({ status: 'waiting', turnStart: t0 }), [], t0 + 12 * 60_000).tool).toBe('waiting');
     expect(tooltipContent(agent({ status: 'completed', turnStart: t0 }), [], t0 + 60_000).tool).toBe('completed');
-    expect(tooltipContent(agent({ status: 'error', turnStart: t0 }), [], t0 + 60_000).tool).toBe('error');
   });
 
-  test.each(['idle', 'waiting', 'completed', 'error'] as const)('the tool line of a %s agent does not end in a time', (status) => {
+  test.each(['idle', 'waiting', 'completed'] as const)('the tool line of a %s agent does not end in a time', (status) => {
     const tool = tooltipContent(agent({ status, turnStart: t0, permission: { since: t0, message: 'use Bash' } }), [], t0 + 42_000).tool;
     expect(tool).not.toMatch(/· \d+[smh]/);
   });

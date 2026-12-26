@@ -111,7 +111,7 @@ export interface ParsedEvent {
   /** Plugin / MCP tool calls on this line; `resultChars` when the result is already known. */
   pluginCalls?: Array<{ name: string; kind: 'plugin' | 'mcp'; toolUseId?: string; resultChars?: number }>;
   /** Tool results carried by a user line, with their text size in characters. */
-  toolResults?: Array<{ toolUseId: string; chars: number }>;
+  toolResults?: Array<{ toolUseId: string; chars: number; launchAck?: boolean; isError?: boolean }>;
   /** Context-window sample: tokens in use and/or the model's window size. */
   contextSample?: { used?: number; window?: number };
   /** True when this line marks a context compaction. */
@@ -194,6 +194,9 @@ export function parseTaskNotification(text: string): { toolUseId: string; result
   const resultChars = resultMatch?.[1]?.length ?? 0;
   return { toolUseId: idMatch[1], resultChars };
 }
+
+/** A background Agent launch answers with this text instead of the subagent's report. */
+const ASYNC_LAUNCH_ACK = 'Async agent launched';
 
 /** Size in characters of a tool_result's text content (image/other blocks don't count). */
 function toolResultChars(content: JsonlToolResult['content']): number {
@@ -350,7 +353,7 @@ function parseMessageLine(userLine: JsonlLine): ParsedEvent | null {
   // subagent accounting; errors flag debugging) or a synthetic skill body.
   if (userLine.type === 'user' && userLine.message?.role === 'user' && Array.isArray(userLine.message.content)) {
     const blocks = userLine.message.content;
-    const toolResults: Array<{ toolUseId: string; chars: number }> = [];
+    const toolResults: Array<{ toolUseId: string; chars: number; launchAck?: boolean; isError?: boolean }> = [];
     let toolError: ToolErrorKind | undefined;
     let errorText: string | undefined;
     let toolSuccesses = 0;
@@ -367,7 +370,13 @@ function parseMessageLine(userLine: JsonlLine): ParsedEvent | null {
       } else {
         toolSuccesses += 1;
       }
-      toolResults.push({ toolUseId: r.tool_use_id, chars: toolResultChars(r.content) });
+      const launchAck = toolResultText(r.content).trimStart().startsWith(ASYNC_LAUNCH_ACK);
+      toolResults.push({
+        toolUseId: r.tool_use_id,
+        chars: toolResultChars(r.content),
+        ...(launchAck ? { launchAck } : {}),
+        ...(r.is_error === true ? { isError: true } : {}),
+      });
     }
     if (toolError !== undefined) {
       return {

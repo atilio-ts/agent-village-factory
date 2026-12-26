@@ -12,8 +12,7 @@ describe('statusEntry', () => {
     expect(e).toEqual({ agentId: 's', action: 'Waiting', detail: 'Shall I commit?', timestamp: 5 });
   });
 
-  test('errors log the last error and completed sessions log Done', () => {
-    expect(statusEntry(agent({}), agent({ status: 'error', errors: ['a', 'exit 1'] }), 1)?.detail).toBe('exit 1');
+  test('completed sessions log Done', () => {
     expect(statusEntry(agent({}), agent({ status: 'completed' }), 1)?.action).toBe('Done');
   });
 

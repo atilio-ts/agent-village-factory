@@ -182,6 +182,8 @@ interface ToolUseRef {
   plugin?: string;
   /** True for Agent/Task tool_uses whose result is a subagent's report. */
   isAgent: boolean;
+  /** The Agent tool_use asked for run_in_background: its result is never the final report. */
+  background?: boolean;
 }
 
 /** Per-agent bookkeeping that never leaves the server. */
@@ -296,6 +298,7 @@ export class AgentStateManager {
       this.applyTurnAndError(agent, event);
       // Liveness wins over turn-end: a dead pid can't be mid-turn.
       this.applyLivenessOverride(agent);
+      if (agent.completedAt !== undefined) agent.completedAt = Math.min(agent.completedAt, agent.lastEvent);
       const recolored = this.adoptChildren(agent);
       return recolored.length > 0 ? { agent, isNew: true, alsoChanged: recolored } : { agent, isNew: true };
     }
@@ -357,12 +360,23 @@ export class AgentStateManager {
       !agent.isSubagent &&
       !this.livenessOracle.isLive(agent.id)
     ) {
-      agent.status = 'completed';
+      this.setStatus(agent, 'completed');
       agent.currentActivity = 'idle';
       agent.busy = false;
       return true;
     }
     return false;
+  }
+
+  private setStatus(agent: AgentState, status: AgentState['status']): void {
+    agent.status = status;
+    if (status !== 'completed') delete agent.completedAt;
+    else agent.completedAt ??= Date.now();
+  }
+
+  /** True when the oracle has pid data and this session's pid is among the live ones. */
+  private hasLivePid(agent: AgentState): boolean {
+    return this.livenessOracle !== undefined && this.livenessOracle.hasAnyLive() && this.livenessOracle.isLive(agent.id);
   }
 
   /** Derive status from the age of the agent's last tool event. */
@@ -373,7 +387,7 @@ export class AgentStateManager {
 
     if (agent.isSubagent) {
       if (this.isStopped(agent)) {
-        agent.status = 'completed';
+        this.setStatus(agent, 'completed');
         agent.currentActivity = 'idle';
         agent.busy = false;
         return;
@@ -387,46 +401,43 @@ export class AgentStateManager {
       // the trailing result line finally lands.
       if (agent.busy === true) {
         if (age > this.subagentBusyCompletedThresholdMs) {
-          agent.status = 'completed';
+          this.setStatus(agent, 'completed');
           agent.currentActivity = 'idle';
           agent.busy = false;
         } else {
-          agent.status = 'active';
+          this.setStatus(agent, 'active');
         }
         return;
       }
       // Post turn-end: aggressive cleanup of finished subagents.
       if (age > this.subagentCompletedThresholdMs) {
-        agent.status = 'completed';
+        this.setStatus(agent, 'completed');
         agent.currentActivity = 'idle';
       } else if (age > this.subagentIdleThresholdMs) {
-        agent.status = 'idle';
+        this.setStatus(agent, 'idle');
         agent.currentActivity = 'idle';
       } else {
-        agent.status = 'active';
+        this.setStatus(agent, 'active');
       }
       return;
     }
 
     // Parent session path.
     const idleThreshold = agent.busy === true ? this.busyIdleGraceMs : this.idleThresholdMs;
-    if (age > this.completedThresholdMs) {
-      agent.status = 'completed';
+    const pidLive = this.hasLivePid(agent);
+    // A turn end holds 'waiting' until a new event (busy=true) or the pid dies.
+    const holdsWaiting = agent.status === 'waiting' && agent.busy !== true;
+    if (!pidLive && age > this.completedThresholdMs) {
+      this.setStatus(agent, 'completed');
       agent.currentActivity = 'idle';
       delete agent.permission;
-    } else if (age > idleThreshold && agent.permission === undefined) {
-      agent.status = 'idle';
-      agent.currentActivity = 'idle';
-    } else if (agent.status === 'waiting' && agent.busy !== true) {
-      // Sticky 'waiting': a turn-end (inferred from JSONL or pushed by the Stop
-      // hook) means "finished, your move". Without this, the periodic
-      // refreshAll would recompute age < idleThreshold and revert it to
-      // 'active' within ~10s, so the dashboard would never actually show that
-      // the agent is done. The `busy !== true` guard lets genuine new activity
-      // (a user prompt sets busy=true via applyTaskUpdate; tool events set
-      // 'active' directly) pull the agent back out of waiting.
-    } else {
-      agent.status = 'active';
+    } else if (!holdsWaiting) {
+      if (age > idleThreshold && agent.permission === undefined) {
+        this.setStatus(agent, 'idle');
+        agent.currentActivity = 'idle';
+      } else {
+        this.setStatus(agent, 'active');
+      }
     }
   }
 
@@ -436,8 +447,8 @@ export class AgentStateManager {
     if (event.isTurnEnd === true) {
       agent.busy = false;
       // Turn end only takes effect when the agent isn't already idle/completed.
-      if (agent.status === 'active' || agent.status === 'waiting') {
-        agent.status = 'waiting';
+      if (!agent.isSubagent && (agent.status === 'active' || agent.status === 'waiting')) {
+        this.setStatus(agent, 'waiting');
         // 'idle' activity keeps the hero off the thinking building while it waits.
         agent.currentActivity = 'idle';
       }
@@ -512,7 +523,7 @@ export class AgentStateManager {
   markCompleted(sessionId: string): void {
     const agent = this.agents.get(sessionId);
     if (agent === undefined) return;
-    agent.status = 'completed';
+    this.setStatus(agent, 'completed');
     agent.currentActivity = 'idle';
     delete agent.permission;
   }
@@ -526,7 +537,7 @@ export class AgentStateManager {
     delete agent.permission;
     if (agent.status !== 'active' && agent.status !== 'waiting') return false;
     const changed = agent.status !== 'waiting' || agent.currentActivity !== 'idle';
-    agent.status = 'waiting';
+    this.setStatus(agent, 'waiting');
     agent.currentActivity = 'idle';
     return changed;
   }
@@ -557,7 +568,7 @@ export class AgentStateManager {
         // (checkCompletedAgents handles that path). No idle transition.
         if (agent.busy === true) continue;
         if (now - agent.lastEvent > this.subagentIdleThresholdMs) {
-          agent.status = 'idle';
+          this.setStatus(agent, 'idle');
           agent.currentActivity = 'idle';
           idled.push(agent.id);
         }
@@ -567,7 +578,7 @@ export class AgentStateManager {
       if (agent.permission !== undefined) continue;
       const threshold = agent.busy === true ? this.busyIdleGraceMs : thresholdMs;
       if (now - agent.lastEvent > threshold) {
-        agent.status = 'idle';
+        this.setStatus(agent, 'idle');
         agent.currentActivity = 'idle';
         agent.busy = false;
         idled.push(agent.id);
@@ -577,7 +588,7 @@ export class AgentStateManager {
     return idled;
   }
 
-  /** Transition idle agents to completed; also force-complete busy subagents past the crash timeout. */
+  /** Transition idle and waiting agents without a live pid to completed; also force-complete busy subagents past the crash timeout. */
   checkCompletedAgents(thresholdMs: number): string[] {
     const now = Date.now();
     const completed: string[] = [];
@@ -590,20 +601,20 @@ export class AgentStateManager {
           agent.busy === true &&
           now - agent.lastEvent > this.subagentBusyCompletedThresholdMs
         ) {
-          agent.status = 'completed';
+          this.setStatus(agent, 'completed');
           agent.currentActivity = 'idle';
           agent.busy = false;
           completed.push(agent.id);
           continue;
         }
         if (agent.status === 'idle' && now - agent.lastEvent > this.subagentCompletedThresholdMs) {
-          agent.status = 'completed';
+          this.setStatus(agent, 'completed');
           completed.push(agent.id);
         }
         continue;
       }
-      if (agent.status === 'idle' && now - agent.lastEvent > thresholdMs) {
-        agent.status = 'completed';
+      if ((agent.status === 'idle' || agent.status === 'waiting') && now - agent.lastEvent > thresholdMs && !this.hasLivePid(agent)) {
+        this.setStatus(agent, 'completed');
         completed.push(agent.id);
       }
     }
@@ -621,7 +632,7 @@ export class AgentStateManager {
     // Collect candidates for removal (completed + old enough)
     const candidates: AgentState[] = [];
     for (const agent of this.agents.values()) {
-      if (agent.status === 'completed' && now - agent.lastEvent > staleThresholdMs) {
+      if (agent.status === 'completed' && now - (agent.completedAt ?? agent.lastEvent) > staleThresholdMs) {
         candidates.push(agent);
       }
     }
@@ -905,7 +916,7 @@ export class AgentStateManager {
       }
     }
     for (const tc of event.toolCalls) {
-      if (AGENT_TOOLS.has(tc.name)) this.indexToolUse(t, tc.id, { isAgent: true });
+      if (AGENT_TOOLS.has(tc.name)) this.indexToolUse(t, tc.id, { isAgent: true, background: tc.input['run_in_background'] === true });
       if (USER_INPUT_TOOLS.has(tc.name)) t.pendingUserInput.add(tc.id);
     }
     if (event.skillLoad !== undefined) this.applySkillLoad(agent, event);
@@ -1068,10 +1079,11 @@ export class AgentStateManager {
       if (this.clearError(agent, true)) changed.add(agent);
     }
     for (const result of event.toolResults ?? []) {
-      for (const a of this.applyToolResult(agent, result.toolUseId, result.chars)) changed.add(a);
+      const settled = this.applyToolResult(agent, result, event.timestamp);
+      for (const a of settled) changed.add(a);
       if (this.telemetryFor(agent).pendingUserInput.delete(result.toolUseId) && agent.status === 'waiting') {
         // The user answered: the model is working again.
-        agent.status = 'active';
+        this.setStatus(agent, 'active');
         agent.currentActivity = 'thinking';
         agent.busy = true;
         changed.add(agent);
@@ -1089,11 +1101,7 @@ export class AgentStateManager {
         evictOldest(this.pendingStops, PENDING_AGENT_RESULTS_CAP);
         this.pendingStops.set(toolUseId, event.timestamp);
       }
-      for (const a of stopped) {
-        this.telemetryFor(a).stoppedAt = event.timestamp;
-        this.applyDerivedStatus(a);
-        changed.add(a);
-      }
+      for (const a of stopped) changed.add(this.stopChild(a, event.timestamp));
     }
     // Keep this agent first so the caller broadcasts the obvious one as `agent`.
     const out = [...changed];
@@ -1105,8 +1113,17 @@ export class AgentStateManager {
     return out;
   }
 
+  private stopChild(child: AgentState, ts: number): AgentState {
+    this.telemetryFor(child).stoppedAt = ts;
+    this.applyDerivedStatus(child);
+    // The stop is dated by the event, so a replayed parent line does not look recent.
+    if (child.completedAt !== undefined && Number.isFinite(ts)) child.completedAt = Math.min(child.completedAt, ts);
+    return child;
+  }
+
   /** A tool result landed: attribute its size to the plugin or subagent its tool_use belongs to. */
-  private applyToolResult(agent: AgentState, toolUseId: string, chars: number): AgentState[] {
+  private applyToolResult(agent: AgentState, result: NonNullable<ParsedEvent['toolResults']>[number], ts: number): AgentState[] {
+    const { toolUseId, chars } = result;
     const t = this.telemetryFor(agent);
     const ref = t.toolUseIndex.get(toolUseId);
     if (ref === undefined) return [];
@@ -1117,8 +1134,15 @@ export class AgentStateManager {
       plugin.resultTokens += estimateTokens(chars);
       return [agent];
     }
-    if (ref.isAgent) return this.applyAgentResult(toolUseId, chars);
-    return [];
+    if (!ref.isAgent) return [];
+    const children = this.applyAgentResult(toolUseId, chars);
+    // A foreground result is the child's final report; a background launch only gets a receipt.
+    if (result.launchAck === true || ref.background === true) return children;
+    if (children.length === 0 && result.isError !== true && chars > 0) {
+      evictOldest(this.pendingStops, PENDING_AGENT_RESULTS_CAP);
+      this.pendingStops.set(toolUseId, ts);
+    }
+    return children.map((c) => this.stopChild(c, ts));
   }
 
   /**
@@ -1141,7 +1165,7 @@ export class AgentStateManager {
   }
 
   private updateAgent(agent: AgentState, event: ParsedEvent): void {
-    agent.status = 'active';
+    this.setStatus(agent, 'active');
     agent.currentActivity = event.activity;
     agent.currentFile = event.file;
     agent.currentCommand = event.command;

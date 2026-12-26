@@ -18,7 +18,7 @@ export interface AgentStateHook {
   configDirs: string[] | null;
 }
 
-const STATUS_ACTION: Partial<Record<AgentState['status'], string>> = { waiting: 'Waiting', error: 'Error', completed: 'Done' };
+const STATUS_ACTION: Partial<Record<AgentState['status'], string>> = { waiting: 'Waiting', completed: 'Done' };
 
 /** A feed line for a session that asked for permission, started waiting, failed or finished; null otherwise. */
 export function statusEntry(before: AgentState | undefined, after: AgentState, now: number): ActivityLogEntry | null {
@@ -29,9 +29,7 @@ export function statusEntry(before: AgentState | undefined, after: AgentState, n
   if (before.status === after.status) return null;
   const action = STATUS_ACTION[after.status];
   if (action === undefined) return null;
-  const detail = after.status === 'waiting' ? (after.lastMessage ?? '').trim().split('\n')[0] ?? ''
-    : after.status === 'error' ? after.errors[after.errors.length - 1] ?? ''
-    : '';
+  const detail = after.status === 'waiting' ? (after.lastMessage ?? '').trim().split('\n')[0] ?? '' : '';
   return { agentId: after.id, action, detail, timestamp: now };
 }
 

@@ -98,7 +98,7 @@ export interface AgentState {
   name: string;        // slug from JSONL (e.g. "bubbly-waddling-cat")
   heroClass: HeroClass;
   heroColor: HeroColor;
-  status: 'active' | 'waiting' | 'idle' | 'completed' | 'error';
+  status: 'active' | 'waiting' | 'idle' | 'completed';
   currentActivity: AgentActivity;
   currentFile?: string;
   currentCommand?: string;
@@ -109,6 +109,7 @@ export interface AgentState {
   errors: string[];
   filesModified: string[];
   lastEvent: number;      // timestamp ms
+  completedAt?: number;   // timestamp ms of the transition into completed; absent while not completed
   lastMessage?: string;   // last text output from agent
   lastErrorAt?: number;   // timestamp ms of the last error worth showing (see errorLevel)
   errorLevel?: ErrorLevel; // medium clears on the next successful tool result, both on the next prompt

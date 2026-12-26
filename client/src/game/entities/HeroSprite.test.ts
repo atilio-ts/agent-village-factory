@@ -60,6 +60,20 @@ describe('HeroSprite.isBusy', () => {
     expect(h.isBusy).toBe(true);
   });
 
+  test('a worker whose turn ended stops working while still active', () => {
+    const h = hero(smith, 'active', 'bash');
+    h.setBusy(false);
+    expect(h.isBusy).toBe(false);
+    h.setBusy(true);
+    expect(h.isBusy).toBe(true);
+  });
+
+  test('an unknown busy flag leaves a worker working', () => {
+    const h = hero(smith, 'active', 'bash');
+    h.setBusy(undefined);
+    expect(h.isBusy).toBe(true);
+  });
+
   test('an idle hero is quiet', () => {
     expect(hero(smith, 'idle', 'idle').isBusy).toBe(false);
   });

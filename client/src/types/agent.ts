@@ -99,7 +99,7 @@ export interface AgentState {
   name: string;
   heroClass: HeroClass;
   heroColor: HeroColor;
-  status: 'active' | 'waiting' | 'idle' | 'completed' | 'error';
+  status: 'active' | 'waiting' | 'idle' | 'completed';
   currentActivity: AgentActivity;
   currentFile?: string;
   currentCommand?: string;
@@ -115,6 +115,8 @@ export interface AgentState {
   /** medium: shown on the map, clears on the next successful tool result; severe: also alerts, clears on the next prompt. */
   errorLevel?: 'medium' | 'severe';
   busy?: boolean;
+  /** Time the agent entered completed; absent while it is not completed. */
+  completedAt?: number;
   currentTask?: string;
   /** Time of the user's latest typed prompt: the start of the current turn. */
   turnStart?: number;
@@ -233,7 +235,6 @@ export function displayActivity(agent: Pick<AgentState, 'status' | 'currentActiv
   switch (agent.status) {
     case 'waiting': return 'waiting';
     case 'completed': return 'completed';
-    case 'error': return 'error';
     case 'idle': return 'idle';
     case 'active': return agent.permission !== undefined ? 'needs permission' : agent.currentActivity;
   }

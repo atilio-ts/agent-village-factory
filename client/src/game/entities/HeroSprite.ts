@@ -4,7 +4,7 @@ import {
   type AgentActivity, type AgentState, type ContextUsage,
 } from '../../types/agent';
 import { findRoadPath, type Point } from '../data/road-network';
-import { actionFor, lookKey, type HeroLook } from '../data/roles';
+import { actionFor, isWorker, lookKey, type HeroLook } from '../data/roles';
 import {
   ACTION_COL, AURA, CRITTER_SHEET, DIRECTION_ROW, FRAME_H, WALK_FRAMES,
   charFrame, charTextureKey, critterFrame, type Direction,
@@ -82,6 +82,7 @@ export class HeroSprite {
   private isActive = false;
   private isWaiting = false;
   private needsPermission = false;
+  private turnEnded = false;
   private isErrorRecent = false;
   private errorTimer: Phaser.Time.TimerEvent | null = null;
   /** Heading into a building: hide at the end of the walk. */
@@ -186,6 +187,14 @@ export class HeroSprite {
     this.refreshAura();
   }
 
+  /** A worker whose turn ended stops working even while the server still reports it active. */
+  setBusy(busy: boolean | undefined): void {
+    const ended = busy === false && this.look.kind === 'person' && isWorker(this.look);
+    if (ended === this.turnEnded) return;
+    this.turnEnded = ended;
+    this.refreshPose();
+  }
+
   /** Waiting on a permission prompt: stays in place, stops working and shows the yellow bubble. */
   setPermission(pending: boolean): void {
     if (pending === this.needsPermission) return;
@@ -228,7 +237,7 @@ export class HeroSprite {
   /** Action frames in front of the building while working; standing still otherwise. */
   private refreshPose(): void {
     if (this.moveTween !== null) return;
-    const action = this.isActive && !this.needsPermission ? actionFor(this.look, this.currentActivity) : null;
+    const action = this.isActive && !this.needsPermission && !this.turnEnded ? actionFor(this.look, this.currentActivity) : null;
     if (action !== null) {
       this.sprite.play(`${lookKey(this.look)}-act-${action}`, true);
     } else {

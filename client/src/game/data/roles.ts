@@ -100,16 +100,16 @@ export interface Destination {
 export const isWorker = (look: PersonLook): look is PersonLook & { role: Profession } =>
   look.outfit === 'trim' && look.role !== 'king';
 
-/** Idle and finished agents rest in the tavern, waiting ones stand in the plaza, the rest go to work. */
+/** Idle and finished agents rest in the tavern, those that need the user stand in the plaza, the rest go to work. */
 export function destinationFor(
-  agent: Pick<AgentState, 'status' | 'currentActivity'>,
+  agent: Pick<AgentState, 'status' | 'currentActivity' | 'permission'>,
   look: HeroLook,
   parentBuilding: BuildingId | undefined,
 ): Destination {
-  if (agent.status === 'idle' || agent.status === 'completed' || agent.status === 'error') {
+  if (agent.status === 'idle' || agent.status === 'completed') {
     return { building: 'tavern', inside: true };
   }
-  if (agent.status === 'waiting') return { building: 'plaza', inside: false };
+  if (agent.status === 'waiting' || agent.permission !== undefined) return { building: 'plaza', inside: false };
   if (look.kind === 'critter') {
     // A critter still at work does not follow its parent into the tavern.
     const follow = parentBuilding !== undefined && parentBuilding !== 'tavern' ? parentBuilding : undefined;
@@ -127,4 +127,12 @@ export function lookKey(look: HeroLook): string {
 export function actionFor(look: HeroLook, activity: AgentActivity): HeroAction | null {
   if (look.kind === 'critter') return null;
   return isWorker(look) ? PROFESSION_ACTION[look.role] : ACTIVITY_ACTION[activity];
+}
+
+/** Finished agents stay around this long, enough to watch them walk into the tavern. */
+export const DONE_HIDE_THRESHOLD_MS = 5 * 60 * 1000;
+
+/** When the scene drops an agent; only completed ones go, and never before they had time to walk away. */
+export function hideAt(agent: Pick<AgentState, 'status' | 'lastEvent' | 'completedAt'>): number | null {
+  return agent.status === 'completed' ? (agent.completedAt ?? agent.lastEvent) + DONE_HIDE_THRESHOLD_MS : null;
 }

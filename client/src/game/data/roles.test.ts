@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { KING_LOOK, actionFor, destinationFor, lookForAgent } from './roles';
+import { DONE_HIDE_THRESHOLD_MS, KING_LOOK, actionFor, destinationFor, hideAt, lookForAgent } from './roles';
 
 const session = { id: 's1', isSubagent: false, heroColor: 'teal' as const };
 const agentSession = (agentSetting: string) => ({ ...session, agentSetting });
@@ -53,14 +53,19 @@ describe('destinationFor', () => {
   const smith = lookForAgent(sub('tester'));
   const bird = lookForAgent(sub('Explore'));
 
-  test('idle, finished and failed agents go into the tavern', () => {
-    for (const status of ['idle', 'completed', 'error'] as const) {
+  test('idle and finished agents go into the tavern', () => {
+    for (const status of ['idle', 'completed'] as const) {
       expect(destinationFor({ status, currentActivity: 'bash' }, smith, undefined)).toEqual({ building: 'tavern', inside: true });
     }
   });
 
   test('a waiting agent stands in the plaza', () => {
     expect(destinationFor({ status: 'waiting', currentActivity: 'idle' }, villager, undefined)).toEqual({ building: 'plaza', inside: false });
+  });
+
+  test('an active session with a pending permission stands in the plaza', () => {
+    const permission = { since: 1, message: 'use Bash' };
+    expect(destinationFor({ status: 'active', currentActivity: 'bash', permission }, villager, undefined)).toEqual({ building: 'plaza', inside: false });
   });
 
   test('working agents go to their tool, trade or parent', () => {
@@ -93,5 +98,21 @@ describe('actionFor', () => {
     expect(actionFor(lookForAgent(agentSession('tester')), 'reading')).toBe('read');
     expect(actionFor(lookForAgent(sub('tester')), 'reading')).toBe('hammer');
     expect(actionFor(lookForAgent(sub('Explore')), 'reading')).toBeNull();
+  });
+});
+
+describe('hideAt', () => {
+  const base = { lastEvent: 1_000 };
+
+  test('a completed agent is hidden a while after it completed, not after its last event', () => {
+    expect(hideAt({ ...base, status: 'completed', completedAt: 9_000 })).toBe(9_000 + DONE_HIDE_THRESHOLD_MS);
+  });
+
+  test('a completed agent without completedAt falls back to its last event', () => {
+    expect(hideAt({ ...base, status: 'completed' })).toBe(1_000 + DONE_HIDE_THRESHOLD_MS);
+  });
+
+  test('idle, waiting and active agents are never hidden by time', () => {
+    for (const status of ['idle', 'waiting', 'active'] as const) expect(hideAt({ ...base, status })).toBeNull();
   });
 });

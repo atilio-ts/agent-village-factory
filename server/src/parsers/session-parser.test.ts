@@ -551,6 +551,31 @@ describe('parseJsonlLine telemetry', () => {
     expect(ev.toolError).toBeUndefined();
   });
 
+  test('a background Agent launch acknowledgement is flagged as such', () => {
+    const ack = 'Async agent launched successfully. (This tool result is internal metadata)\nagentId: a0123456789abcdef';
+    const line = JSON.stringify({
+      ...base, type: 'user',
+      message: { role: 'user', content: [{ tool_use_id: 'tu-1', type: 'tool_result', content: [{ type: 'text', text: ack }] }] },
+    });
+    expect(parseJsonlLine(line)!.toolResults).toEqual([{ toolUseId: 'tu-1', chars: ack.length, launchAck: true }]);
+  });
+
+  test('a foreground Agent report is not an acknowledgement, even with leading whitespace', () => {
+    const line = JSON.stringify({
+      ...base, type: 'user',
+      message: { role: 'user', content: [{ tool_use_id: 'tu-1', type: 'tool_result', content: [{ type: 'text', text: '\n  Found 3 issues.' }] }] },
+    });
+    expect(parseJsonlLine(line)!.toolResults).toEqual([{ toolUseId: 'tu-1', chars: 18 }]);
+  });
+
+  test('an acknowledgement with leading whitespace is still flagged', () => {
+    const line = JSON.stringify({
+      ...base, type: 'user',
+      message: { role: 'user', content: [{ tool_use_id: 'tu-1', type: 'tool_result', content: [{ type: 'text', text: '\nAsync agent launched successfully.' }] }] },
+    });
+    expect(parseJsonlLine(line)!.toolResults?.[0]?.launchAck).toBe(true);
+  });
+
   test('error tool_result lines stay debugging events and still report result sizes', () => {
     const line = JSON.stringify({
       ...base, type: 'user',
@@ -560,7 +585,7 @@ describe('parseJsonlLine telemetry', () => {
     expect(ev.kind).toBe('tool');
     expect(ev.activity).toBe('debugging');
     expect(ev.toolError).toBe('minor');
-    expect(ev.toolResults).toEqual([{ toolUseId: 'tu-1', chars: 4 }]);
+    expect(ev.toolResults).toEqual([{ toolUseId: 'tu-1', chars: 4, isError: true }]);
   });
 
   test('a skill body injected as a meta user message becomes a skillLoad telemetry event', () => {
