@@ -11,7 +11,7 @@ Under `client/public/assets/themes/village16/`:
 | `village.png` | The whole static map in one image: castle, forge, workshop, library, laboratory, post office, mage tower, barracks with its practice scarecrow, notice board, plaza and tavern, plus the market stall, forest, pond, fields and graves as scenery. 48×30 tiles (768×480 px). |
 | `chars/<role>.png` | One sheet per person role: `king`, `carpenter`, `blacksmith`, `alchemist`, `mage`, `sage`, `knight`, `writer`, `peasant`. Professions are told apart by the head: goggles, a pointed hat, a white beard, a plumed helmet, a quill. |
 | `critters.png` | 16×16 critters, one row each in this order: chicken, bird, dog, owl, cat; two frames per row. |
-| `aura.png` | 24×32 glow shown while a skill is active. |
+| `aura.png` | Two 24×32 glow frames shown while a skill is active. |
 | `quest.png`, `error.png`, `permission.png` | Markers over a character: waiting for input, recent error, pending permission prompt. |
 | `anvil.png` | Anvil placed next to the blacksmith's hammer action. |
 | `CREDITS.md` | License and credits of the art. |

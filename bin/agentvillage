@@ -71,16 +71,31 @@ check_bun_runtime() {
   fi
 }
 
+# Shell variables win over the .env files, as they do for Bun and Vite.
+env_port() {
+  local file="$1" key="$2" fallback="$3" value="${!2:-}"
+  if [[ -z "$value" && -f "$file" ]]; then
+    value="$(sed -n "s/^[[:space:]]*\(export[[:space:]][[:space:]]*\)\{0,1\}${key}=//p" "$file" | tail -n 1 \
+      | sed 's/#.*//' | tr -d "\"' \r\t")"
+  fi
+  [[ "$value" =~ ^[0-9]+$ ]] || value="$fallback"
+  printf '%s' "$value"
+}
+
+SERVER_PORT="$(env_port "$REPO_ROOT/server/.env" PORT 4444)"
+WEB_PORT="$(env_port "$REPO_ROOT/client/.env" CLIENT_PORT 4445)"
+
 check_ports() {
   command -v lsof >/dev/null 2>&1 || return 0
   # Only flag processes *listening* on the ports — client-side connections in
   # CLOSE_WAIT / ESTABLISHED (e.g. a lingering browser tab from a prior session)
   # don't block a new bind and shouldn't trigger a false "port in use" error.
   local busy
-  busy="$(lsof -ti:4444,4445 -sTCP:LISTEN 2>/dev/null || true)"
+  busy="$(lsof -ti:"$SERVER_PORT,$WEB_PORT" -sTCP:LISTEN 2>/dev/null || true)"
   if [[ -n "$busy" ]]; then
-    err "A server is already listening on 4444 or 4445 (PIDs: $(echo "$busy" | tr '\n' ' '))."
-    err "Free them with:  lsof -ti:4444,4445 -sTCP:LISTEN | xargs kill -9"
+    err "A program is already listening on $SERVER_PORT or $WEB_PORT (PIDs: $(echo "$busy" | tr '\n' ' '))."
+    err "See which one with:  lsof -nP -iTCP:$SERVER_PORT -iTCP:$WEB_PORT -sTCP:LISTEN"
+    err "Stop it if it is an old Agent Village Factory run, or change PORT / CLIENT_PORT in the .env files."
     exit 1
   fi
 }
@@ -102,13 +117,13 @@ open_browser_later() {
   (
     local i
     for i in $(seq 1 30); do
-      if curl --silent --fail --max-time 1 http://localhost:4445 >/dev/null 2>&1; then
-        open http://localhost:4445 2>/dev/null || true
+      if curl --silent --fail --max-time 1 "http://localhost:$WEB_PORT" >/dev/null 2>&1; then
+        open "http://localhost:$WEB_PORT" 2>/dev/null || true
         exit 0
       fi
       sleep 0.5
     done
-    printf 'Dashboard available at http://localhost:4445\n'
+    printf 'Dashboard available at http://localhost:%s\n' "$WEB_PORT"
   ) &
   disown
 }

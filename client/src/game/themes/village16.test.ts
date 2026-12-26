@@ -32,7 +32,7 @@ describe('critterFrame', () => {
 
 describe('avatarCrop', () => {
   const agent = (over: Partial<AgentState>): AgentState => ({
-    id: 's', name: 's', heroClass: 'warrior', heroColor: 'red', status: 'active', currentActivity: 'idle',
+    id: 's', name: 's', heroColor: 'red', status: 'active', currentActivity: 'idle',
     lastEvent: 0, source: 'claude', ...over,
   } as AgentState);
 

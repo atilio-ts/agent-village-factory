@@ -54,7 +54,6 @@ export class ClaudeProvider implements SessionProvider {
             parentId: info?.parentId,
             depth: info?.depth,
             subagentType: info?.agentType,
-            isWorkflow: info?.isWorkflow,
             spawnToolUseId: info?.toolUseId,
             configuredModel,
           });
@@ -83,7 +82,6 @@ export class ClaudeProvider implements SessionProvider {
             parentId: info?.parentId,
             depth: info?.depth,
             subagentType: info?.agentType,
-            isWorkflow: info?.isWorkflow,
             spawnToolUseId: info?.toolUseId,
             configuredModel,
           });

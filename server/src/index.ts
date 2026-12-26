@@ -158,7 +158,6 @@ function sessionMetaOf(payload: SessionStartPayload | SessionEventsPayload): Ses
     parentId: payload.parentId,
     depth: payload.depth,
     subagentType: payload.subagentType,
-    isWorkflow: payload.isWorkflow,
     spawnToolUseId: payload.spawnToolUseId,
     configuredModel: payload.configuredModel,
   };

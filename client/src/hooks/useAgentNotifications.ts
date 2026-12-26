@@ -52,7 +52,7 @@ function showDesktopNotification(a: AgentAlert, onActivate: (id: string) => void
   try {
     const n = new Notification(titleFor(a), {
       body: bodyFor(a),
-      tag: `agentquest:${a.agentId}`, // collapse repeats for the same agent
+      tag: `agentvillage:${a.agentId}`, // collapse repeats for the same agent
     });
     n.onclick = () => {
       window.focus();

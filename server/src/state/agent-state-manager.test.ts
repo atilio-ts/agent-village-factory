@@ -517,15 +517,11 @@ describe('AgentStateManager', () => {
     expect(mgr.getAgent('sess-1')!.status).toBe('idle');
   });
 
-  test('assigns colors cyclically and the knight class to every main agent', () => {
+  test('assigns colors cyclically to main agents', () => {
     const mgr = new AgentStateManager();
     const r1 = mgr.processEvent(makeEvent({ sessionId: 'sess-1' }));
     const r2 = mgr.processEvent(makeEvent({ sessionId: 'sess-2', slug: 'another-slug', cwd: '/other' }));
     const r3 = mgr.processEvent(makeEvent({ sessionId: 'sess-3', slug: 'third-slug', cwd: '/third' }));
-
-    expect(r1!.agent.heroClass).toBe('warrior');
-    expect(r2!.agent.heroClass).toBe('warrior');
-    expect(r3!.agent.heroClass).toBe('warrior');
 
     expect(r1!.agent.heroColor).toBe('blue');
     expect(r2!.agent.heroColor).toBe('yellow');
@@ -1256,16 +1252,15 @@ describe('AgentStateManager review fixes', () => {
   });
 });
 
-describe('hero class and color by role', () => {
+describe('hero color by project', () => {
   const T0 = Date.now();
   const ev = (sessionId: string): ParsedEvent => makeEvent({ sessionId, timestamp: T0, slug: undefined, cwd: `/p/${sessionId}` });
 
-  test('main agents are always knights (warrior) while colors keep rotating', () => {
+  test('colors keep rotating across projects', () => {
     const mgr = new AgentStateManager();
     const a = mgr.processEvent(ev('main-1'))!.agent;
     const b = mgr.processEvent(ev('main-2'))!.agent;
     const c = mgr.processEvent(ev('main-3'))!.agent;
-    expect([a.heroClass, b.heroClass, c.heroClass]).toEqual(['warrior', 'warrior', 'warrior']);
     expect(new Set([a.heroColor, b.heroColor, c.heroColor]).size).toBe(3);
   });
 
@@ -1309,22 +1304,17 @@ describe('hero class and color by role', () => {
     expect(mgr.getAgent('agent-aaaaaaaaaaaaaaaa')!.isSubagent).toBe(true);
   });
 
-  test('subagents are pawns, workflow agents are archers, and both inherit the parent color', () => {
+  test('subagents inherit the parent color', () => {
     const mgr = new AgentStateManager();
     const parent = mgr.processEvent(ev('main-1'))!.agent;
     const task = mgr.processEvent(ev('agent-aaaaaaaaaaaaaaaa'), { isSubagent: true, parentId: 'main-1' })!.agent;
-    const wf = mgr.processEvent(ev('agent-bbbbbbbbbbbbbbbb'), { isSubagent: true, parentId: 'main-1', isWorkflow: true })!.agent;
-    expect(task.heroClass).toBe('pawn');
-    expect(wf.heroClass).toBe('archer');
-    expect([task.heroColor, wf.heroColor]).toEqual([parent.heroColor, parent.heroColor]);
+    expect(task.heroColor).toBe(parent.heroColor);
   });
 
   test('a subagent discovered before its parent is recolored when the parent appears', () => {
     const mgr = new AgentStateManager();
     const child = mgr.processEvent(ev('agent-cccccccccccccccc'), { isSubagent: true, parentId: 'main-9' })!.agent;
-    expect(child.heroClass).toBe('pawn');
     const r = mgr.processEvent(ev('main-9'))!;
-    expect(r.agent.heroClass).toBe('warrior');
     expect(mgr.getAgent('agent-cccccccccccccccc')!.heroColor).toBe(r.agent.heroColor);
     expect(r.alsoChanged?.map((a) => a.id)).toEqual(['agent-cccccccccccccccc']);
   });

@@ -86,7 +86,7 @@ export function SettingsPanel({ settings, onChange, onClose }: SettingsPanelProp
   const sendTestNotification = useCallback(() => {
     try {
       if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-        new Notification('Agent Village Factory', { body: 'Notifications are working \u{1F514}', tag: 'agentquest:test' });
+        new Notification('Agent Village Factory', { body: 'Notifications are working \u{1F514}', tag: 'agentvillage:test' });
       }
     } catch { /* ignore */ }
     if (settings.soundEnabled) playChime('waiting', settings.volume);
@@ -120,7 +120,7 @@ export function SettingsPanel({ settings, onChange, onClose }: SettingsPanelProp
         <div className="settings-section-label">Notifications</div>
         <Toggle
           label="Desktop notifications"
-          hint="Alert me when an agent needs me or finishes"
+          hint="Alert me when an agent needs me"
           checked={notifyOn}
           onToggle={handleNotificationsToggle}
         />

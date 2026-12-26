@@ -123,8 +123,6 @@ export interface SubagentInfo {
   agentType?: string;
   /** The parent's `Agent` tool_use id that spawned this subagent, when meta.json records it. */
   toolUseId?: string;
-  /** True for ultra-mode Workflow agents nested under `subagents/workflows/wf_<runId>/`. */
-  isWorkflow: boolean;
 }
 
 /**
@@ -144,11 +142,9 @@ export interface SubagentInfo {
  */
 export async function resolveSubagentInfo(filePath: string): Promise<SubagentInfo | undefined> {
   let subagentsDir = dirname(filePath);
-  let isWorkflow = false;
   // Workflow runs nest two levels deeper: subagents/workflows/wf_<runId>/
   if (basename(dirname(subagentsDir)) === 'workflows') {
     subagentsDir = dirname(dirname(subagentsDir));
-    isWorkflow = true;
   }
   if (basename(subagentsDir) !== 'subagents') return undefined;
 
@@ -163,7 +159,6 @@ export async function resolveSubagentInfo(filePath: string): Promise<SubagentInf
     depth: meta.spawnDepth ?? (meta.parentAgentId !== undefined ? 2 : 1),
     agentType: meta.agentType,
     toolUseId: meta.toolUseId,
-    isWorkflow,
   };
   if (meta.description !== undefined) return { ...base, label: truncate(meta.description) };
 

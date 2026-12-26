@@ -6,7 +6,6 @@ function makeAgent(over: Partial<AgentState> = {}): AgentState {
   return {
     id: 'sess-1',
     name: 'hero',
-    heroClass: 'warrior',
     heroColor: 'blue',
     status: 'active',
     currentActivity: 'idle',

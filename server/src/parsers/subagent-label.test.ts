@@ -275,7 +275,6 @@ describe('resolveSubagentInfo', () => {
       depth: 1,
       agentType: 'general-purpose',
       toolUseId: 'toolu_01X',
-      isWorkflow: false,
     });
   });
 
@@ -286,7 +285,6 @@ describe('resolveSubagentInfo', () => {
     await writeFile(wfPath, jsonline({ type: 'user', message: { role: 'user', content: 'Verify finding one. Then stop.' } }));
     const info = await resolveSubagentInfo(wfPath);
     expect(info?.parentId).toBe('abc123');
-    expect(info?.isWorkflow).toBe(true);
     expect(info?.agentType).toBeUndefined();
     expect(info?.toolUseId).toBeUndefined();
     expect(info?.label).toBe('Verify finding one');

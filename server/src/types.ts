@@ -1,6 +1,3 @@
-// --- Hero class: warrior for a session, archer for a Workflow agent, pawn for other subagents ---
-export const HERO_CLASSES = ['warrior', 'archer', 'pawn'] as const;
-export type HeroClass = (typeof HERO_CLASSES)[number];
 
 // --- Hero colors (assigned cyclically, independent of class) ---
 // Kept in sync with client/src/types/agent.ts — the state manager assigns
@@ -98,7 +95,6 @@ export function estimateTokens(chars: number): number {
 export interface AgentState {
   id: string;          // sessionId
   name: string;        // slug from JSONL (e.g. "bubbly-waddling-cat")
-  heroClass: HeroClass;
   heroColor: HeroColor;
   status: 'active' | 'waiting' | 'idle' | 'completed';
   currentActivity: AgentActivity;

@@ -1,5 +1,3 @@
-export const HERO_CLASSES = ['warrior', 'archer', 'pawn'] as const;
-export type HeroClass = (typeof HERO_CLASSES)[number];
 
 // Kept in sync with server/src/types.ts — the state manager assigns round-robin
 // across the full palette. The order matches the color blocks of the character sheets.
@@ -99,7 +97,6 @@ export interface PluginUsage {
 export interface AgentState {
   id: string;
   name: string;
-  heroClass: HeroClass;
   heroColor: HeroColor;
   status: 'active' | 'waiting' | 'idle' | 'completed';
   currentActivity: AgentActivity;

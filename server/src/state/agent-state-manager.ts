@@ -1,4 +1,4 @@
-import type { AgentSource, AgentState, ContextUsage, ErrorLevel, HeroClass, HeroColor, PluginUsage, SkillUsage } from '../types';
+import type { AgentSource, AgentState, ContextUsage, ErrorLevel, HeroColor, PluginUsage, SkillUsage } from '../types';
 import { HERO_COLORS, estimateTokens } from '../types';
 import { USER_INPUT_TOOLS, type ParsedEvent } from '../parsers/session-parser';
 import { resolveContextWindow } from './context-window';
@@ -67,12 +67,6 @@ function deriveAgentName(slug: string | undefined, cwd: string | undefined, sess
   return sessionId.slice(0, 8);
 }
 
-/** Hero class: warrior for a main session, archer for a Workflow agent, pawn for other subagents. */
-function heroClassFor(isSubagent: boolean, isWorkflow: boolean): HeroClass {
-  if (!isSubagent) return 'warrior';
-  return isWorkflow ? 'archer' : 'pawn';
-}
-
 /** A cwd with or without a trailing slash is the same project. */
 function projectKey(cwd: string): string {
   return cwd.replace(/\/+$/, '');
@@ -134,8 +128,6 @@ export interface SessionMeta {
   /** Subagent nesting level: 1 = spawned by the session, 2+ = spawned by a subagent. */
   depth?: number;
   subagentType?: string;
-  /** True for ultra-mode Workflow agents. */
-  isWorkflow?: boolean;
   /** The parent's Agent tool_use id that spawned this subagent — links its returned result size. */
   spawnToolUseId?: string;
   /** Model configured in the install's settings.json — hints the context window. */
@@ -721,7 +713,6 @@ export class AgentStateManager {
     const agent: AgentState = {
       id: event.sessionId,
       name,
-      heroClass: heroClassFor(isSubagent, meta.isWorkflow === true),
       heroColor: parent !== undefined ? parent.heroColor : this.pickProjectColor(event.cwd ?? ''),
       status: 'active',
       currentActivity: event.activity,

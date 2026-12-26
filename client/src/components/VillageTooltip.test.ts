@@ -3,7 +3,7 @@ import { elapsed, isTicking, tooltipContent } from './VillageTooltip';
 import type { AgentState } from '../types/agent';
 
 const agent = (over: Partial<AgentState>): AgentState => ({
-  id: 's', name: 'village', heroClass: 'warrior', heroColor: 'blue', status: 'active', currentActivity: 'editing',
+  id: 's', name: 'village', heroColor: 'blue', status: 'active', currentActivity: 'editing',
   lastEvent: 0, source: 'claude', tokenUsage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, ...over,
 } as AgentState);
 

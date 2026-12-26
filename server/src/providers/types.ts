@@ -16,8 +16,6 @@ export interface SessionStartPayload {
   depth?: number;
   /** Subagent role: Claude meta.json `agentType`. */
   subagentType?: string;
-  /** True for ultra-mode Workflow agents (transcripts under `subagents/workflows/wf_<runId>`). */
-  isWorkflow?: boolean;
   /** The parent's `Agent` tool_use id that spawned this subagent (Claude meta.json). */
   spawnToolUseId?: string;
   /** Model configured in the provider's settings (e.g. `claude-fable-5-1[1m]`) — hints the context window. */
@@ -40,7 +38,6 @@ export interface SessionEventsPayload {
   parentId?: string;
   depth?: number;
   subagentType?: string;
-  isWorkflow?: boolean;
   spawnToolUseId?: string;
   configuredModel?: string;
 }
