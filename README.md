@@ -44,7 +44,7 @@ This first version only watches. The plan is to grow it into a software factory 
 
 MCP servers that run on your machine stand in for a built-in tool, so they go where that tool goes: `filestash`, `cachebro`, `cachebro-sqlite`, `code-review-graph`, `graphify`, `ide`, `idea` and `context-mode` read at the library, their tools that write go to the workshop and those that run code to the forge. At the forge, workshop, laboratory and library a session does that building's trade; at the castle and the notice board it stands with its back to you.
 
-A session counts as idle after 5 minutes without activity and as finished after 30; a subagent, after 2 and 5 minutes (15 if it was mid-task). Finished or failed characters leave the scene 5 minutes after their last activity, idle ones after 2 hours.
+A session stays in the village as long as its Claude Code process is alive (if its process can be detected; otherwise it finishes after 30 minutes without activity): waiting for you it stays in the plaza however long it takes, and after 5 minutes without activity (20 if it stopped mid-turn) it rests in the tavern and comes back out when it works again. It only finishes when the process exits; then it walks to the tavern and is hidden 5 minutes later. A subagent finishes when its parent gets its result; without one it rests after 2 minutes and finishes after 5 minutes without activity, or after 15 if it went quiet mid-tool.
 
 While it works, a character holds the tool of its trade (book, hammer and anvil, saw, scroll, spear). A thin bar shows how full its context window is, a soft aura means a skill is active, and a red "!" marks a recent error. No text is drawn over the heads.
 
