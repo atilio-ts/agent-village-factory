@@ -25,10 +25,10 @@
   flex-shrink: 0;
 }
 .partybar-title {
-  font-family: 'Cinzel', serif;
+  font-family: var(--font-ui);
   color: #C4A35A;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 8px;
+  font-weight: normal;
   flex: 1;
   min-width: 0;
   overflow: hidden;

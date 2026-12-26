@@ -9,7 +9,7 @@
   background: rgba(20, 20, 34, 0.92);
   border: 1px solid #c4a35a;
   border-radius: 4px;
-  font: 11px/1.35 monospace;
+  font: 11px/1.35 'Fira Code', ui-monospace, monospace;
   color: #c8d2e0;
   pointer-events: none;
   z-index: 30;

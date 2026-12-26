@@ -12,8 +12,8 @@
   gap: 14px;
   padding: 0 12px;
   z-index: 30;
-  font-family: 'Fira Code', monospace;
-  font-size: 12px;
+  font-family: var(--font-ui);
+  font-size: 8px;
   color: #F5E6C8;
 }
 

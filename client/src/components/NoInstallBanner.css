@@ -13,8 +13,8 @@
   border-radius: 6px;
   padding: 10px 14px;
   color: #F5E6C8;
-  font-family: 'Fira Code', monospace;
-  font-size: 13px;
+  font-family: var(--font-ui);
+  font-size: 8px;
   z-index: 35;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
   pointer-events: auto;
@@ -39,7 +39,7 @@
 }
 
 .no-install-text {
-  font-size: 12px;
+  font-size: 8px;
   color: #E5D5B8;
 }
 
@@ -47,7 +47,7 @@
   background: rgba(0, 0, 0, 0.3);
   padding: 1px 4px;
   border-radius: 2px;
-  font-size: 11px;
+  font-size: 8px;
   color: #C4A35A;
 }
 

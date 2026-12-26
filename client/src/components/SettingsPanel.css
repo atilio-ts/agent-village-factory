@@ -8,7 +8,7 @@
   align-items: center;
   justify-content: center;
   z-index: 100;
-  font-family: 'Fira Code', monospace;
+  font-family: var(--font-ui);
 }
 
 .settings-modal {
@@ -50,9 +50,9 @@
 }
 
 .settings-title {
-  font-family: 'Cinzel', serif;
+  font-family: var(--font-ui);
   color: #C4A35A;
-  font-size: 20px;
+  font-size: 12px;
   font-weight: 700;
   margin: 0 0 12px;
   letter-spacing: 1px;
@@ -60,9 +60,9 @@
 }
 
 .settings-section-label {
-  font-family: 'Cinzel', serif;
+  font-family: var(--font-ui);
   color: #C4A35A;
-  font-size: 11px;
+  font-size: 8px;
   letter-spacing: 1.2px;
   text-transform: uppercase;
   margin: 16px 0 6px;
@@ -91,12 +91,12 @@
 }
 
 .settings-toggle-label {
-  font-size: 13px;
+  font-size: 8px;
   color: #F5E6C8;
 }
 
 .settings-toggle-hint {
-  font-size: 11px;
+  font-size: 8px;
   color: #888;
   line-height: 1.4;
 }
@@ -197,7 +197,7 @@
 }
 
 .settings-volume-value {
-  font-size: 12px;
+  font-size: 8px;
   color: #C4A35A;
   width: 38px;
   text-align: right;
@@ -205,7 +205,7 @@
 
 /* Messages ---------------------------------------------------------------- */
 .settings-warn {
-  font-size: 11.5px;
+  font-size: 8px;
   line-height: 1.5;
   color: #E0A86A;
   background: rgba(139, 69, 19, 0.18);
@@ -216,7 +216,7 @@
 }
 
 .settings-muted {
-  font-size: 11px;
+  font-size: 8px;
   color: #888;
   margin: 6px 0;
   line-height: 1.5;
@@ -228,8 +228,8 @@
   color: #E2C77A;
   border-radius: 4px;
   padding: 5px 16px;
-  font-family: 'Fira Code', monospace;
-  font-size: 12px;
+  font-family: var(--font-ui);
+  font-size: 8px;
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
 }
@@ -249,7 +249,7 @@
 }
 
 .settings-foot {
-  font-size: 11px;
+  font-size: 8px;
   color: #777;
   text-align: center;
   margin: 16px 0 0;
