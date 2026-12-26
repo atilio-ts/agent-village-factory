@@ -18,8 +18,22 @@ export const CRITTERS: readonly Critter[] = ['chicken', 'bird', 'dog', 'owl', 'c
 export type Direction = 'down' | 'right' | 'up' | 'left';
 export const DIRECTION_ROW: Record<Direction, number> = { down: 0, right: 1, up: 2, left: 3 };
 export const WALK_FRAMES = 4;
-/** First of the two action frames, on the front-facing row. */
-export const ACTION_COL: Record<HeroAction, number> = { read: 4, hammer: 6, saw: 8, scroll: 10, guard: 12 };
+/** The knight trains facing the scarecrow, from either side. */
+export type ActionAnim = Exclude<HeroAction, 'slash'> | 'slash-right' | 'slash-left';
+/** Where each work animation sits in a color block (beside the walk) and which way the body faces in it. */
+export interface ActionStrip { row: number; col: number; frames: number; fps: number; dir: Direction }
+/** Written by tools/art/people.py (STRIPS): keep both tables in step. */
+export const ACTION_STRIP: Record<ActionAnim, ActionStrip> = {
+  hammer: { row: 0, col: 4, frames: 2, fps: 3, dir: 'down' },
+  saw: { row: 0, col: 6, frames: 2, fps: 3, dir: 'down' },
+  stir: { row: 0, col: 8, frames: 4, fps: 6, dir: 'down' },
+  cast: { row: 1, col: 4, frames: 4, fps: 4, dir: 'down' },
+  gaze: { row: 1, col: 8, frames: 4, fps: 4, dir: 'down' },
+  write: { row: 2, col: 4, frames: 3, fps: 4, dir: 'down' },
+  pin: { row: 2, col: 7, frames: 3, fps: 4, dir: 'up' },
+  'slash-right': { row: 3, col: 4, frames: 4, fps: 6, dir: 'right' },
+  'slash-left': { row: 3, col: 8, frames: 4, fps: 6, dir: 'left' },
+};
 
 export const charTextureKey = (role: PersonRole): string => `char-${role}`;
 export const charSheetPath = (role: PersonRole): string => `${BASE}/chars/${role}.png`;

@@ -1,7 +1,7 @@
 import { describe, expect, spyOn, test } from 'bun:test';
 import { HERO_LABEL_COLOR } from '../../types/agent';
 import { buildRoleSheet, detectLocalArt, localArt, parseMapping, type Pixels } from './localArt';
-import { FRAME_H, FRAME_W, SHEET_COLS, charFrame } from './village16';
+import { ACTION_STRIP, DIRECTION_ROW, FRAME_H, FRAME_W, SHEET_COLS, charFrame } from './village16';
 
 const hexRgbOf = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
 
@@ -119,5 +119,18 @@ describe('buildRoleSheet', () => {
     const o = frameOrigin(charFrame({ role: 'writer', color: 'red', outfit: 'full' }, 0, 4));
     expect(px(sheet, o.x + 2, o.y + 20)).toEqual([0, 0, 255, 255]);
     expect(px(sheet, o.x + 7, o.y + 29)[3]).toBe(255);
+  });
+
+  test('a strip facing away takes the pack frame and the plain frame of that direction', () => {
+    const pinBase = blank(SHEET_COLS * FRAME_W, 4 * FRAME_H * 8);
+    setPx(pinBase, ACTION_STRIP.pin.col * FRAME_W + 3, ACTION_STRIP.pin.row * FRAME_H + 5, [0, 200, 0, 255]);
+    // Same pixel on the plain back frame: not a prop, so it must not be copied.
+    setPx(pinBase, ACTION_STRIP.pin.col * FRAME_W + 4, ACTION_STRIP.pin.row * FRAME_H + 5, [9, 9, 9, 255]);
+    setPx(pinBase, 4, DIRECTION_ROW.up * FRAME_H + 5, [9, 9, 9, 255]);
+    const out = buildRoleSheet('writer', pack, mapping.roles.writer!, mapping, pinBase);
+    const o = frameOrigin(charFrame({ role: 'writer', color: 'blue', outfit: 'trim' }, ACTION_STRIP.pin.row, ACTION_STRIP.pin.col));
+    expect(px(out, o.x + 3, o.y + 5)).toEqual([0, 200, 0, 255]);
+    expect(px(out, o.x + 4, o.y + 5)[3]).toBe(0);
+    expect(px(out, o.x + 8, o.y + 10)[0]! % 10).toBe(mapping.directions.up);
   });
 });

@@ -6,14 +6,13 @@ import {
 import { findRoadPath, type Point } from '../data/road-network';
 import { actionFor, facesAway, isWorker, lookKey, type HeroLook } from '../data/roles';
 import {
-  ACTION_COL, AURA, CRITTER_SHEET, DIRECTION_ROW, FRAME_H, WALK_FRAMES,
+  ACTION_STRIP, AURA, CRITTER_SHEET, DIRECTION_ROW, FRAME_H, WALK_FRAMES,
   charFrame, charTextureKey, critterFrame, type Direction,
 } from '../themes/village16';
 
 /** World pixels per second (about three tiles). */
 const MOVE_SPEED = 45;
 const WALK_FPS = 8;
-const ACTION_FPS = 3;
 const ERROR_WINDOW_MS = 90 * 1000;
 const CONTEXT_BAR_W = 14;
 const CONTEXT_BAR_H = 2;
@@ -51,12 +50,14 @@ function ensureAnims(scene: Phaser.Scene, look: HeroLook): void {
       repeat: -1,
     });
   }
-  for (const [action, col] of Object.entries(ACTION_COL)) {
-    const frames = [charFrame(look, 0, col), charFrame(look, 0, col + 1)];
+  for (const [action, { row, col, frames: count, fps }] of Object.entries(ACTION_STRIP)) {
+    // Only the knight sheet has sword frames.
+    if (action.startsWith('slash') && look.role !== 'knight') continue;
+    const frames = Array.from({ length: count }, (_, k) => charFrame(look, row, col + k));
     scene.anims.create({
       key: `${base}-act-${action}`,
       frames: scene.anims.generateFrameNumbers(key, { frames }),
-      frameRate: ACTION_FPS,
+      frameRate: fps,
       repeat: -1,
     });
   }
@@ -239,7 +240,7 @@ export class HeroSprite {
     if (this.moveTween !== null) return;
     const action = this.isActive && !this.needsPermission && !this.turnEnded ? actionFor(this.look, this.currentActivity) : null;
     if (action !== null) {
-      this.sprite.play(`${lookKey(this.look)}-act-${action}`, true);
+      this.sprite.play(`${lookKey(this.look)}-act-${action === 'slash' ? 'slash-right' : action}`, true);
     } else {
       this.sprite.stop();
       this.setStandingFrame();

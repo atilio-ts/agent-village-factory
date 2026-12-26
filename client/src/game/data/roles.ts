@@ -4,7 +4,7 @@ import { getBuildingForActivity, type BuildingId } from './building-layout';
 export type Profession = 'carpenter' | 'blacksmith' | 'alchemist' | 'mage' | 'sage' | 'knight' | 'writer' | 'peasant';
 export type PersonRole = 'king' | Profession;
 export type Critter = 'chicken' | 'bird' | 'dog' | 'owl' | 'cat';
-export type HeroAction = 'read' | 'hammer' | 'saw' | 'scroll' | 'guard';
+export type HeroAction = 'hammer' | 'saw' | 'stir' | 'cast' | 'gaze' | 'slash' | 'write' | 'pin';
 
 /** Sessions wear the whole outfit in the project color; workers only a trim. */
 export type Outfit = 'full' | 'trim';
@@ -65,12 +65,11 @@ export const PROFESSION_BUILDING: Record<Profession, BuildingId> = {
 const PROFESSION_ACTION: Record<Profession, HeroAction | null> = {
   carpenter: 'saw',
   blacksmith: 'hammer',
-  // Stand-ins until each trade gets its own animation.
-  alchemist: 'read',
-  mage: 'guard',
-  sage: 'read',
-  knight: 'guard',
-  writer: 'read',
+  alchemist: 'stir',
+  mage: 'cast',
+  sage: 'gaze',
+  knight: 'slash',
+  writer: 'write',
   peasant: null,
 };
 
@@ -109,14 +108,14 @@ export interface Destination {
 export const isWorker = (look: PersonLook): look is PersonLook & { role: Profession } =>
   look.outfit === 'trim' && look.role !== 'king';
 
-/** The trade practised at each building; a session working there does that trade's action. */
-const BUILDING_TRADE: Partial<Record<BuildingId, Profession>> = {
-  workshop: 'carpenter',
-  forge: 'blacksmith',
-  lab: 'alchemist',
-  library: 'writer',
-  tower: 'mage',
-  barracks: 'knight',
+/** What a session does at each building; the castle and the post office have none. */
+const BUILDING_ACTION: Partial<Record<BuildingId, HeroAction>> = {
+  workshop: 'saw',
+  forge: 'hammer',
+  lab: 'stir',
+  library: 'write',
+  tower: 'cast',
+  board: 'pin',
 };
 
 /** Where a working hero stands: workers at their trade, everyone else by the tool in use. */
@@ -149,8 +148,7 @@ export function lookKey(look: HeroLook): string {
 export function actionFor(look: HeroLook, activity: AgentActivity): HeroAction | null {
   if (look.kind === 'critter') return null;
   if (isWorker(look)) return PROFESSION_ACTION[look.role];
-  const trade = BUILDING_TRADE[getBuildingForActivity(activity)];
-  return trade === undefined ? null : PROFESSION_ACTION[trade];
+  return BUILDING_ACTION[getBuildingForActivity(activity)] ?? null;
 }
 
 /** At the castle and the notice board a working hero stands with its back to the viewer. */

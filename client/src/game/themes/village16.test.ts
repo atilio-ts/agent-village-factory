@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import { ACTION_COL, SHEET_COLS, charFrame, critterFrame } from './village16';
+import { readFileSync } from 'node:fs';
+import { HERO_COLORS } from '../../types/agent';
+import type { HeroAction } from '../data/roles';
+import { ACTION_STRIP, ROWS_PER_COLOR, SHEET_COLS, WALK_FRAMES, charFrame, critterFrame } from './village16';
 import { avatarCrop } from '../../components/HeroAvatar';
 import type { AgentState, HeroColor } from '../../types/agent';
 
@@ -10,7 +13,7 @@ describe('charFrame', () => {
     expect(charFrame(trim('blue'), 0, 0)).toBe(0);
     expect(charFrame(trim('yellow'), 0, 0)).toBe(4 * SHEET_COLS);
     expect(charFrame(trim('green'), 3, 3)).toBe((7 * 4 + 3) * SHEET_COLS + 3);
-    expect(charFrame(trim('blue'), 0, ACTION_COL.guard + 1)).toBe(13);
+    expect(charFrame(trim('blue'), 3, SHEET_COLS - 1)).toBe(4 * SHEET_COLS - 1);
   });
 
   test('full-outfit blocks follow the trim blocks', () => {
@@ -20,6 +23,52 @@ describe('charFrame', () => {
 
   test('the king has a single color block whatever color is asked', () => {
     expect(charFrame({ role: 'king', color: 'green', outfit: 'full' }, 2, 1)).toBe(2 * SHEET_COLS + 1);
+  });
+});
+
+describe('ACTION_STRIP', () => {
+  test('every strip sits beside the walk, inside one color block, and no two share a cell', () => {
+    const used = new Set<string>();
+    for (const [action, { row, col, frames }] of Object.entries(ACTION_STRIP)) {
+      expect(row, action).toBeGreaterThanOrEqual(0);
+      expect(row, action).toBeLessThan(ROWS_PER_COLOR);
+      expect(col, action).toBeGreaterThanOrEqual(WALK_FRAMES);
+      expect(col + frames, action).toBeLessThanOrEqual(SHEET_COLS);
+      expect(frames, action).toBeGreaterThanOrEqual(2);
+      for (let k = 0; k < frames; k++) {
+        const cell = `${row}:${col + k}`;
+        expect(used.has(cell), `${action} ${cell}`).toBe(false);
+        used.add(cell);
+      }
+    }
+  });
+});
+
+describe('art script tables', () => {
+  const script = readFileSync(new URL('../../../../tools/art/people.py', import.meta.url), 'utf8');
+
+  test('people.py draws every strip in the cells ACTION_STRIP plays', () => {
+    const block = script.slice(script.indexOf('STRIPS = {'), script.indexOf('}', script.indexOf('STRIPS = {')));
+    const strips = Object.fromEntries([...block.matchAll(/'([\w-]+)': \((\d+), (\d+), (\d+)\)/g)]
+      .map(([, name, row, col, frames]) => [name, { row: Number(row), col: Number(col), frames: Number(frames) }]));
+    const client = Object.fromEntries(Object.entries(ACTION_STRIP).map(([name, { row, col, frames }]) => [name, { row, col, frames }]));
+    expect(strips).toEqual(client);
+  });
+
+  test('people.py paints the color blocks in the client color order', () => {
+    const block = script.slice(script.indexOf('HERO_COLORS = {'), script.indexOf('}', script.indexOf('HERO_COLORS = {')));
+    expect([...block.matchAll(/'(\w+)': \[/g)].map((m) => m[1])).toEqual([...HERO_COLORS]);
+  });
+});
+
+describe('every action has its strip', () => {
+  test('each HeroAction plays a strip; the knight has one per side; the notice is pinned facing away', () => {
+    const actions: HeroAction[] = ['hammer', 'saw', 'stir', 'cast', 'gaze', 'slash', 'write', 'pin'];
+    for (const action of actions) {
+      const keys = action === 'slash' ? ['slash-right', 'slash-left'] : [action];
+      for (const key of keys) expect(Object.keys(ACTION_STRIP), key).toContain(key);
+    }
+    expect(ACTION_STRIP.pin.dir).toBe('up');
   });
 });
 

@@ -146,24 +146,35 @@ describe('destinationFor', () => {
 });
 
 describe('actionFor', () => {
-  test('sessions do the trade of the building they work at, workers their own trade', () => {
+  test('sessions do the action of the building they work at, workers their own trade', () => {
     expect(actionFor(lookForAgent(agentSession('tester')), 'editing')).toBe('saw');
     expect(actionFor(lookForAgent(sub('build-fixer')), 'reading')).toBe('hammer');
     expect(actionFor(lookForAgent(sub('Explore')), 'reading')).toBeNull();
   });
 
-  test('each activity takes the action of its building trade', () => {
+  test('each building has its own work action', () => {
     const villager = lookForAgent(session);
     expect(actionFor(villager, 'editing')).toBe('saw');
     expect(actionFor(villager, 'bash')).toBe('hammer');
     expect(actionFor(villager, 'debugging')).toBe('hammer');
-    expect(actionFor(villager, 'testing')).toBe('read');
-    expect(actionFor(villager, 'reading')).toBe('read');
-    expect(actionFor(villager, 'git')).toBe('read');
+    expect(actionFor(villager, 'testing')).toBe('stir');
+    expect(actionFor(villager, 'reading')).toBe('write');
+    expect(actionFor(villager, 'git')).toBe('write');
+    expect(actionFor(villager, 'delegating')).toBe('pin');
   });
 
-  test('at the castle, the board and the post office a session stands still', () => {
-    for (const activity of ['thinking', 'idle', 'delegating', 'external'] as const) {
+  test('each trade works with its own animation', () => {
+    expect(actionFor(lookForAgent(sub('tester')), 'thinking')).toBe('stir');
+    expect(actionFor(lookForAgent(sub('reviewer')), 'thinking')).toBe('cast');
+    expect(actionFor(lookForAgent(sub('legacy-analyst')), 'thinking')).toBe('gaze');
+    expect(actionFor(lookForAgent(sub('security-reviewer')), 'thinking')).toBe('slash');
+    expect(actionFor(lookForAgent(sub('scribe')), 'thinking')).toBe('write');
+    expect(actionFor(lookForAgent(sub('implementer')), 'thinking')).toBe('saw');
+    expect(actionFor(lookForAgent(sub('my-custom-agent')), 'thinking')).toBeNull();
+  });
+
+  test('at the castle and the post office a session stands still', () => {
+    for (const activity of ['thinking', 'idle', 'external'] as const) {
       expect(actionFor(lookForAgent(session), activity), activity).toBeNull();
     }
   });

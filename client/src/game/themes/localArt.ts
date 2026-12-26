@@ -1,7 +1,7 @@
 import { HERO_COLORS, HERO_LABEL_COLOR } from '../../types/agent';
 import type { PersonRole } from '../data/roles';
 import {
-  ACTION_COL, DIRECTION_ROW, FRAME_H, FRAME_W, PERSON_ROLES, ROWS_PER_COLOR, SHEET_COLS, WALK_FRAMES, colorBlockCount, type Direction,
+  ACTION_STRIP, DIRECTION_ROW, FRAME_H, FRAME_W, PERSON_ROLES, ROWS_PER_COLOR, SHEET_COLS, WALK_FRAMES, colorBlockCount, type Direction,
 } from './village16';
 
 /** Optional paid pack, copied by hand into this public folder, which git ignores. */
@@ -96,12 +96,13 @@ function copyFrame(src: Pixels, sx: number, sy: number, dst: Pixels, dx: number,
   }
 }
 
-/** Bundled action frames are the plain frame plus a drawn prop, so their difference is the prop alone. */
-function overlayProp(base: Pixels, withPropX: number, plainX: number, dst: Pixels, dx: number, dy: number): void {
+/** Copy what a bundled action frame adds over the plain frame of its direction: the prop. */
+// shortcut: raised arms and sword swings differ from the plain frame and leak in, draw real pose frames once the pack is mapped.
+function overlayProp(base: Pixels, withProp: { x: number; y: number }, plain: { x: number; y: number }, dst: Pixels, dx: number, dy: number): void {
   for (let y = 0; y < FRAME_H; y++) {
     for (let x = 0; x < FRAME_W; x++) {
-      const a = (y * base.width + withPropX + x) * 4;
-      const b = (y * base.width + plainX + x) * 4;
+      const a = ((withProp.y + y) * base.width + withProp.x + x) * 4;
+      const b = ((plain.y + y) * base.width + plain.x + x) * 4;
       let differs = false;
       for (let k = 0; k < 4; k++) if (base.data[a + k] !== base.data[b + k]) differs = true;
       if (!differs || base.data[a + 3] === 0) continue;
@@ -161,13 +162,15 @@ export function buildRoleSheet(role: PersonRole, pack: Pixels, cell: PackCell, m
         paintFeetMark(out, col * FRAME_W, oy + row * FRAME_H, rgb);
       });
     }
-    for (const first of Object.values(ACTION_COL)) {
-      for (let k = 0; k < 2; k++) {
-        const src = packFrame('down', m.walk[k * 2]!);
-        const dx = (first + k) * FRAME_W;
-        copyFrame(pack, src.x, src.y, out, dx, oy);
-        overlayProp(base, dx, 0, out, dx, oy);
-        paintFeetMark(out, dx, oy, rgb);
+    for (const [action, { row, col, frames, dir }] of Object.entries(ACTION_STRIP)) {
+      if (action.startsWith('slash') && role !== 'knight') continue;
+      for (let k = 0; k < frames; k++) {
+        const src = packFrame(dir, m.walk[(k * 2) % m.walk.length]!);
+        const dx = (col + k) * FRAME_W;
+        const dy = oy + row * FRAME_H;
+        copyFrame(pack, src.x, src.y, out, dx, dy);
+        overlayProp(base, { x: dx, y: row * FRAME_H }, { x: 0, y: DIRECTION_ROW[dir] * FRAME_H }, out, dx, dy);
+        paintFeetMark(out, dx, dy, rgb);
       }
     }
   });

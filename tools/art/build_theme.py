@@ -5,6 +5,8 @@ import random
 
 from PIL import Image, ImageDraw
 
+import people
+
 ART = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(ART + '/../..')
 SRC = ART + '/source/zelda-like/'
@@ -12,7 +14,6 @@ OUT = ROOT + '/client/public/assets/themes/village16'
 
 ow = Image.open(SRC + 'Overworld.png').convert('RGBA')
 ob = Image.open(SRC + 'objects.png').convert('RGBA')
-ch = Image.open(SRC + 'character.png').convert('RGBA')
 tm = Image.open(SRC + 'ZeldatestMap_1.gif').convert('RGBA')
 
 T = 16
@@ -226,173 +227,6 @@ def pond(w, h):
         if img.getpixel((x, y))[:3] == (48, 120, 190):
             d.line((x, y, x + 3, y), fill=(140, 200, 240, 255))
     return img
-
-
-# ---------------------------------------------------------------- characters
-SKIN = {(232, 212, 178), (191, 167, 135)}
-HAIR = [(67, 46, 39), (106, 72, 52)]
-SHIRT = [(196, 60, 60), (136, 46, 46), (104, 28, 28)]
-PANTS = [(101, 101, 155), (85, 134, 185)]
-BELT_LIGHT = (248, 248, 248)
-HERO_COLORS = {
-    'blue': [(110, 160, 240), (65, 105, 205), (40, 62, 140)],
-    'yellow': [(250, 220, 80), (220, 172, 40), (150, 110, 20)],
-    'red': [(235, 90, 80), (190, 50, 50), (120, 30, 30)],
-    'black': [(120, 120, 135), (75, 75, 90), (40, 40, 50)],
-    'purple': [(185, 120, 225), (135, 72, 182), (85, 40, 120)],
-    'teal': [(100, 215, 200), (50, 160, 150), (28, 100, 95)],
-    'orange': [(250, 160, 70), (215, 110, 35), (140, 65, 20)],
-    'green': [(130, 215, 105), (72, 160, 60), (40, 100, 35)],
-}
-STEEL = [(110, 115, 130), (175, 180, 195), (220, 224, 235)]
-GOLD, GOLD_DARK, RUBY = (244, 200, 64), (184, 128, 32), (200, 30, 60)
-
-# body/clothes per role: hair, shirt (3), pants (2), shoes (2); workers wear the accent on the belt
-ROLES = {
-    'king': dict(hair=[(160, 160, 172), (215, 215, 225)], shirt=[(150, 85, 200), (105, 50, 150), (70, 30, 100)],
-                 pants=[(70, 30, 100), (105, 50, 150)], belt=[GOLD_DARK, GOLD], crown=True),
-    'carpenter': dict(hair=[(170, 120, 40), (225, 180, 80)], shirt=[(160, 118, 80), (122, 84, 56), (90, 61, 45)],
-                      pants=[(60, 100, 60), (80, 130, 75)]),
-    'blacksmith': dict(hair=[(30, 30, 36), (60, 58, 66)], shirt=[(95, 85, 85), (65, 58, 60), (45, 40, 42)],
-                       pants=[(90, 61, 45), (122, 84, 56)]),
-    'alchemist': dict(hair=[(175, 70, 35), (225, 115, 55)], shirt=[(90, 170, 150), (55, 125, 110), (35, 85, 75)],
-                      pants=[(90, 61, 45), (122, 84, 56)], goggles=True),
-    'mage': dict(hair=[(60, 60, 70), (95, 95, 105)], shirt=[(85, 85, 195), (55, 55, 150), (35, 35, 100)],
-                 pants=[(55, 55, 150), (85, 85, 195)], hat=True),
-    'sage': dict(hair=[(200, 200, 205), (245, 245, 245)], shirt=[(205, 200, 185), (165, 160, 145), (120, 115, 105)],
-                 pants=[(165, 160, 145), (205, 200, 185)], beard=True),
-    'knight': dict(hair=[STEEL[0], STEEL[1]], shirt=[(170, 175, 190), (120, 125, 140), (85, 88, 100)],
-                   pants=[(90, 61, 45), (122, 84, 56)], helmet=True, plume=True),
-    'writer': dict(hair=[(110, 60, 35), (150, 90, 50)], shirt=[(150, 50, 75), (110, 35, 55), (75, 25, 40)],
-                   pants=[(60, 50, 70), (85, 75, 95)], quill=True),
-    'peasant': dict(hair=[(190, 160, 70), (235, 210, 120)], shirt=[(150, 190, 110), (110, 150, 80), (80, 110, 60)],
-                    pants=[(122, 84, 56), (160, 118, 80)]),
-}
-WALK_COLS, ACTION_COLS = 4, 10
-COLS = WALK_COLS + ACTION_COLS
-ACTIONS = ['read', 'hammer', 'saw', 'scroll', 'guard']
-
-
-def full_outfit(spec):
-    """Session look: shirt and pants in the project color; the belt keeps the profession's shirt color."""
-    return dict(spec, shirt='accent', pants='accent', belt=spec.get('belt') or [spec['shirt'][2], spec['shirt'][0]])
-
-
-def body_frame(fx, fy, spec, accent):
-    f = ch.crop((fx * 16, fy * 32, fx * 16 + 16, fy * 32 + 32))
-    px = f.load()
-    shirt = accent if spec.get('shirt') == 'accent' else spec['shirt']
-    pants = [accent[2], accent[1]] if spec.get('pants') == 'accent' else spec['pants']
-    belt = spec.get('belt') or [accent[2], accent[0]]
-    shoes = spec.get('shoes') or [HAIR[0], HAIR[1]]
-    for y in range(32):
-        for x in range(16):
-            p = px[x, y]
-            if not p[3]:
-                continue
-            c = p[:3]
-            if c in HAIR and y <= 17:
-                new = spec['hair'][HAIR.index(c)]
-            elif c in HAIR and 19 <= y <= 22:
-                new = belt[0]
-            elif c == BELT_LIGHT:
-                new = belt[1]
-            elif c in HAIR:
-                new = shoes[HAIR.index(c)]
-            elif c in SHIRT:
-                new = shirt[SHIRT.index(c)]
-            elif c in PANTS:
-                new = pants[PANTS.index(c)]
-            else:
-                continue
-            px[x, y] = new + (p[3],)
-    top = next((y for y in range(32) for x in range(16) if px[x, y][3] == 255), 6)
-    if spec.get('helmet'):
-        # shiny dome plus a dark brim where the hair meets the face
-        for x in range(16):
-            for y in range(top, 15):
-                c = px[x, y]
-                if c[3] == 255 and c[:3] == spec['hair'][1] and (x + y) % 3 == 0:
-                    px[x, y] = STEEL[2] + (255,)
-            col = [y for y in range(top, 15) if px[x, y][3] == 255 and px[x, y][:3] in spec['hair']]
-            if col and px[x, col[-1] + 1][:3] in SKIN:
-                px[x, col[-1]] = (60, 62, 72, 255)
-    head = [(x, y) for y in range(top, 18) for x in range(16) if px[x, y][3] and px[x, y][:3] in (*spec['hair'], *SKIN)]
-    xmin, xmax = min(x for x, _ in head), max(x for x, _ in head)
-    cx = (xmin + xmax) // 2
-    if spec.get('beard') and fy != 2:
-        for x in range(16):
-            col = [y for y in range(top, 18) if px[x, y][:3] in SKIN and px[x, y][3]]
-            for y in col[-3:]:
-                if y >= 14:
-                    px[x, y] = spec['hair'][0 if y == col[-1] else 1] + (255,)
-    if spec.get('goggles'):
-        yf = next(y for y in range(top, 18) if any(px[x, y][3] and px[x, y][:3] in SKIN for x in range(16)))
-        for x in range(16):
-            if px[x, yf - 1][3] and px[x, yf - 1][:3] in spec['hair']:
-                px[x, yf - 1] = (60, 45, 40, 255)
-        lenses = {0: (cx - 3, cx + 1), 1: (xmax - 3,), 3: (xmin + 2,)}.get(fy, ())
-        for lx in lenses:
-            draw_ascii(f, lx - 1, yf - 2, ['kkkk', 'kmmk', 'kGGk', 'kkkk'],
-                       {'k': OUTLINE, 'm': (230, 185, 60, 255), 'G': (170, 240, 250, 255)})
-    if spec.get('plume'):
-        draw_ascii(f, cx - 1, top - 4, ['.kk.', 'krrk', 'krRk', '.rr.'], {'k': OUTLINE, 'r': (200, 40, 50, 255), 'R': (240, 90, 90, 255)})
-    if spec.get('hat'):
-        draw_ascii(f, cx - 6, top - 6, ['......k......', '.....kbk.....', '....kbbbk....', '....kbybk....',
-                                        '...kbbbbbk...', '.kkbbbbbbbkk.', 'kBBBBBBBBBBBk', '.kkkkkkkkkkk.'],
-                   {'k': OUTLINE, 'b': (55, 55, 150, 255), 'B': (85, 85, 195, 255), 'y': GOLD + (255,)})
-    if spec.get('quill'):
-        art = ['...kk', '..kWk', '..kWk', '.kWgk', '.kWk.', 'kWgk.', 'kk...']
-        right = fy in (0, 2, 3)
-        if not right:
-            art = [r[::-1] for r in art]
-        draw_ascii(f, xmax - 2 if right else xmin - 2, top - 2, art,
-                   {'k': OUTLINE, 'W': (250, 250, 245, 255), 'g': (180, 180, 190, 255)})
-    if spec.get('crown'):
-        for x in range(5, 11):
-            px[x, top - 1] = GOLD + (255,)
-            px[x, top - 2] = OUTLINE if x in (5, 10) else GOLD_DARK + (255,)
-        for x in (5, 7, 9, 10):
-            px[x, top - 3] = GOLD + (255,)
-        px[7, top - 1] = RUBY + (255,)
-    return f
-
-
-PROP = {'k': OUTLINE, 'b': (70, 110, 190, 255), 'B': (140, 175, 235, 255), 'p': (250, 245, 225, 255), 'n': (122, 84, 56, 255),
-        'N': (160, 118, 80, 255), 'g': (150, 150, 165, 255), 'G': (215, 215, 225, 255), 'y': (240, 200, 70, 255)}
-# Props drawn over the front-facing walk frame 0, two frames each.
-ACTION_ART = {
-    'read': [(4, 18, ['kkkkkkkk', 'kpppkppk', 'kpBpkpBk', 'kpppkppk', 'kbbbkbbk', '.kkkkkk.']),
-             (4, 18, ['kkkkkkkk', 'kppkpppk', 'kpBkpBpk', 'kppkpppk', 'kbbkbbbk', '.kkkkkk.'])],
-    'hammer': [(11, 11, ['.kkkk', 'kGGGGk', '.kggk', '..kn.', '..kn.', '..kn.', '..kn.', '..kn.', '..kn.']),
-               (11, 18, ['..kn..', '..kn..', '..kn..', '.kkkkk', 'kGGGGGk', '.kgggk.'])],
-    'saw': [(0, 20, ['kkkkkkkkkkkk', 'kGGGGGGGGGkn', 'kgkgkgkgkgkk']),
-            (4, 22, ['kkkkkkkkkkkk', 'kGGGGGGGGGkn', 'kgkgkgkgkgkk'])],
-    'scroll': [(4, 16, ['kkkkkkkk', 'kNppppNk', 'k.pkkp.k', 'k.pppp.k', 'k.pkkp.k', 'kNppppNk', 'kkkkkkkk']),
-               (4, 17, ['kkkkkkkk', 'kNppppNk', 'k.pkkp.k', 'k.pppp.k', 'kNppppNk', 'kkkkkkkk'])],
-    'guard': [(13, 1, ['.k.', 'kGk', 'kGk', 'kgk', '.n.'] + ['.n.'] * 21),
-              (13, 0, ['.k.', 'kGk', 'kGk', 'kgk', '.n.'] + ['.n.'] * 22)],
-}
-
-
-def role_sheet(role):
-    """One 4-row block per color: the worker trims first, then the session outfits (the king has one block)."""
-    if role == 'king':
-        blocks = [(ROLES[role], HERO_COLORS['purple'])]
-    else:
-        blocks = [(ROLES[role], c) for c in HERO_COLORS.values()] + [(full_outfit(ROLES[role]), c) for c in HERO_COLORS.values()]
-    sheet = Image.new('RGBA', (COLS * 16, 4 * 32 * len(blocks)))
-    for ci, (spec, accent) in enumerate(blocks):
-        oy = ci * 128
-        for fy in range(4):
-            for fx in range(4):
-                sheet.alpha_composite(body_frame(fx, fy, spec, accent), (fx * 16, oy + fy * 32))
-        for ai, action in enumerate(ACTIONS):
-            for k, (x, y, art) in enumerate(ACTION_ART[action]):
-                f = body_frame(0, 0, spec, accent)
-                draw_ascii(f, x, y, art, PROP)
-                sheet.alpha_composite(f, ((WALK_COLS + ai * 2 + k) * 16, oy))
-    return sheet
 
 
 # ---------------------------------------------------------------- critters (16x16, 2 frames)
@@ -764,8 +598,8 @@ def main():
 
     # ---------------------------------------------------------------- write
     village.save(OUT + '/village.png')
-    for role in ROLES:
-        role_sheet(role).save(OUT + f'/chars/{role}.png')
+    for role in people.ROLES:
+        people.role_sheet(role).save(OUT + f'/chars/{role}.png')
     critter_sheet().save(OUT + '/critters.png')
     aura_sheet().save(OUT + '/aura.png')
     ANVIL.save(OUT + '/anvil.png')
