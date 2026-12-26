@@ -140,3 +140,48 @@ describe('HeroSprite.isBusy', () => {
     expect([h.isHidden, h.isBusy]).toEqual([false, false]);
   });
 });
+
+describe('HeroSprite training', () => {
+  const knight: HeroLook = { kind: 'person', role: 'knight', color: 'blue', outfit: 'trim' };
+  const fakeScarecrow = () => {
+    const hitters = new Set<string>();
+    return { hit: (id: string, on: boolean) => { if (on) hitters.add(id); else hitters.delete(id); }, hitters };
+  };
+  const knightAt = (training: { scarecrow: ReturnType<typeof fakeScarecrow>; face: 'right' | 'left' } | null) => {
+    const h = new HeroSprite(fakeScene(), 'k', knight, 0, 0);
+    h.setTraining(training as unknown as Parameters<HeroSprite['setTraining']>[0]);
+    h.setActivity('thinking');
+    h.setStatus('active');
+    return h;
+  };
+
+  test('a knight on a training spot strikes its scarecrow', () => {
+    const scarecrow = fakeScarecrow();
+    const h = knightAt({ scarecrow, face: 'right' });
+    expect(h.isBusy).toBe(true);
+    expect(scarecrow.hitters.has('k')).toBe(true);
+  });
+
+  test('a knight with no free scarecrow waits standing', () => {
+    expect(knightAt(null).isBusy).toBe(false);
+  });
+
+  test('the scarecrow rests when its knight stops, walks away or leaves', () => {
+    const scarecrow = fakeScarecrow();
+    const h = knightAt({ scarecrow, face: 'left' });
+    h.setStatus('idle');
+    expect(scarecrow.hitters.size).toBe(0);
+    h.setStatus('active');
+    expect(scarecrow.hitters.size).toBe(1);
+    h.moveTo(100, 0, 'thinking');
+    expect(scarecrow.hitters.size).toBe(0);
+    h.placeAt(0, 0);
+    expect(scarecrow.hitters.size).toBe(1);
+    h.setTraining(null);
+    expect(scarecrow.hitters.size).toBe(0);
+    h.setTraining({ scarecrow, face: 'left' } as unknown as Parameters<HeroSprite['setTraining']>[0]);
+    h.placeAt(0, 0);
+    h.destroy();
+    expect(scarecrow.hitters.size).toBe(0);
+  });
+});

@@ -11,6 +11,19 @@ export const WORLD_HEIGHT = layout.height;
 export const VILLAGE_GATE: Point = layout.spawn;
 export const KING_SPOT: Point = layout.king;
 
+/** Training dummies across the street from the barracks; each has a knight's spot on its left and right. */
+export const SCARECROWS: ReadonlyArray<{ x: number; y: number; spots: Point[] }> = layout.scarecrows;
+
+export interface Training { scarecrow: number; face: 'right' | 'left' }
+
+/** The scarecrow a knight standing on this spot trains on, facing it; null for any other spot. */
+export function trainingAt(spot: Point): Training | null {
+  for (const [i, s] of SCARECROWS.entries()) {
+    if (s.spots.some((p) => p.x === spot.x && p.y === spot.y)) return { scarecrow: i, face: spot.x < s.x ? 'right' : 'left' };
+  }
+  return null;
+}
+
 export function getBuildingDoor(id: BuildingId): Point {
   return layout.buildings[id].door;
 }

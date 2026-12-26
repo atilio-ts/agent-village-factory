@@ -3,7 +3,7 @@ import { dismissStartupLoader, setStartupStatus } from '../startupLoader';
 import { eventBridge } from '../EventBridge';
 import { addCrispText } from '../text';
 import {
-  AURA, CRITTER_SHEET, CRITTER_SIZE, FRAME_H, FRAME_W, PERSON_ROLES, STATIC_IMAGES, charSheetPath, charTextureKey,
+  AURA, CRITTER_SHEET, SCARECROW_SHEET, CRITTER_SIZE, FRAME_H, FRAME_W, PERSON_ROLES, STATIC_IMAGES, charSheetPath, charTextureKey,
 } from '../themes/village16';
 import { LOCAL_DIR, buildRoleSheet, localArt, setAvatarUrl, type PackCell, type Pixels } from '../themes/localArt';
 import type { PersonRole } from '../data/roles';
@@ -39,6 +39,7 @@ export class BootScene extends Phaser.Scene {
     }
     this.load.spritesheet(CRITTER_SHEET.key, CRITTER_SHEET.path, { frameWidth: CRITTER_SIZE, frameHeight: CRITTER_SIZE });
     this.load.spritesheet(AURA.key, AURA.path, { frameWidth: AURA.frameWidth, frameHeight: AURA.frameHeight });
+    this.load.spritesheet(SCARECROW_SHEET.key, SCARECROW_SHEET.path, { frameWidth: SCARECROW_SHEET.frameWidth, frameHeight: SCARECROW_SHEET.frameHeight });
     const pack = localArt();
     for (const sheet of new Set(Object.values(pack?.roles ?? {}).map((c) => c.sheet))) {
       this.load.image(PACK_PREFIX + sheet, `${LOCAL_DIR}/${encodeURIComponent(sheet)}`);

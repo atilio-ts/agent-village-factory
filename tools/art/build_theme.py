@@ -187,18 +187,35 @@ def notice_board():
     return img
 
 
-SCARECROW = Image.new('RGBA', (20, 32))
-draw_ascii(SCARECROW, 0, 0, [
-    '.......kkkkkk.......', '......kyyyyyyk......', '....kkyyyyyyyykk....', '...kyyyyyyyyyyyyk...',
-    '....kkkkkkkkkkkk....', '......kNNNNNNk......', '......kNkNNkNk......', '......kNNNNNNk......',
-    '.......kNkkNk.......', 'kkkkkkkkkNnkkkkkkkkk', 'kyNNNNNNNNNNNNNNNNyk', 'kkkkkkkkrrrrkkkkkkkk',
-    '......krrrrrrk......', '......krrbbrrk......', '......krrrrrrk......', '......kyrrrryk......',
-    '.......ky.kyk.......', '.........kn.........', '.........kn.........', '.........kn.........',
-    '.........kn.........', '.........kn.........', '.........kn.........', '.........kn.........',
-    '.........kn.........', '.........kn.........', '.........kn.........', '.........kn.........',
-    '........kknk........', '.......kNNNNk.......', '........kkkk........', '....................',
-], {'k': OUTLINE, 'y': (225, 195, 90, 255), 'N': (190, 150, 100, 255), 'n': (122, 84, 56, 255),
-    'r': (150, 60, 60, 255), 'b': (70, 110, 190, 255)})
+SCARE = {'k': (30, 24, 36, 255), 'y': (236, 200, 96, 255), 'Y': (190, 150, 60, 255), 'N': (214, 176, 124, 255),
+         'n': (122, 84, 56, 255), 'd': (90, 61, 45, 255), 'r': (176, 64, 64, 255), 'R': (130, 40, 44, 255),
+         'b': (80, 110, 180, 255), 'e': (40, 30, 45, 255), 'z': (0, 0, 0, 60)}
+SCARECROW_ART = [
+    '......kkkk......', '....kkyyyykk....', '..kkyyyYyyyykk..', '.kYYYYYYYYYYYYk.', '..kkkNNNNNNkkk..', '....kNeNNeNk....',
+    '....kNNNNNNk....', '.....kNkkNk.....', 'kkkkkknNNnkkkkkk', 'kyndnnnnnnnndnyk', 'kkkkkkrrrrkkkkkk', '....krRrrRrk....',
+    '....krrbbrrk....', '....kyrrrryk....', '.....kykkyk.....', '.......kn.......', '.......kn.......', '.......kn.......',
+    '......kknk......', '.....kdnndk.....', '.....zkkkkz.....',
+]
+SCARECROW_W, SCARECROW_H = 16, len(SCARECROW_ART)
+
+
+def scarecrow_sheet():
+    """Training dummy on a short pole: still, still, struck (the top leans away, straw flies), springing back."""
+    def frame(lean, straw=()):
+        img = Image.new('RGBA', (SCARECROW_W, SCARECROW_H))
+        draw_ascii(img, 0, 0, SCARECROW_ART, SCARE)
+        if lean:
+            top = img.crop((0, 0, SCARECROW_W, 15))
+            img.paste(Image.new('RGBA', (SCARECROW_W, 15)), (0, 0))
+            img.alpha_composite(top.crop((max(0, -lean), 0, SCARECROW_W - max(0, lean), 15)), (max(0, lean), 0))
+        for x, y in straw:
+            img.putpixel((x, y), SCARE['y'])
+        return img
+    frames = [frame(0), frame(0), frame(2, ((1, 6), (0, 11), (2, 3))), frame(-1)]
+    sheet = Image.new('RGBA', (SCARECROW_W * len(frames), SCARECROW_H))
+    for k, f in enumerate(frames):
+        sheet.alpha_composite(f, (k * SCARECROW_W, 0))
+    return sheet
 
 
 def fence(length):
@@ -343,13 +360,21 @@ def main():
     }
     for bid in ('forge', 'library', 'workshop', 'tavern', 'stall', 'tower', 'lab', 'post', 'barracks', 'board'):
         P[bid] = front(bid)
+    # A short path from the barracks to the training ground across the street, so knights never route by the gate.
+    P['training'] = (P['barracks'][0], 472)
+    # Two scarecrows (client sprites) with a knight's spot on each side; the outer spots are reached from below, never through a dummy.
+    TRAIN_DX = 18
+    scarecrows = [(P['training'][0] + dx, 466) for dx in (-27, 27)]
+    training = [(sx + side * TRAIN_DX, sy) for sx, sy in scarecrows for side in (-1, 1)]
+    P['training_w'] = (training[0][0], 478)
+    P['training_e'] = (training[-1][0], 478)
     EDGES = [('gate', 'south'), ('south', 'plaza_s'), ('plaza_n', 'castle'),
              ('plaza_s', 'plaza_sw'), ('plaza_sw', 'plaza_w'), ('plaza_w', 'plaza_nw'), ('plaza_nw', 'plaza_n'),
              ('plaza_s', 'plaza_se'), ('plaza_se', 'plaza_e'), ('plaza_e', 'plaza_ne'), ('plaza_ne', 'plaza_n'),
              ('castle', 'forge'), ('castle', 'library'),
              ('forge', 'lab'), ('library', 'post'),
              ('south', 'barracks'), ('barracks', 'tavern'), ('tavern', 'workshop'), ('south', 'stall'), ('stall', 'tower'),
-             ('tower', 'board')]
+             ('tower', 'board'), ('barracks', 'training'), ('training', 'training_w'), ('training', 'training_e')]
 
     # ground: grass with variants, darker patches and flowers
     tile(GRASS, 0, 0, W, H)
@@ -388,7 +413,8 @@ def main():
     # roads: one 2-tile strip per edge, dirt aligned to the map grid
     road = Image.new('L', (W, H))
     rd = ImageDraw.Draw(road)
-    for a, b in [(P[a], P[b]) for a, b in EDGES if not (a.startswith('plaza') and b.startswith('plaza'))]:
+    for a, b in [(P[a], P[b]) for a, b in EDGES
+                 if not (a.startswith('plaza') and b.startswith('plaza')) and b not in ('training_w', 'training_e')]:
         rd.rectangle((min(a[0], b[0]) - 16, min(a[1], b[1]) - 16, max(a[0], b[0]) + 15, max(a[1], b[1]) + 15), fill=255)
     rd.rectangle((P['gate'][0] - 16, P['gate'][1], P['gate'][0] + 15, H), fill=255)
     dirt = Image.new('RGBA', (W, H))
@@ -477,7 +503,6 @@ def main():
     yard(GRAVES, 636, 246)
     yard(GRAVES, 652, 280)
     yard(ROCKS, 690, 226)
-    yard(SCARECROW, 342, 380)
     yard(pond(96, 44), 520, 270)
     yard(LOG, 186, 304)
 
@@ -487,6 +512,8 @@ def main():
                  ('castle', 'forge', 'library', 'workshop', 'tavern', 'stall', 'tower', 'plaza_s',
                   'lab', 'post', 'barracks', 'board'))]
     keep_out += [(x, y, x + img.width, y + img.height) for _, img, x, y in props]
+    keep_out += [(sx - SCARECROW_W // 2, sy - SCARECROW_H, sx + SCARECROW_W // 2, sy) for sx, sy in scarecrows]
+    keep_out += [(x - 8, y - 30, x + 8, y + 2) for x, y in training]
     road_px = road.load()
 
     def tree_ok(x, y):
@@ -511,6 +538,9 @@ def main():
         blocked.paste(255, (x, y, x + img.width, y + img.height), img.getchannel('A'))
     for r in PLOTS.values():
         blocked.paste(255, r)
+    dummy = scarecrow_sheet().crop((0, 0, SCARECROW_W, SCARECROW_H))
+    for sx, sy in scarecrows:
+        blocked.paste(255, (sx - SCARECROW_W // 2, sy - SCARECROW_H, sx + SCARECROW_W // 2, sy), dummy.getchannel('A'))
 
     # ---------------------------------------------------------------- road graph for the client
     names = list(P)
@@ -552,10 +582,17 @@ def main():
         taken.extend(kept[:count])
         return kept[:count]
 
-    taken = []  # spots already given to another building, so two buildings never share one
-    spots = {bid: slots(P[bid]) for bid in ('castle', 'forge', 'workshop', 'library', 'tower', 'lab', 'post', 'barracks', 'board')}
+    taken = list(training)  # spots already given to another building, so two buildings never share one
+    spots = {bid: slots(P[bid], 12 - len(training) if bid == 'barracks' else 12)
+             for bid in ('castle', 'forge', 'workshop', 'library', 'tower', 'lab', 'post', 'barracks', 'board')}
+    # Knights take the training spots first; the barracks' street spots are for the ones left over.
+    spots['barracks'] = training + spots['barracks']
     spots['plaza'] = slots(P['plaza_s'])
     bad = [f'edge {a}-{b}' for a, b in EDGES if not walkable(P[a], P[b])]
+    bad += [f'training spot {s} is not free or belongs to {nearest(s)}' for s in training
+            if not free(*s) or not nearest(s).startswith(('barracks', 'training'))]
+    bad += [f'barracks street spot {s} belongs to {nearest(s)}' for s in spots['barracks'][len(training):]
+            if nearest(s).startswith('training')]
     for r in yard_rects:
         if any(r[0] < p[2] and r[2] > p[0] and r[1] < p[3] and r[3] > p[1] for p in [*PLOTS.values(), PLAZA]):
             bad.append(f'yard prop at {r} overlaps a plot or the plaza')
@@ -591,6 +628,7 @@ def main():
         'width': W, 'height': H, 'tileSize': T,
         'spawn': pt(P['gate']),
         'king': pt(king),
+        'scarecrows': [dict(pt(c), spots=[pt((c[0] - TRAIN_DX, c[1])), pt((c[0] + TRAIN_DX, c[1]))]) for c in scarecrows],
         'buildings': BUILDINGS,
         'waypoints': [{'x': P[n][0], 'y': P[n][1], 'id': n} for n in names],
         'edges': [[names.index(a), names.index(b)] for a, b in EDGES],
@@ -601,6 +639,7 @@ def main():
     for role in people.ROLES:
         people.role_sheet(role).save(OUT + f'/chars/{role}.png')
     critter_sheet().save(OUT + '/critters.png')
+    scarecrow_sheet().save(OUT + '/scarecrow.png')
     aura_sheet().save(OUT + '/aura.png')
     ANVIL.save(OUT + '/anvil.png')
     QUEST.save(OUT + '/quest.png')

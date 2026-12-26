@@ -2,8 +2,10 @@ import * as Phaser from 'phaser';
 import { dismissStartupLoader } from '../startupLoader';
 import { eventBridge } from '../EventBridge';
 import { HeroSprite, TAVERN_EXIT_STAGGER_MS } from '../entities/HeroSprite';
+import { Scarecrow } from '../entities/Scarecrow';
+import { freeSpot, takeSpot, type Spots } from '../data/slots';
 import {
-  KING_SPOT, VILLAGE_GATE, WORLD_WIDTH, WORLD_HEIGHT, getBuildingDoor, getBuildingSlots, type BuildingId,
+  KING_SPOT, SCARECROWS, VILLAGE_GATE, WORLD_WIDTH, WORLD_HEIGHT, getBuildingDoor, getBuildingSlots, trainingAt, type BuildingId,
 } from '../data/building-layout';
 import type { AgentState } from '../../types/agent';
 import { worldToViewport, type CanvasBox, type TooltipAnchor } from '../tooltipAnchor';
@@ -26,13 +28,14 @@ function zoomAroundPointer(cam: Phaser.Cameras.Scene2D.Camera, sx: number, sy: n
 
 export class VillageScene extends Phaser.Scene {
   private heroes = new Map<string, HeroSprite>();
+  private scarecrows: Scarecrow[] = [];
   private onAgentsUpdated: ((agents: unknown) => void) | null = null;
   private onCameraFollow: ((agentId: unknown) => void) | null = null;
   private onSelectionChanged: ((agentId: unknown) => void) | null = null;
   private onBackgroundPointerUp: ((pointer: Phaser.Input.Pointer, hits: Phaser.GameObjects.GameObject[]) => void) | null = null;
 
   /** Hero id per spot of each building; a hole is a spot freed by a hero that left. */
-  private buildingSlots = new Map<BuildingId, Array<string | undefined>>();
+  private buildingSlots = new Map<BuildingId, Spots>();
 
   /** Tracks which building each hero is currently assigned to. */
   private heroBuildingMap = new Map<string, BuildingId>();
@@ -69,6 +72,7 @@ export class VillageScene extends Phaser.Scene {
     // The king is the user: one, standing at the castle, never animated.
     this.add.image(KING_SPOT.x, KING_SPOT.y, charTextureKey('king'), charFrame(KING_LOOK, 0, 0))
       .setOrigin(0.5, 1).setDepth(KING_SPOT.y);
+    this.scarecrows = SCARECROWS.map((s) => new Scarecrow(this, s.x, s.y));
     this.revealWhenRendered();
 
     // Set world bounds and fit the village into the viewport, then center the
@@ -255,6 +259,8 @@ export class VillageScene extends Phaser.Scene {
         hero.destroy();
       }
       this.heroes.clear();
+      for (const scarecrow of this.scarecrows) scarecrow.destroy();
+      this.scarecrows = [];
       this.placedFirstAgents = false;
       this.buildingSlots.clear();
       this.heroBuildingMap.clear();
@@ -347,13 +353,18 @@ export class VillageScene extends Phaser.Scene {
       slots = [];
       this.buildingSlots.set(buildingId, slots);
     }
-    if (!slots.includes(heroId)) {
-      // First free spot, so a hero that leaves never makes the others shuffle along.
-      const free = slots.indexOf(undefined);
-      if (free === -1) slots.push(heroId);
-      else slots[free] = heroId;
-    }
+    takeSpot(slots, heroId, this.isKnight(heroId) ? 0 : this.reservedSpots(buildingId));
     this.heroBuildingMap.set(heroId, buildingId);
+  }
+
+  /** The barracks' first spots face the scarecrows and are kept for knights. */
+  private reservedSpots(buildingId: BuildingId): number {
+    return buildingId === 'barracks' ? SCARECROWS.length * 2 : 0;
+  }
+
+  private isKnight(heroId: string): boolean {
+    const look = this.heroes.get(heroId)?.look;
+    return look?.kind === 'person' && look.role === 'knight';
   }
 
   private removeFromSlot(heroId: string): BuildingId | undefined {
@@ -361,9 +372,8 @@ export class VillageScene extends Phaser.Scene {
     if (oldBuildingId !== undefined) {
       const slots = this.buildingSlots.get(oldBuildingId);
       if (slots !== undefined) {
-        const idx = slots.indexOf(heroId);
-        if (idx !== -1) slots[idx] = undefined;
-        while (slots.length > 0 && slots[slots.length - 1] === undefined) slots.pop();
+        // A knight waiting in line takes the training spot just freed.
+        freeSpot(slots, heroId, this.reservedSpots(oldBuildingId), (id) => this.isKnight(id));
       }
       this.heroBuildingMap.delete(heroId);
     }
@@ -383,6 +393,7 @@ export class VillageScene extends Phaser.Scene {
       // Everyone walks in through the door; those already inside stay put.
       for (const id of slots) {
         const hero = id === undefined ? undefined : this.heroes.get(id);
+        hero?.setTraining(null);
         if (hero !== undefined && !hero.isHidden) hero.moveTo(door.x, door.y, hero.currentActivity);
       }
       return;
@@ -395,6 +406,8 @@ export class VillageScene extends Phaser.Scene {
       // shortcut: past the last spot heroes reuse spots a few pixels aside; add spots in build_theme.py if a building gets that crowded.
       const spot = spots[i % spots.length] ?? door;
       const x = spot.x + Math.floor(i / Math.max(1, spots.length)) * 4;
+      const training = i < spots.length ? trainingAt(spot) : null;
+      hero.setTraining(training === null ? null : { scarecrow: this.scarecrows[training.scarecrow]!, face: training.face });
       if (placeNow.has(hero.id)) hero.placeAt(x, spot.y);
       else hero.moveTo(x, spot.y, hero.currentActivity, exitDelays.get(hero.id) ?? 0);
     }

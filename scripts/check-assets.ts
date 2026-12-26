@@ -17,7 +17,7 @@ import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  AURA, CRITTER_SHEET, FRAME_H, FRAME_W, PERSON_ROLES, ROWS_PER_COLOR, SHEET_COLS, STATIC_IMAGES, charSheetPath, colorBlockCount,
+  AURA, CRITTER_SHEET, FRAME_H, SCARECROW_SHEET, FRAME_W, PERSON_ROLES, ROWS_PER_COLOR, SHEET_COLS, STATIC_IMAGES, charSheetPath, colorBlockCount,
 } from '../client/src/game/themes/village16';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -46,6 +46,11 @@ function collectExpected(): Expected[] {
     out.push({ path: charSheetPath(role), source: `char:${role}`, size });
   }
   out.push({ path: CRITTER_SHEET.path, source: 'critters' }, { path: AURA.path, source: 'aura' });
+  out.push({
+    path: SCARECROW_SHEET.path,
+    source: 'scarecrow',
+    size: { width: SCARECROW_SHEET.frameWidth * SCARECROW_SHEET.frames, height: SCARECROW_SHEET.frameHeight },
+  });
   return out;
 }
 

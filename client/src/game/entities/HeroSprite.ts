@@ -9,6 +9,10 @@ import {
   ACTION_STRIP, AURA, CRITTER_SHEET, DIRECTION_ROW, FRAME_H, WALK_FRAMES,
   charFrame, charTextureKey, critterFrame, type Direction,
 } from '../themes/village16';
+import type { Scarecrow } from './Scarecrow';
+
+/** A knight on a training spot: the scarecrow it strikes and the side it faces. */
+export interface TrainingSpot { scarecrow: Pick<Scarecrow, 'hit'>; face: 'right' | 'left' }
 
 /** World pixels per second (about three tiles). */
 const MOVE_SPEED = 45;
@@ -70,6 +74,7 @@ export class HeroSprite {
   private sprite: Phaser.GameObjects.Sprite;
   private marker: Phaser.GameObjects.Image | null = null;
   private anvil: Phaser.GameObjects.Image | null = null;
+  private training: TrainingSpot | null = null;
   private aura: Phaser.GameObjects.Sprite | null = null;
   private selection: Phaser.GameObjects.Ellipse | null = null;
   private contextTrack: Phaser.GameObjects.Rectangle | null = null;
@@ -235,17 +240,29 @@ export class HeroSprite {
     this.layoutAll();
   }
 
+  /** The spot the hero walks to; a knight strikes a scarecrow only from a training spot. */
+  setTraining(training: TrainingSpot | null): void {
+    if (training?.scarecrow === this.training?.scarecrow && training?.face === this.training?.face) return;
+    this.training?.scarecrow.hit(this.id, false);
+    this.training = training;
+    this.refreshPose();
+  }
+
   /** Action frames in front of the building while working; standing still otherwise. */
   private refreshPose(): void {
     if (this.moveTween !== null) return;
-    const action = this.isActive && !this.needsPermission && !this.turnEnded ? actionFor(this.look, this.currentActivity) : null;
+    let action = this.isActive && !this.needsPermission && !this.turnEnded ? actionFor(this.look, this.currentActivity) : null;
+    // Knights past the last free scarecrow wait in line.
+    if (action === 'slash' && this.training === null) action = null;
     if (action !== null) {
-      this.sprite.play(`${lookKey(this.look)}-act-${action === 'slash' ? 'slash-right' : action}`, true);
+      const anim = action === 'slash' ? `slash-${this.training!.face}` : action;
+      this.sprite.play(`${lookKey(this.look)}-act-${anim}`, true);
     } else {
       this.sprite.stop();
       this.setStandingFrame();
     }
     this.refreshAnvil(action === 'hammer');
+    this.training?.scarecrow.hit(this.id, action === 'slash');
   }
 
   private setStandingFrame(): void {
@@ -427,6 +444,7 @@ export class HeroSprite {
     }
     const dir: Direction = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
     this.refreshAnvil(false);
+    this.training?.scarecrow.hit(this.id, false);
     // Critter frames face left; people have a row per direction.
     if (this.look.kind === 'critter' && dir !== 'up' && dir !== 'down') this.sprite.setFlipX(dir === 'right');
     this.sprite.play(`${lookKey(this.look)}-walk-${dir}`, true);
@@ -454,6 +472,7 @@ export class HeroSprite {
   }
 
   destroy(): void {
+    this.training?.scarecrow.hit(this.id, false);
     this.moveTween?.stop();
     this.errorTimer?.remove();
     this.sprite.destroy();

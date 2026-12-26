@@ -63,3 +63,5 @@ export const STATIC_IMAGES = {
 } as const;
 export const AURA = { key: 'aura', path: `${BASE}/aura.png`, frameWidth: 24, frameHeight: 32 } as const;
 export const CRITTER_SHEET = { key: 'critters', path: `${BASE}/critters.png` } as const;
+/** Still, still, struck, springing back: played in step with the knight's slash. */
+export const SCARECROW_SHEET = { key: 'scarecrow', path: `${BASE}/scarecrow.png`, frameWidth: 16, frameHeight: 21, frames: 4 } as const;
