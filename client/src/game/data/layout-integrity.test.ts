@@ -57,10 +57,10 @@ describe('village layout', () => {
     }
   });
 
-  test('the filler houses are on the road graph', () => {
+  test('the market stall is filler on the road graph, with no spots of its own', () => {
     const ids = layout.waypoints.map((w) => (w as { id?: string }).id);
-    expect(ids).toContain('house_nw');
-    expect(ids).toContain('house_ne');
+    expect(ids).toContain('stall');
+    expect(Object.keys(layout.buildings)).not.toContain('stall');
   });
 
   test('every slot is close to the waypoint of its building', () => {

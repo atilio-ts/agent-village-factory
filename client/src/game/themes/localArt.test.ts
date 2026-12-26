@@ -9,37 +9,28 @@ const valid = {
   framesPerDirection: 3,
   directions: { down: 0, left: 1, right: 2, up: 3 },
   walk: [0, 1, 2, 1],
-  roles: { scribe: { sheet: 'people.png', col: 1, row: 0 } },
+  roles: { writer: { sheet: 'people.png', col: 1, row: 0 } },
 };
 
 describe('parseMapping', () => {
   test('accepts a complete mapping', () => {
-    expect(parseMapping(valid)?.roles.scribe).toEqual({ sheet: 'people.png', col: 1, row: 0 });
+    expect(parseMapping(valid)?.roles.writer).toEqual({ sheet: 'people.png', col: 1, row: 0 });
   });
 
   test('rejects bad walk frames, unknown roles and paths outside the folder', () => {
     expect(parseMapping({ ...valid, walk: [0, 1, 5, 1] })).toBeNull();
     expect(parseMapping({ ...valid, roles: { wizard: { sheet: 'a.png', col: 0, row: 0 } } })).toBeNull();
-    expect(parseMapping({ ...valid, roles: { scribe: { sheet: '../secret.png', col: 0, row: 0 } } })).toBeNull();
+    expect(parseMapping({ ...valid, roles: { writer: { sheet: '../secret.png', col: 0, row: 0 } } })).toBeNull();
     expect(parseMapping('<!doctype html>')).toBeNull();
   });
 
-  test('warns about ignored roles and maps the removed knight to peasant', () => {
+  test('warns about ignored roles and keeps the known ones', () => {
     const warn = spyOn(console, 'warn').mockImplementation(() => {});
     const cell = { sheet: 'people.png', col: 0, row: 0 };
     const m = parseMapping({ ...valid, roles: { ...valid.roles, knight: cell, wizard: cell } });
-    expect(m?.roles.peasant).toEqual(cell);
+    expect(m?.roles.knight).toEqual(cell);
     expect(warn.mock.calls.flat().join(' ')).toContain('wizard');
     expect(warn.mock.calls.flat().join(' ')).not.toContain('knight');
-    warn.mockRestore();
-  });
-
-  test('an explicit peasant wins over knight in either key order', () => {
-    const warn = spyOn(console, 'warn').mockImplementation(() => {});
-    const knight = { sheet: 'old.png', col: 1, row: 1 };
-    const peasant = { sheet: 'new.png', col: 2, row: 2 };
-    expect(parseMapping({ ...valid, roles: { knight, peasant } })?.roles.peasant).toEqual(peasant);
-    expect(parseMapping({ ...valid, roles: { peasant, knight } })?.roles.peasant).toEqual(peasant);
     warn.mockRestore();
   });
 
@@ -50,7 +41,7 @@ describe('parseMapping', () => {
 
   test('only plain png names are accepted as sheets', () => {
     for (const sheet of ['a\\b.png', 'a%2e%2e.png', 'a.png?x', 'a b.png', 'a.gif']) {
-      expect(parseMapping({ ...valid, roles: { scribe: { sheet, col: 0, row: 0 } } })).toBeNull();
+      expect(parseMapping({ ...valid, roles: { writer: { sheet, col: 0, row: 0 } } })).toBeNull();
     }
   });
 });
@@ -74,7 +65,7 @@ describe('detectLocalArt', () => {
   test('a valid mapping turns the pack on', async () => {
     answer(JSON.stringify(valid));
     await detectLocalArt();
-    expect(localArt()?.roles.scribe?.sheet).toBe('people.png');
+    expect(localArt()?.roles.writer?.sheet).toBe('people.png');
     answer('<!doctype html>');
     await detectLocalArt();
     globalThis.fetch = realFetch;
@@ -101,22 +92,22 @@ describe('buildRoleSheet', () => {
   const base = blank(SHEET_COLS * FRAME_W, 4 * FRAME_H * 8);
   setPx(base, 4 * FRAME_W + 2, 20, [0, 0, 255, 255]);
   const mapping = parseMapping(valid)!;
-  const sheet = buildRoleSheet('scribe', pack, mapping.roles.scribe!, mapping, base);
+  const sheet = buildRoleSheet('writer', pack, mapping.roles.writer!, mapping, base);
   const frameOrigin = (index: number) => ({ x: (index % SHEET_COLS) * FRAME_W, y: Math.floor(index / SHEET_COLS) * FRAME_H });
 
   test('walk frames come from the mapped cell and direction', () => {
-    const o = frameOrigin(charFrame({ role: 'scribe', color: 'blue', outfit: 'trim' }, 2, 1));
+    const o = frameOrigin(charFrame({ role: 'writer', color: 'blue', outfit: 'trim' }, 2, 1));
     // cell col 1 → pack frames 3..5; walk step 1 → pack frame 1 → column 4; up → pack row 3.
     expect(px(sheet, o.x + 8, o.y + 10)).toEqual([4 * 10 + 3, 0, 0, 255]);
   });
 
   test('a cell outside the pack image is refused instead of copied as garbage', () => {
-    expect(() => buildRoleSheet('scribe', blank(48, 128), mapping.roles.scribe!, mapping, base)).toThrow();
+    expect(() => buildRoleSheet('writer', blank(48, 128), mapping.roles.writer!, mapping, base)).toThrow();
   });
 
   test('professions get the trim and the full-outfit blocks', () => {
     expect(sheet.height).toBe(16 * 4 * FRAME_H);
-    const o = frameOrigin(charFrame({ role: 'scribe', color: 'red', outfit: 'full' }, 0, 0));
+    const o = frameOrigin(charFrame({ role: 'writer', color: 'red', outfit: 'full' }, 0, 0));
     expect(px(sheet, o.x + 7, o.y + 29)).toEqual([...hexRgbOf(HERO_LABEL_COLOR.red), 255]);
   });
 
@@ -125,7 +116,7 @@ describe('buildRoleSheet', () => {
   });
 
   test('action frames keep the bundled prop and every block gets its feet mark', () => {
-    const o = frameOrigin(charFrame({ role: 'scribe', color: 'red', outfit: 'full' }, 0, 4));
+    const o = frameOrigin(charFrame({ role: 'writer', color: 'red', outfit: 'full' }, 0, 4));
     expect(px(sheet, o.x + 2, o.y + 20)).toEqual([0, 0, 255, 255]);
     expect(px(sheet, o.x + 7, o.y + 29)[3]).toBe(255);
   });

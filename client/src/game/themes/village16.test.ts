@@ -4,7 +4,7 @@ import { avatarCrop } from '../../components/HeroAvatar';
 import type { AgentState, HeroColor } from '../../types/agent';
 
 describe('charFrame', () => {
-  const trim = (color: HeroColor) => ({ role: 'scribe', color, outfit: 'trim' }) as const;
+  const trim = (color: HeroColor) => ({ role: 'writer', color, outfit: 'trim' }) as const;
 
   test('walks the color blocks of the 4-row, 14-column sheet', () => {
     expect(charFrame(trim('blue'), 0, 0)).toBe(0);
@@ -38,7 +38,7 @@ describe('avatarCrop', () => {
 
   test('a session shows the face of its full-outfit block', () => {
     expect(avatarCrop(agent({}))).toMatchObject({ sheetW: 224, sheetH: 2048, x: 0, y: (8 + 2) * 128 + 8 });
-    expect(avatarCrop(agent({ agentSetting: 'tester' })).url).toEndWith('/chars/blacksmith.png');
+    expect(avatarCrop(agent({ agentSetting: 'tester' })).url).toEndWith('/chars/alchemist.png');
   });
 
   test('a worker shows the face of its trim block', () => {

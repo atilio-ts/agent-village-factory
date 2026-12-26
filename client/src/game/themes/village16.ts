@@ -10,7 +10,7 @@ export const ROWS_PER_COLOR = 4;
 export const CRITTER_SIZE = 16;
 
 export const PERSON_ROLES: readonly PersonRole[] = [
-  'king', 'carpenter', 'blacksmith', 'scribe', 'guard', 'herald', 'peasant',
+  'king', 'carpenter', 'blacksmith', 'alchemist', 'mage', 'sage', 'knight', 'writer', 'peasant',
 ];
 /** Row order of critters.png. */
 export const CRITTERS: readonly Critter[] = ['chicken', 'bird', 'dog', 'owl', 'cat'];

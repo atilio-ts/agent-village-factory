@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { DONE_HIDE_THRESHOLD_MS, KING_LOOK, actionFor, destinationFor, hideAt, lookForAgent } from './roles';
+import { DONE_HIDE_THRESHOLD_MS, KING_LOOK, PROFESSION_BUILDING, actionFor, destinationFor, hideAt, lookForAgent } from './roles';
 
 const session = { id: 's1', isSubagent: false, heroColor: 'teal' as const };
 const agentSession = (agentSetting: string) => ({ ...session, agentSetting });
@@ -12,8 +12,9 @@ describe('lookForAgent', () => {
   });
 
   test('a session started with --agent takes that profession', () => {
-    expect(lookForAgent(agentSession('tester'))).toEqual({ kind: 'person', role: 'blacksmith', color: 'teal', outfit: 'full' });
-    expect(lookForAgent(agentSession('reviewer'))).toMatchObject({ role: 'scribe', outfit: 'full' });
+    expect(lookForAgent(agentSession('tester'))).toEqual({ kind: 'person', role: 'alchemist', color: 'teal', outfit: 'full' });
+    expect(lookForAgent(agentSession('reviewer'))).toMatchObject({ role: 'mage', outfit: 'full' });
+    expect(lookForAgent(agentSession('coderabbit:code-reviewer'))).toMatchObject({ role: 'mage', outfit: 'full' });
   });
 
   test('a session never becomes a critter, whatever its agent', () => {
@@ -23,11 +24,46 @@ describe('lookForAgent', () => {
   });
 
   test('a depth-1 subagent with a known role is a worker with a trim of the color', () => {
-    expect(lookForAgent(sub('tester'))).toEqual({ kind: 'person', role: 'blacksmith', color: 'red', outfit: 'trim' });
+    expect(lookForAgent(sub('tester'))).toEqual({ kind: 'person', role: 'alchemist', color: 'red', outfit: 'trim' });
+  });
+
+  test('every agent type takes the profession of its table row', () => {
+    const rows: Record<string, string[]> = {
+      carpenter: ['implementer', 'feature-implementer', 'primitive-porter', 'contract-syncer', 'cavecrew-builder'],
+      blacksmith: ['build-fixer'],
+      alchemist: ['tester', 'rpo-test-executor'],
+      mage: ['reviewer', 'parity-reviewer', 'phase-validator', 'delivery-checker', 'code-reviewer', 'cavecrew-reviewer'],
+      sage: ['legacy-analyst', 'system-expert'],
+      knight: ['security-reviewer', 'incident-analyst'],
+      writer: ['scribe', 'email-writer', 'docs-keeper', 'timekeeper'],
+    };
+    for (const [role, types] of Object.entries(rows)) {
+      for (const type of types) expect(lookForAgent(sub(type)), type).toMatchObject({ kind: 'person', role });
+    }
+  });
+
+  test('every generic agent type takes the critter of its table row', () => {
+    const rows: Record<string, string[]> = {
+      bird: ['Explore', 'web-fetch', 'cavecrew-investigator'],
+      dog: ['general-purpose', 'claude'],
+      owl: ['Plan', 'claude-code-guide'],
+      cat: ['fork'],
+      chicken: ['statusline-setup', ''],
+    };
+    for (const [critter, types] of Object.entries(rows)) {
+      for (const type of types) expect(lookForAgent(sub(type)), type).toEqual({ kind: 'critter', critter });
+    }
+  });
+
+  test('the plugin prefix is dropped before looking the type up', () => {
+    expect(lookForAgent(sub('coderabbit:code-reviewer'))).toMatchObject({ kind: 'person', role: 'mage' });
+    expect(lookForAgent(sub('caveman:cavecrew-builder'))).toMatchObject({ kind: 'person', role: 'carpenter' });
+    expect(lookForAgent(sub('caveman:cavecrew-investigator'))).toEqual({ kind: 'critter', critter: 'bird' });
+    expect(lookForAgent(sub('acme:unknown-agent'))).toMatchObject({ kind: 'person', role: 'peasant' });
   });
 
   test('a depth-1 subagent with an unknown custom role is a peasant', () => {
-    expect(lookForAgent(sub('rpo-test-executor'))).toEqual({ kind: 'person', role: 'peasant', color: 'red', outfit: 'trim' });
+    expect(lookForAgent(sub('my-custom-agent'))).toEqual({ kind: 'person', role: 'peasant', color: 'red', outfit: 'trim' });
   });
 
   test('generic and untyped subagents are critters', () => {
@@ -73,8 +109,8 @@ describe('destinationFor', () => {
     expect(destinationFor({ status: 'active', currentActivity: 'idle' }, villager, undefined).building).toBe('castle');
     expect(destinationFor({ status: 'active', currentActivity: 'reading' }, smithSession, undefined).building).toBe('library');
     expect(destinationFor({ status: 'active', currentActivity: 'thinking' }, smithSession, undefined).building).toBe('castle');
-    expect(destinationFor({ status: 'active', currentActivity: 'reading' }, smith, undefined).building).toBe('forge');
-    expect(destinationFor({ status: 'active', currentActivity: 'reading' }, bird, 'stall').building).toBe('stall');
+    expect(destinationFor({ status: 'active', currentActivity: 'reading' }, smith, undefined).building).toBe('lab');
+    expect(destinationFor({ status: 'active', currentActivity: 'reading' }, bird, 'workshop').building).toBe('workshop');
     expect(destinationFor({ status: 'active', currentActivity: 'reading' }, bird, undefined).building).toBe('library');
   });
 
@@ -87,7 +123,20 @@ describe('destinationFor', () => {
   });
 
   test('the king, if routed, walks by activity like a session', () => {
-    expect(destinationFor({ status: 'active', currentActivity: 'git' }, KING_LOOK, undefined).building).toBe('stall');
+    expect(destinationFor({ status: 'active', currentActivity: 'git' }, KING_LOOK, undefined).building).toBe('library');
+  });
+
+  test('git goes to the library, fixes after errors to the forge, launching a subagent to the board', () => {
+    expect(destinationFor({ status: 'active', currentActivity: 'git' }, villager, undefined).building).toBe('library');
+    expect(destinationFor({ status: 'active', currentActivity: 'debugging' }, villager, undefined).building).toBe('forge');
+    expect(destinationFor({ status: 'active', currentActivity: 'reviewing' }, villager, undefined).building).toBe('board');
+  });
+
+  test('each profession works at the building of its trade', () => {
+    expect(PROFESSION_BUILDING).toEqual({
+      carpenter: 'workshop', blacksmith: 'forge', alchemist: 'lab', mage: 'tower', sage: 'tower',
+      knight: 'barracks', writer: 'library', peasant: 'castle',
+    });
   });
 });
 
@@ -96,7 +145,7 @@ describe('actionFor', () => {
     expect(actionFor(lookForAgent(session), 'reading')).toBe('read');
     expect(actionFor(lookForAgent(session), 'thinking')).toBeNull();
     expect(actionFor(lookForAgent(agentSession('tester')), 'reading')).toBe('read');
-    expect(actionFor(lookForAgent(sub('tester')), 'reading')).toBe('hammer');
+    expect(actionFor(lookForAgent(sub('build-fixer')), 'reading')).toBe('hammer');
     expect(actionFor(lookForAgent(sub('Explore')), 'reading')).toBeNull();
   });
 });

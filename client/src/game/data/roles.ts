@@ -1,7 +1,7 @@
 import { isSubagentAgent, type AgentActivity, type AgentState, type HeroColor } from '../../types/agent';
 import { getBuildingForActivity, type BuildingId } from './building-layout';
 
-export type Profession = 'carpenter' | 'blacksmith' | 'scribe' | 'guard' | 'herald' | 'peasant';
+export type Profession = 'carpenter' | 'blacksmith' | 'alchemist' | 'mage' | 'sage' | 'knight' | 'writer' | 'peasant';
 export type PersonRole = 'king' | Profession;
 export type Critter = 'chicken' | 'bird' | 'dog' | 'owl' | 'cat';
 export type HeroAction = 'read' | 'hammer' | 'saw' | 'scroll' | 'guard';
@@ -16,25 +16,35 @@ export const KING_LOOK: PersonLook = { kind: 'person', role: 'king', color: 'pur
 const PROFESSION_BY_TYPE: Record<string, Profession> = {
   'implementer': 'carpenter',
   'feature-implementer': 'carpenter',
-  'build-fixer': 'carpenter',
-  'tester': 'blacksmith',
-  'reviewer': 'scribe',
-  'parity-reviewer': 'scribe',
-  'phase-validator': 'scribe',
-  'legacy-analyst': 'scribe',
-  'system-expert': 'scribe',
-  'security-reviewer': 'guard',
-  'incident-analyst': 'guard',
-  'scribe': 'herald',
-  'docs-keeper': 'herald',
-  'email-writer': 'herald',
-  'timekeeper': 'herald',
+  'primitive-porter': 'carpenter',
+  'contract-syncer': 'carpenter',
+  'cavecrew-builder': 'carpenter',
+  'build-fixer': 'blacksmith',
+  'tester': 'alchemist',
+  'rpo-test-executor': 'alchemist',
+  'reviewer': 'mage',
+  'parity-reviewer': 'mage',
+  'phase-validator': 'mage',
+  'delivery-checker': 'mage',
+  'code-reviewer': 'mage',
+  'cavecrew-reviewer': 'mage',
+  'legacy-analyst': 'sage',
+  'system-expert': 'sage',
+  'security-reviewer': 'knight',
+  'incident-analyst': 'knight',
+  'scribe': 'writer',
+  'email-writer': 'writer',
+  'docs-keeper': 'writer',
+  'timekeeper': 'writer',
 };
 
 /** Built-in agents with no role of their own: they show up as critters. */
 const CRITTER_BY_TYPE: Record<string, Critter> = {
   'Explore': 'bird',
+  'web-fetch': 'bird',
+  'cavecrew-investigator': 'bird',
   'general-purpose': 'dog',
+  'claude': 'dog',
   'Plan': 'owl',
   'claude-code-guide': 'owl',
   'statusline-setup': 'chicken',
@@ -44,18 +54,23 @@ const CRITTER_BY_TYPE: Record<string, Critter> = {
 export const PROFESSION_BUILDING: Record<Profession, BuildingId> = {
   carpenter: 'workshop',
   blacksmith: 'forge',
-  scribe: 'library',
-  guard: 'tower',
-  herald: 'stall',
+  alchemist: 'lab',
+  mage: 'tower',
+  sage: 'tower',
+  knight: 'barracks',
+  writer: 'library',
   peasant: 'castle',
 };
 
 const PROFESSION_ACTION: Record<Profession, HeroAction | null> = {
   carpenter: 'saw',
   blacksmith: 'hammer',
-  scribe: 'read',
-  guard: 'guard',
-  herald: 'scroll',
+  // Stand-ins until each trade gets its own animation.
+  alchemist: 'read',
+  mage: 'guard',
+  sage: 'read',
+  knight: 'guard',
+  writer: 'scroll',
   peasant: null,
 };
 
@@ -72,8 +87,13 @@ const ACTIVITY_ACTION: Record<AgentActivity, HeroAction | null> = {
 
 const hasOwn = (table: object, key: string): boolean => Object.prototype.hasOwnProperty.call(table, key);
 
-const professionFor = (type: string): Profession | undefined =>
-  hasOwn(PROFESSION_BY_TYPE, type) ? PROFESSION_BY_TYPE[type] : undefined;
+/** Plugin agents come as `plugin:type`; the tables only know the type. */
+const bareType = (type: string): string => type.slice(type.lastIndexOf(':') + 1);
+
+const professionFor = (type: string): Profession | undefined => {
+  const bare = bareType(type);
+  return hasOwn(PROFESSION_BY_TYPE, bare) ? PROFESSION_BY_TYPE[bare] : undefined;
+};
 
 /** Villager by the session's agent, worker for a depth-1 subagent with its own role, critter otherwise. */
 export function lookForAgent(
@@ -82,7 +102,7 @@ export function lookForAgent(
   if (!isSubagentAgent(agent)) {
     return { kind: 'person', role: professionFor(agent.agentSetting ?? '') ?? 'peasant', color: agent.heroColor, outfit: 'full' };
   }
-  const type = agent.subagentType ?? '';
+  const type = bareType(agent.subagentType ?? '');
   const critter = hasOwn(CRITTER_BY_TYPE, type) ? CRITTER_BY_TYPE[type] : undefined;
   if ((agent.depth ?? 1) >= 2 || type === '' || critter !== undefined) {
     return { kind: 'critter', critter: critter ?? 'chicken' };

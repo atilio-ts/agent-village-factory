@@ -65,13 +65,18 @@ TREE_TEAL = crop((256, 192, 288, 224), ob)
 BUSH = crop((32, 224, 48, 240))
 LOG = crop((48, 80, 96, 96))
 ROCKS = crop((64, 16, 96, 48))
-BARRELS = crop((528, 0, 560, 32))
+BARREL = crop((528, 4, 544, 32))
+BARRELS = Image.new('RGBA', (30, 28))
+BARRELS.alpha_composite(BARREL, (0, 0))
+BARRELS.alpha_composite(BARREL, (14, 0))
 BENCH = crop((448, 64, 496, 96))
 STUMP = crop((496, 48, 528, 80))
-GRAVES = crop((560, 80, 640, 128))
+GRAVES = crop((560, 80, 624, 112))
 FOUNTAIN = crop((352, 144, 400, 192))
 TOWER = crop((0, 336, 48, 448))
-CONE = crop((48, 352, 96, 432))
+CONE = Image.new('RGBA', (48, 96))
+CONE.alpha_composite(crop((0, 424, 48, 448)), (0, 72))
+CONE.alpha_composite(crop((48, 352, 96, 428)), (0, 0))
 BANNERS = crop((80, 432, 112, 464))
 GATE = crop((64, 496, 128, 552))
 STATUE = crop((128, 496, 160, 544))
@@ -80,11 +85,11 @@ STALL = crop((288, 352, 368, 448))
 PRODUCE = crop((416, 320, 480, 352))
 WALL_TOP = crop((352, 0, 400, 48))
 WALL_FACE = crop((352, 48, 400, 96))
-POTS = crop((512, 16, 544, 48))
+POTS = crop((512, 16, 528, 48))
+SMALL_POT = crop((528, 32, 544, 48))
 QUEST = crop((32, 128, 48, 144), ob)
 GRASS_VARIANTS = [crop((c * T, r * T, c * T + T, r * T + T)) for c, r in
                   ((0, 3), (2, 3), (0, 9), (1, 9), (5, 10), (7, 9), (8, 9), (0, 31), (2, 31))]
-DARK_PATCH = crop((224, 464, 272, 512))
 
 
 
@@ -109,12 +114,15 @@ DARK_ROOF2 = roof_variant(HOUSE2, (95, 80, 110))
 GREEN_ROOF1 = roof_variant(HOUSE1, (80, 140, 80))
 SLATE_ROOF1 = roof_variant(HOUSE1, (105, 105, 120))
 FIRE = crop((80, 48, 96, 64), ob)
+POST_ROOF2 = roof_variant(HOUSE2, (205, 160, 60))
+BARRACKS_ROOF2 = roof_variant(HOUSE2, (60, 120, 120))
 
 # ---------------------------------------------------------------- drawn props
 WOOD = {'o': OUTLINE, 'w': (122, 84, 56, 255), 'W': (160, 118, 80, 255), 'd': (80, 54, 38, 255)}
 ICON = {'k': (40, 40, 48, 255), 'g': (150, 150, 165, 255), 'G': (205, 205, 215, 255), 'y': (240, 200, 70, 255),
         'Y': (250, 240, 200, 255), 'r': (180, 50, 50, 255), 'b': (70, 110, 190, 255), 'B': (140, 175, 235, 255),
-        'm': (220, 170, 60, 255), 'M': (250, 250, 240, 255), 'n': (120, 84, 56, 255), 's': (60, 60, 70, 255)}
+        'm': (220, 170, 60, 255), 'M': (250, 250, 240, 255), 'n': (120, 84, 56, 255), 's': (60, 60, 70, 255),
+        'v': (110, 200, 90, 255), 'V': (190, 240, 160, 255)}
 ICONS = {
     'anvil': ['............', '............', 'kkkkkkkkkk..', 'kGGGGGGGGGkk', 'kgggggggggGk', '.kkgggggkkk.',
               '...kgggk....', '...kgggk....', '..kgggggk...', '.kgggggggk..', '.kkkkkkkkk..', '............'],
@@ -126,6 +134,14 @@ ICONS = {
             'kmmmmmmmk..k', 'kmmmmmmmk.kk', 'kmmmmmmmkkk.', 'kmmmmmmmk...', '.kkkkkkk....', '............'],
     'shield': ['............', 'kkkkkkkkkkkk', 'krrrrGGrrrrk', 'krrrrGGrrrrk', 'krrrrGGrrrrk', 'kGGGGGGGGGGk',
                'kGGGGGGGGGGk', '.krrrGGrrrk.', '..krrGGrrk..', '...krGGrk...', '....kkkk....', '............'],
+    'flask': ['....kkkk....', '....kMMk....', '....kMMk....', '....kMMk....', '...kMMMMk...', '..kMMMMMMk..',
+              '.kvvvvvvvvk.', '.kvVvvvvvvk.', '.kvvvvVvvvk.', '.kvvvvvvvvk.', '..kkkkkkkk..', '............'],
+    'letter': ['............', '............', 'kkkkkkkkkkkk', 'kMkMMMMMMkMk', 'kMMkMMMMkMMk', 'kMMMkMMkMMMk',
+               'kMMMMkkMMMMk', 'kMMMMMMMMMMk', 'kMMMMMMMMMMk', 'kkkkkkkkkkkk', '............', '............'],
+    'sword': ['..........kk', '.........kGk', '........kGk.', '.......kGk..', '......kGk...', '.k...kGk....',
+              '.kk.kGk.....', '..kkGk......', '..kmkk......', '.kmk.kk.....', 'kmk.........', 'kk..........'],
+    'star': ['.....kk.....', '.....kyk....', '....kyyk....', 'kkkkkyykkkk.', '.kyyyyyyyyk.', '..kyyyyyyk..',
+             '...kyyyyk...', '..kyyyyyyk..', '..kyykkyyk..', '.kyk...kyk..', '.kk.....kk..', '............'],
 }
 BOARD_W, BOARD_H, POST = 18, 16, 5
 
@@ -147,6 +163,42 @@ draw_ascii(ANVIL, 0, 0, [
     '.kkkkkkkkkkk....', 'kGGGGGGGGGGGk...', '.kggggggggggkk..', '..kkkggggkkk....', '....kgggk.......',
     '....kgggk.......', '...kgggggk......', '..kkkkkkkkk.....', '..nnnnnnnnnn....', '..kkkkkkkkkk....', '................',
 ], ICON)
+
+PAPER = {'p': (245, 238, 215, 255), 'l': (150, 140, 120, 255), 'r': (200, 50, 50, 255)}
+
+
+def notice_board():
+    """Wooden notice board on two posts under a little roof, with pinned notices."""
+    img = Image.new('RGBA', (48, 48))
+    d = ImageDraw.Draw(img)
+    for x in (6, 39):
+        d.rectangle((x, 10, x + 3, 47), fill=WOOD['d'], outline=WOOD['o'])
+    d.polygon([(0, 12), (8, 2), (39, 2), (47, 12)], fill=(150, 60, 50, 255), outline=WOOD['o'])
+    d.line((9, 4, 38, 4), fill=(190, 90, 70, 255))
+    d.rectangle((3, 12, 44, 38), fill=WOOD['w'], outline=WOOD['o'])
+    d.line((4, 13, 43, 13), fill=WOOD['W'])
+    d.line((4, 37, 43, 37), fill=WOOD['d'])
+    for x, y, w, h in ((7, 16, 10, 12), (20, 15, 9, 9), (31, 17, 10, 13), (20, 26, 9, 9)):
+        d.rectangle((x, y, x + w, y + h), fill=PAPER['p'], outline=WOOD['o'])
+        for ly in range(y + 3, y + h - 1, 2):
+            d.line((x + 2, ly, x + w - 2, ly), fill=PAPER['l'])
+        d.point((x + w // 2, y + 1), fill=PAPER['r'])
+    return img
+
+
+SCARECROW = Image.new('RGBA', (20, 32))
+draw_ascii(SCARECROW, 0, 0, [
+    '.......kkkkkk.......', '......kyyyyyyk......', '....kkyyyyyyyykk....', '...kyyyyyyyyyyyyk...',
+    '....kkkkkkkkkkkk....', '......kNNNNNNk......', '......kNkNNkNk......', '......kNNNNNNk......',
+    '.......kNkkNk.......', 'kkkkkkkkkNnkkkkkkkkk', 'kyNNNNNNNNNNNNNNNNyk', 'kkkkkkkkrrrrkkkkkkkk',
+    '......krrrrrrk......', '......krrbbrrk......', '......krrrrrrk......', '......kyrrrryk......',
+    '.......ky.kyk.......', '.........kn.........', '.........kn.........', '.........kn.........',
+    '.........kn.........', '.........kn.........', '.........kn.........', '.........kn.........',
+    '.........kn.........', '.........kn.........', '.........kn.........', '.........kn.........',
+    '........kknk........', '.......kNNNNk.......', '........kkkk........', '....................',
+], {'k': OUTLINE, 'y': (225, 195, 90, 255), 'N': (190, 150, 100, 255), 'n': (122, 84, 56, 255),
+    'r': (150, 60, 60, 255), 'b': (70, 110, 190, 255)})
+
 
 def fence(length):
     img = Image.new('RGBA', (length, 12))
@@ -203,12 +255,16 @@ ROLES = {
                       pants=[(60, 100, 60), (80, 130, 75)]),
     'blacksmith': dict(hair=[(30, 30, 36), (60, 58, 66)], shirt=[(95, 85, 85), (65, 58, 60), (45, 40, 42)],
                        pants=[(90, 61, 45), (122, 84, 56)]),
-    'scribe': dict(hair=[(50, 56, 110), (70, 80, 150)], shirt=[(70, 80, 150), (50, 56, 110), (35, 38, 80)],
-                   pants=[(50, 56, 110), (70, 80, 150)]),
-    'guard': dict(hair=[STEEL[0], STEEL[1]], shirt=[(170, 175, 190), (120, 125, 140), (85, 88, 100)],
-                  pants=[(90, 61, 45), (122, 84, 56)], helmet=True),
-    'herald': dict(hair=[(106, 72, 52), (150, 105, 70)], shirt=[(240, 205, 70), (200, 60, 60), (140, 40, 40)],
-                   pants=[(200, 60, 60), (240, 205, 70)]),
+    'alchemist': dict(hair=[(175, 70, 35), (225, 115, 55)], shirt=[(90, 170, 150), (55, 125, 110), (35, 85, 75)],
+                      pants=[(90, 61, 45), (122, 84, 56)], goggles=True),
+    'mage': dict(hair=[(60, 60, 70), (95, 95, 105)], shirt=[(85, 85, 195), (55, 55, 150), (35, 35, 100)],
+                 pants=[(55, 55, 150), (85, 85, 195)], hat=True),
+    'sage': dict(hair=[(200, 200, 205), (245, 245, 245)], shirt=[(205, 200, 185), (165, 160, 145), (120, 115, 105)],
+                 pants=[(165, 160, 145), (205, 200, 185)], beard=True),
+    'knight': dict(hair=[STEEL[0], STEEL[1]], shirt=[(170, 175, 190), (120, 125, 140), (85, 88, 100)],
+                   pants=[(90, 61, 45), (122, 84, 56)], helmet=True, plume=True),
+    'writer': dict(hair=[(110, 60, 35), (150, 90, 50)], shirt=[(150, 50, 75), (110, 35, 55), (75, 25, 40)],
+                   pants=[(60, 50, 70), (85, 75, 95)], quill=True),
     'peasant': dict(hair=[(190, 160, 70), (235, 210, 120)], shirt=[(150, 190, 110), (110, 150, 80), (80, 110, 60)],
                     pants=[(122, 84, 56), (160, 118, 80)]),
 }
@@ -261,6 +317,37 @@ def body_frame(fx, fy, spec, accent):
             col = [y for y in range(top, 15) if px[x, y][3] == 255 and px[x, y][:3] in spec['hair']]
             if col and px[x, col[-1] + 1][:3] in SKIN:
                 px[x, col[-1]] = (60, 62, 72, 255)
+    head = [(x, y) for y in range(top, 18) for x in range(16) if px[x, y][3] and px[x, y][:3] in (*spec['hair'], *SKIN)]
+    xmin, xmax = min(x for x, _ in head), max(x for x, _ in head)
+    cx = (xmin + xmax) // 2
+    if spec.get('beard') and fy != 2:
+        for x in range(16):
+            col = [y for y in range(top, 18) if px[x, y][:3] in SKIN and px[x, y][3]]
+            for y in col[-3:]:
+                if y >= 14:
+                    px[x, y] = spec['hair'][0 if y == col[-1] else 1] + (255,)
+    if spec.get('goggles'):
+        yf = next(y for y in range(top, 18) if any(px[x, y][3] and px[x, y][:3] in SKIN for x in range(16)))
+        for x in range(16):
+            if px[x, yf - 1][3] and px[x, yf - 1][:3] in spec['hair']:
+                px[x, yf - 1] = (60, 45, 40, 255)
+        lenses = {0: (cx - 3, cx + 1), 1: (xmax - 3,), 3: (xmin + 2,)}.get(fy, ())
+        for lx in lenses:
+            draw_ascii(f, lx - 1, yf - 2, ['kkkk', 'kmmk', 'kGGk', 'kkkk'],
+                       {'k': OUTLINE, 'm': (230, 185, 60, 255), 'G': (170, 240, 250, 255)})
+    if spec.get('plume'):
+        draw_ascii(f, cx - 1, top - 4, ['.kk.', 'krrk', 'krRk', '.rr.'], {'k': OUTLINE, 'r': (200, 40, 50, 255), 'R': (240, 90, 90, 255)})
+    if spec.get('hat'):
+        draw_ascii(f, cx - 6, top - 6, ['......k......', '.....kbk.....', '....kbbbk....', '....kbybk....',
+                                        '...kbbbbbk...', '.kkbbbbbbbkk.', 'kBBBBBBBBBBBk', '.kkkkkkkkkkk.'],
+                   {'k': OUTLINE, 'b': (55, 55, 150, 255), 'B': (85, 85, 195, 255), 'y': GOLD + (255,)})
+    if spec.get('quill'):
+        art = ['...kk', '..kWk', '..kWk', '.kWgk', '.kWk.', 'kWgk.', 'kk...']
+        right = fy in (0, 2, 3)
+        if not right:
+            art = [r[::-1] for r in art]
+        draw_ascii(f, xmax - 2 if right else xmin - 2, top - 2, art,
+                   {'k': OUTLINE, 'W': (250, 250, 245, 255), 'g': (180, 180, 190, 255)})
     if spec.get('crown'):
         for x in range(5, 11):
             px[x, top - 1] = GOLD + (255,)
@@ -404,10 +491,10 @@ def main():
     # Room each building may use (castle 14x10 tiles, the rest 5x6), art bottom-centred, door on the street below
     PLOTS = {
         'castle': plot(17, 0, 14, 10),
-        'house_nw': plot(2, 5, 5, 6), 'forge': plot(9, 5, 5, 6),
-        'library': plot(34, 5, 5, 6), 'house_ne': plot(41, 5, 5, 6),
-        'workshop': plot(2, 20, 5, 6), 'tavern': plot(9, 20, 5, 6), 'house_s': plot(16, 20, 5, 6),
-        'stall': plot(27, 20, 5, 6), 'tower': plot(34, 20, 5, 6),
+        'lab': plot(2, 5, 5, 6), 'forge': plot(9, 5, 5, 6),
+        'library': plot(34, 5, 5, 6), 'post': plot(41, 5, 5, 6),
+        'workshop': plot(2, 20, 5, 6), 'tavern': plot(9, 20, 5, 6), 'barracks': plot(16, 20, 5, 6),
+        'stall': plot(27, 20, 5, 6), 'tower': plot(34, 20, 5, 6), 'board': plot(41, 20, 5, 6),
     }
 
     def front(pid):
@@ -420,14 +507,15 @@ def main():
         'plaza_se': (CX + 32, 314), 'plaza_e': (CX + 32, 264), 'plaza_ne': (CX + 32, 214),
         'castle': (CX, NY),
     }
-    for bid in ('forge', 'library', 'workshop', 'tavern', 'stall', 'tower', 'house_nw', 'house_ne'):
+    for bid in ('forge', 'library', 'workshop', 'tavern', 'stall', 'tower', 'lab', 'post', 'barracks', 'board'):
         P[bid] = front(bid)
     EDGES = [('gate', 'south'), ('south', 'plaza_s'), ('plaza_n', 'castle'),
              ('plaza_s', 'plaza_sw'), ('plaza_sw', 'plaza_w'), ('plaza_w', 'plaza_nw'), ('plaza_nw', 'plaza_n'),
              ('plaza_s', 'plaza_se'), ('plaza_se', 'plaza_e'), ('plaza_e', 'plaza_ne'), ('plaza_ne', 'plaza_n'),
              ('castle', 'forge'), ('castle', 'library'),
-             ('forge', 'house_nw'), ('library', 'house_ne'),
-             ('south', 'tavern'), ('tavern', 'workshop'), ('south', 'stall'), ('stall', 'tower')]
+             ('forge', 'lab'), ('library', 'post'),
+             ('south', 'barracks'), ('barracks', 'tavern'), ('tavern', 'workshop'), ('south', 'stall'), ('stall', 'tower'),
+             ('tower', 'board')]
 
     # ground: grass with variants, darker patches and flowers
     tile(GRASS, 0, 0, W, H)
@@ -436,15 +524,6 @@ def main():
             if rng.random() < 0.35:
                 village.alpha_composite(rng.choice(GRASS_VARIANTS), (tx * T, ty * T))
 
-    def patch(src, tx, ty, tw, th):
-        for i in range(tw):
-            for j in range(th):
-                sx = 0 if i == 0 else 2 if i == tw - 1 else 1
-                sy = 0 if j == 0 else 2 if j == th - 1 else 1
-                village.alpha_composite(src.crop((sx * T, sy * T, sx * T + T, sy * T + T)), ((tx + i) * T, (ty + j) * T))
-
-    for _ in range(9):
-        patch(DARK_PATCH, rng.randrange(1, W // T - 6), rng.randrange(1, H // T - 5), rng.randrange(3, 6), rng.randrange(3, 5))
     for _ in range(80):
         village.alpha_composite(rng.choice([FLOWERS, FLOWERS2]), (rng.randrange(0, W // T) * T, rng.randrange(0, H // T) * T))
 
@@ -475,7 +554,7 @@ def main():
     # roads: one 2-tile strip per edge, dirt aligned to the map grid
     road = Image.new('L', (W, H))
     rd = ImageDraw.Draw(road)
-    for a, b in [(P[a], P[b]) for a, b in EDGES]:
+    for a, b in [(P[a], P[b]) for a, b in EDGES if not (a.startswith('plaza') and b.startswith('plaza'))]:
         rd.rectangle((min(a[0], b[0]) - 16, min(a[1], b[1]) - 16, max(a[0], b[0]) + 15, max(a[1], b[1]) + 15), fill=255)
     rd.rectangle((P['gate'][0] - 16, P['gate'][1], P['gate'][0] + 15, H), fill=255)
     dirt = Image.new('RGBA', (W, H))
@@ -527,17 +606,18 @@ def main():
     building('forge', SLATE_ROOF1, 'anvil', 62)
     building('workshop', DARK_ROOF2, 'saw', 62)
     building('library', BLUE_ROOF2, 'book', 4)
-    building('tower', CONE, 'shield', -12)
+    building('tower', CONE, 'star', -12)
     building('stall', STALL)
     building('tavern', RED_ROOF, 'mug', 62)
-    building('house_nw', GREEN_ROOF1)
-    building('house_ne', HOUSE2)
-    building('house_s', HOUSE1)
+    building('lab', GREEN_ROOF1, 'flask', 62)
+    building('post', POST_ROOF2, 'letter', 4)
+    building('barracks', BARRACKS_ROOF2, 'sword', 4)
+    building('board', notice_board())
 
     # plaza
     put(FOUNTAIN, CX - 24, 240)
-    put(BENCH, CX - 88, 222)
-    put(BENCH, CX - 88, 278)
+    put(BENCH, CX - 88, 246)
+    put(BENCH, CX - 88, 282)
     put(STATUE, CX + 52, 262)
     put(CANNON, PLAZA[0] + 2, PLAZA[1] + 2)
     put(CANNON.transpose(Image.FLIP_LEFT_RIGHT), PLAZA[2] - 34, PLAZA[1] + 2)
@@ -557,19 +637,21 @@ def main():
         yard_rects.append((gx, 272, gx + 64, 304))
         yard(fence(72), gx - 4, 262)
     yard(BARRELS, 216, 276)
-    yard(POTS, 236, 288)
+    yard(POTS, 236, 284)
+    yard(SMALL_POT, 252, 296)
     yard(STUMP, 52, 230)
-    yard(PRODUCE, 500, 272)
-    yard(GRAVES, 620, 262)
+    yard(GRAVES, 636, 246)
+    yard(GRAVES, 652, 280)
     yard(ROCKS, 690, 226)
-    yard(pond(112, 56), 624, 344)
-    yard(LOG, 650, 400)
+    yard(SCARECROW, 342, 380)
+    yard(pond(96, 44), 520, 270)
     yard(LOG, 186, 304)
 
     # forest: dense at the edges, sparse elsewhere, never on a road, plot, the plaza or in front of a door
     keep_out = [PLOTS[p] for p in PLOTS] + [PLAZA]
     keep_out += [(x - 80, y - 16, x + 80, y + 72) for x, y in (P[b] for b in
-                 ('castle', 'forge', 'library', 'workshop', 'tavern', 'stall', 'tower', 'plaza_s'))]
+                 ('castle', 'forge', 'library', 'workshop', 'tavern', 'stall', 'tower', 'plaza_s',
+                  'lab', 'post', 'barracks', 'board'))]
     keep_out += [(x, y, x + img.width, y + img.height) for _, img, x, y in props]
     road_px = road.load()
 
@@ -637,7 +719,7 @@ def main():
         return kept[:count]
 
     taken = []  # spots already given to another building, so two buildings never share one
-    spots = {bid: slots(P[bid]) for bid in ('castle', 'forge', 'workshop', 'library', 'tower', 'stall')}
+    spots = {bid: slots(P[bid]) for bid in ('castle', 'forge', 'workshop', 'library', 'tower', 'lab', 'post', 'barracks', 'board')}
     spots['plaza'] = slots(P['plaza_s'])
     bad = [f'edge {a}-{b}' for a, b in EDGES if not walkable(P[a], P[b])]
     for r in yard_rects:
@@ -668,7 +750,7 @@ def main():
         return {'x': p[0], 'y': p[1]}
 
     BUILDINGS = {bid: {'door': pt(P[bid]), 'slots': [pt(s) for s in spots[bid]]}
-                 for bid in ('castle', 'forge', 'workshop', 'library', 'tower', 'stall')}
+                 for bid in ('castle', 'forge', 'workshop', 'library', 'tower', 'lab', 'post', 'barracks', 'board')}
     BUILDINGS['tavern'] = {'door': pt(P['tavern']), 'slots': []}
     BUILDINGS['plaza'] = {'door': pt(P['plaza_s']), 'slots': [pt(s) for s in spots['plaza']]}
     layout = {
