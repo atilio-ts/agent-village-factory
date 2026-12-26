@@ -10,8 +10,12 @@ import {
 import type { AgentState } from '../../types/agent';
 import { worldToViewport, type CanvasBox, type TooltipAnchor } from '../tooltipAnchor';
 import { KING_LOOK, destinationFor, hideAt, lookForAgent, lookKey } from '../data/roles';
-import { charFrame, charTextureKey } from '../themes/village16';
+import { DOVE_SHEET, charFrame, charTextureKey } from '../themes/village16';
+import { dovesToLaunch } from '../doves';
 import { sceneRenderScale } from '../dpr';
+
+const DOVE_FLIGHT_MS = 3200;
+const DOVE_FPS = 8;
 
 /** Set `cam.zoom` to `newZoom` while keeping the world point currently
  * under screen coordinates (sx, sy) pinned to the same screen spot.
@@ -29,6 +33,9 @@ function zoomAroundPointer(cam: Phaser.Cameras.Scene2D.Camera, sx: number, sy: n
 export class VillageScene extends Phaser.Scene {
   private heroes = new Map<string, HeroSprite>();
   private scarecrows: Scarecrow[] = [];
+  /** External call count last seen per agent, and the agents whose dove is still in the air. */
+  private externalCalls = new Map<string, number>();
+  private doves = new Map<string, Phaser.GameObjects.Sprite>();
   private onAgentsUpdated: ((agents: unknown) => void) | null = null;
   private onCameraFollow: ((agentId: unknown) => void) | null = null;
   private onSelectionChanged: ((agentId: unknown) => void) | null = null;
@@ -261,6 +268,9 @@ export class VillageScene extends Phaser.Scene {
       this.heroes.clear();
       for (const scarecrow of this.scarecrows) scarecrow.destroy();
       this.scarecrows = [];
+      for (const dove of this.doves.values()) dove.destroy();
+      this.doves.clear();
+      this.externalCalls.clear();
       this.placedFirstAgents = false;
       this.buildingSlots.clear();
       this.heroBuildingMap.clear();
@@ -297,6 +307,7 @@ export class VillageScene extends Phaser.Scene {
       }
       const busy = this.input.activePointer.isDown
         || this.cameras.main.panEffect.isRunning
+        || this.doves.size > 0
         || [...this.heroes.values()].some((hero) => hero.isBusy);
       if (!busy) this.game.loop.sleep();
     };
@@ -516,6 +527,35 @@ export class VillageScene extends Phaser.Scene {
     for (const buildingId of buildingsToReposition) {
       this.repositionBuilding(buildingId, placeNow, exitDelays);
     }
+
+    // The post office sends every external call, even one the agent already moved on from or that is hidden.
+    for (const id of dovesToLaunch(this.externalCalls, new Set(this.doves.keys()), agents)) this.launchDove(id);
+  }
+
+  /** A dove with a letter leaves the post office and flies off the map; it outlives its agent. */
+  private launchDove(agentId: string): void {
+    if (!this.anims.exists('dove-flap')) {
+      this.anims.create({
+        key: 'dove-flap',
+        frames: this.anims.generateFrameNumbers(DOVE_SHEET.key, { start: 0, end: DOVE_SHEET.frames - 1 }),
+        frameRate: DOVE_FPS,
+        repeat: -1,
+      });
+    }
+    const door = getBuildingDoor('post');
+    const dove = this.add.sprite(door.x, door.y - 40, DOVE_SHEET.key, 0).setDepth(WORLD_HEIGHT + 1).play('dove-flap');
+    this.doves.set(agentId, dove);
+    dove.once(Phaser.GameObjects.Events.DESTROY, () => {
+      if (this.doves.get(agentId) === dove) this.doves.delete(agentId);
+    });
+    this.tweens.add({
+      targets: dove,
+      x: WORLD_WIDTH + DOVE_SHEET.frameWidth,
+      y: door.y - 160,
+      duration: DOVE_FLIGHT_MS,
+      ease: 'Sine.easeIn',
+      onComplete: () => dove.destroy(),
+    });
   }
 
   /** Timers that work while the loop sleeps: Phaser's clock stops with it. */

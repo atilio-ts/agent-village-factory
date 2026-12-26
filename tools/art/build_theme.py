@@ -218,6 +218,32 @@ def scarecrow_sheet():
     return sheet
 
 
+DOVE_PAL = {'k': OUTLINE, 'w': (250, 250, 244, 255), 'W': (205, 205, 215, 255), 'e': (40, 30, 45, 255),
+            'Y': (206, 150, 40, 255), 'q': (150, 140, 130, 255), 'R': (210, 40, 60, 255)}
+# Flying right with a sealed letter in its feet: wings up, level, down, level.
+DOVE = [
+    ['................', '.kk.............', 'kwwk............', 'kwwwk...........', '.kwwwk...kkk....', '..kwwwkkkwwek...',
+     '...kwwwwwwwwkYk.', '..kWwwwwwwwk.k..', '.kWWWWWWwwk.....', '..kkkkkkkk......', '.....kwqk.......', '.....kRwk.......',
+     '......kk........', '................', '................', '................'],
+    ['................', '................', '................', '.........kkk....', '..kkkkkkkwwek...', '.kWwwwwwwwwkYk..',
+     'kWWwwwwwwwwk.k..', '.kkWWWwwwwk.....', '...kkkkkkk......', '.....kwqk.......', '.....kRwk.......', '......kk........',
+     '................', '................', '................', '................'],
+    ['................', '................', '................', '.........kkk....', '....kkkkkwwek...', '..kkwwwwwwwkYk..',
+     '.kWWwwwwwwwk.k..', 'kWWWWWwwwwk.....', 'kWWkkkkkkk......', '.kk..kwqk.......', '.....kRwk.......', '......kk........',
+     '................', '................', '................', '................'],
+    ['................', '................', '.kk.............', 'kwWk............', '.kwWk....kkk....', '..kwwkkkkwwek...',
+     '...kwwwwwwwwkYk.', '..kWwwwwwwwk.k..', '.kWWWWWWwwk.....', '..kkkkkkkk......', '.....kwqk.......', '.....kRwk.......',
+     '......kk........', '................', '................', '................'],
+]
+
+
+def dove_sheet():
+    sheet = Image.new('RGBA', (16 * len(DOVE), 16))
+    for k, rows in enumerate(DOVE):
+        draw_ascii(sheet, k * 16, 0, rows, DOVE_PAL)
+    return sheet
+
+
 def fence(length):
     img = Image.new('RGBA', (length, 12))
     px = img.load()
@@ -640,6 +666,7 @@ def main():
         people.role_sheet(role).save(OUT + f'/chars/{role}.png')
     critter_sheet().save(OUT + '/critters.png')
     scarecrow_sheet().save(OUT + '/scarecrow.png')
+    dove_sheet().save(OUT + '/dove.png')
     aura_sheet().save(OUT + '/aura.png')
     ANVIL.save(OUT + '/anvil.png')
     QUEST.save(OUT + '/quest.png')
