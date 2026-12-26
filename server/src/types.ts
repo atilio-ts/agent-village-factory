@@ -28,7 +28,9 @@ export type AgentActivity =
   | 'idle'       // no activity
   | 'git'        // git commit/push/merge/rebase/cherry-pick inside Bash
   | 'debugging'  // fix after errors
-  | 'reviewing'; // Agent subagent
+  | 'testing'    // test runner inside Bash
+  | 'delegating' // Agent subagent
+  | 'external';  // WebFetch, WebSearch, remote MCP servers
 
 // --- Tool call record ---
 export interface ToolCall {

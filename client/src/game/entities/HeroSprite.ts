@@ -4,7 +4,7 @@ import {
   type AgentActivity, type AgentState, type ContextUsage,
 } from '../../types/agent';
 import { findRoadPath, type Point } from '../data/road-network';
-import { actionFor, isWorker, lookKey, type HeroLook } from '../data/roles';
+import { actionFor, facesAway, isWorker, lookKey, type HeroLook } from '../data/roles';
 import {
   ACTION_COL, AURA, CRITTER_SHEET, DIRECTION_ROW, FRAME_H, WALK_FRAMES,
   charFrame, charTextureKey, critterFrame, type Direction,
@@ -252,8 +252,8 @@ export class HeroSprite {
       this.sprite.setFrame(critterFrame(this.look.critter, 0));
       return;
     }
-    // Thinking villagers face the castle; everyone else faces the viewer.
-    const row = this.isActive && this.currentActivity === 'thinking' ? DIRECTION_ROW.up : DIRECTION_ROW.down;
+    const away = this.isActive && !this.needsPermission && !this.turnEnded && facesAway(this.look, this.currentActivity);
+    const row = away ? DIRECTION_ROW.up : DIRECTION_ROW.down;
     this.sprite.setFrame(charFrame(this.look, row, 0));
   }
 

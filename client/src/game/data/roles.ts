@@ -70,25 +70,14 @@ const PROFESSION_ACTION: Record<Profession, HeroAction | null> = {
   mage: 'guard',
   sage: 'read',
   knight: 'guard',
-  writer: 'scroll',
+  writer: 'read',
   peasant: null,
-};
-
-const ACTIVITY_ACTION: Record<AgentActivity, HeroAction | null> = {
-  reading: 'read',
-  bash: 'hammer',
-  editing: 'saw',
-  git: 'scroll',
-  reviewing: 'guard',
-  debugging: 'guard',
-  thinking: null,
-  idle: null,
 };
 
 const hasOwn = (table: object, key: string): boolean => Object.prototype.hasOwnProperty.call(table, key);
 
 /** Plugin agents come as `plugin:type`; the tables only know the type. */
-const bareType = (type: string): string => type.slice(type.lastIndexOf(':') + 1);
+const bareType = (type: string): string => type.slice(type.lastIndexOf(':') + 1) || type;
 
 const professionFor = (type: string): Profession | undefined => {
   const bare = bareType(type);
@@ -120,6 +109,20 @@ export interface Destination {
 export const isWorker = (look: PersonLook): look is PersonLook & { role: Profession } =>
   look.outfit === 'trim' && look.role !== 'king';
 
+/** The trade practised at each building; a session working there does that trade's action. */
+const BUILDING_TRADE: Partial<Record<BuildingId, Profession>> = {
+  workshop: 'carpenter',
+  forge: 'blacksmith',
+  lab: 'alchemist',
+  library: 'writer',
+  tower: 'mage',
+  barracks: 'knight',
+};
+
+/** Where a working hero stands: workers at their trade, everyone else by the tool in use. */
+const workBuilding = (look: PersonLook, activity: AgentActivity): BuildingId =>
+  isWorker(look) ? PROFESSION_BUILDING[look.role] : getBuildingForActivity(activity);
+
 /** Idle and finished agents rest in the tavern, those that need the user stand in the plaza, the rest go to work. */
 export function destinationFor(
   agent: Pick<AgentState, 'status' | 'currentActivity' | 'permission'>,
@@ -135,8 +138,7 @@ export function destinationFor(
     const follow = parentBuilding !== undefined && parentBuilding !== 'tavern' ? parentBuilding : undefined;
     return { building: follow ?? getBuildingForActivity(agent.currentActivity), inside: false };
   }
-  if (isWorker(look)) return { building: PROFESSION_BUILDING[look.role], inside: false };
-  return { building: getBuildingForActivity(agent.currentActivity), inside: false };
+  return { building: workBuilding(look, agent.currentActivity), inside: false };
 }
 
 export function lookKey(look: HeroLook): string {
@@ -146,7 +148,16 @@ export function lookKey(look: HeroLook): string {
 /** What a hero does in front of its building while it works; null stands still. */
 export function actionFor(look: HeroLook, activity: AgentActivity): HeroAction | null {
   if (look.kind === 'critter') return null;
-  return isWorker(look) ? PROFESSION_ACTION[look.role] : ACTIVITY_ACTION[activity];
+  if (isWorker(look)) return PROFESSION_ACTION[look.role];
+  const trade = BUILDING_TRADE[getBuildingForActivity(activity)];
+  return trade === undefined ? null : PROFESSION_ACTION[trade];
+}
+
+/** At the castle and the notice board a working hero stands with its back to the viewer. */
+export function facesAway(look: HeroLook, activity: AgentActivity): boolean {
+  if (look.kind === 'critter') return false;
+  const building = workBuilding(look, activity);
+  return building === 'castle' || building === 'board';
 }
 
 /** Finished agents stay around this long, enough to watch them walk into the tavern. */

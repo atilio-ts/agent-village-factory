@@ -36,7 +36,9 @@ export type AgentActivity =
   | 'idle'
   | 'git'
   | 'debugging'
-  | 'reviewing';
+  | 'testing'
+  | 'delegating'
+  | 'external';
 
 export interface ToolCall {
   id: string;

@@ -26,7 +26,9 @@ const BUILDING_FOR_ACTIVITY: Record<AgentActivity, BuildingId> = {
   bash: 'forge',
   reading: 'library',
   debugging: 'forge',
-  reviewing: 'board',
+  testing: 'lab',
+  delegating: 'board',
+  external: 'post',
   git: 'library',
   // Status, not activity, sends agents to the tavern; an active session between tools waits at the castle.
   idle: 'castle',

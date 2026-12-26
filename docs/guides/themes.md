@@ -8,8 +8,8 @@ Under `client/public/assets/themes/village16/`:
 
 | File | What it is |
 |---|---|
-| `village.png` | The whole static map in one image: castle, forge, workshop, library, tower, market stall, plaza and tavern, plus forest, pond, fields and filler houses. 48×30 tiles (768×480 px). |
-| `chars/<role>.png` | One sheet per person role: `king`, `carpenter`, `blacksmith`, `scribe`, `guard`, `herald`, `peasant`. |
+| `village.png` | The whole static map in one image: castle, forge, workshop, library, laboratory, post office, mage tower, barracks with its practice scarecrow, notice board, plaza and tavern, plus the market stall, forest, pond, fields and graves as scenery. 48×30 tiles (768×480 px). |
+| `chars/<role>.png` | One sheet per person role: `king`, `carpenter`, `blacksmith`, `alchemist`, `mage`, `sage`, `knight`, `writer`, `peasant`. Professions are told apart by the head: goggles, a pointed hat, a white beard, a plumed helmet, a quill. |
 | `critters.png` | 16×16 critters, one row each in this order: chicken, bird, dog, owl, cat; two frames per row. |
 | `aura.png` | 24×32 glow shown while a skill is active. |
 | `quest.png`, `error.png`, `permission.png` | Markers over a character: waiting for input, recent error, pending permission prompt. |
@@ -25,22 +25,25 @@ Under `client/public/assets/themes/village16/`:
 
 ## Layout
 
-`client/src/game/data/village-layout.json` is written by the same script. It holds the map size, the gate where new characters walk in, the king's spot, each building's door, the free spots in front of each door (the tavern has none, since characters go inside), and the road graph that `road-network.ts` walks. Every door faces a street and every street ends at a building or the gate. Each building has a plot (its footprint, 14×10 tiles for the castle and 5×6 for the rest) kept clear of roads, spots and trees, so larger art fits on the same layout. The two filler houses at the ends of the north street are on the road graph too, so every house can be reached. At build time the script stops with `layout check failed` if a road leg or spot crosses a building, the fountain, the pond or a prop, if a yard prop overlaps a plot, a road or the plaza, if a door is more than 4 px off the door drawn in its sprite, or if a building has fewer than 8 spots. The door is only measured on 80×80 house sprites and the castle gate; the other sprites are assumed centered. Spots on the road are preferred over spots on grass.
+`client/src/game/data/village-layout.json` is written by the same script. It holds the map size, the gate where new characters walk in, the king's spot, each building's door, the free spots in front of each door (the tavern has none, since characters go inside), and the road graph that `road-network.ts` walks. Every door faces a street and every street ends at a building or the gate. Each building has a plot (its footprint, 14×10 tiles for the castle and 5×6 for the rest) kept clear of roads, spots and trees, so larger art fits on the same layout. The market stall is scenery: it stays on the road graph but has no spots. At build time the script stops with `layout check failed` if a road leg or spot crosses a building, the fountain, the pond or a prop, if a yard prop overlaps a plot, a road or the plaza, if a door is more than 4 px off the door drawn in its sprite, or if a building has fewer than 8 spots. The door is only measured on 80×80 house sprites and the castle gate; the other sprites are assumed centered. Spots on the road are preferred over spots on grass.
 
 Buildings by activity (`building-layout.ts`) and by trade (`roles.ts`):
 
 | Building | Sessions doing | Workers |
 |---|---|---|
 | Castle | Thinking, or between tools | Peasant |
-| Library | `Read`, `Grep`, `Glob` | Scribe |
-| Workshop | `Edit`, `Write`, `NotebookEdit` | Carpenter |
-| Forge | `Bash` | Blacksmith |
-| Market stall | `git commit`, `push`, `merge`, `rebase`, `cherry-pick` | Herald |
-| Tower | Launching a subagent | Guard |
+| Notice board | Launching a subagent | |
+| Post office | `WebFetch`, `WebSearch`, remote MCP servers | |
+| Library | `Read`, `Grep`, `Glob`, reads from local MCP servers, `git commit`, `push`, `merge`, `rebase`, `cherry-pick` | Writer |
+| Workshop | `Edit`, `Write`, `NotebookEdit`, writes from local MCP servers | Carpenter |
+| Forge | `Bash`, code run by local MCP servers, fixes after an error | Blacksmith |
+| Laboratory | Test runners in `Bash` | Alchemist |
+| Mage tower | | Mage, sage |
+| Barracks | | Knight |
 | Plaza | Waiting for input | |
 | Tavern | Idle, finished or failed | |
 
-Each building is told apart by its roof color and a sign with an icon, never by text.
+Each building is told apart by its roof color and a sign with an icon (the notice board is its own sign), never by text.
 
 ## Optional character pack
 

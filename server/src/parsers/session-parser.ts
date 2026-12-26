@@ -15,17 +15,55 @@ const TOOL_ACTIVITY_MAP: Record<string, AgentActivity> = {
   Write: 'editing',
   Bash: 'bash',
   NotebookEdit: 'editing',
-  // Dispatching a subagent → tower.
-  Agent: 'reviewing',
+  Agent: 'delegating',
+  WebFetch: 'external',
+  WebSearch: 'external',
 };
+
+/** MCP servers that run on this machine: they stand in for a built-in tool, so they go where that tool goes. */
+const LOCAL_MCP_ACTIVITY: Record<string, AgentActivity> = {
+  'filestash': 'reading',
+  'cachebro': 'reading',
+  'cachebro-sqlite': 'reading',
+  'code-review-graph': 'reading',
+  'graphify': 'reading',
+  'ide': 'reading',
+  'idea': 'reading',
+  'context-mode': 'reading',
+};
+const MCP_EDIT_TOOL = /(?:^|_)(?:write|edit|replace|apply|refactor|create|delete)/;
+const MCP_SHELL_TOOL = /(?:^|_)(?:execute|exec|run)/;
 
 // Match write-oriented git subcommands anywhere in the Bash command (covers
 // `git add … && git commit …`, `cd repo && git push`, heredoc'd commits, etc.).
 // Read-only subcommands like `git status`/`log`/`diff` intentionally stay as 'bash'.
 const GIT_COMMAND_PATTERN = /\bgit\s+(commit|push|merge|rebase|cherry-pick)\b/;
 
+// A test runner at the start of a command, so `echo pytest` or `gradlew build -x test` do not count.
+const COMMAND_START = String.raw`(?:^|[;&|(\n]|\b(?:then|do)\b)\s*` +
+  String.raw`(?:(?:time|env|caffeinate(?:\s+-\w+)*|rtk(?:\s+proxy)?|(?:ba)?sh(?:\s+-\w+)*)\s+['"]?)*` +
+  String.raw`(?:[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|\$\([^)]*\)|\S*)\s+)*` +
+  String.raw`(?:(?:time|caffeinate(?:\s+-\w+)*|rtk(?:\s+proxy)?|(?:ba)?sh(?:\s+-\w+)*)\s+['"]?)*`;
+const TEST_RUNNER = String.raw`(?:` +
+  String.raw`(?:bun|npm|pnpm|yarn|deno|cargo|go|dotnet|swift|mix)(?:\s+-{1,2}[\w-]+(?:[ =](?!test\b)[^\s;&|]+)?)*` +
+  String.raw`(?:\s+workspace\s+\S+)?\s+(?:run\s+)?test(?![\w-])` +
+  String.raw`|(?:\.\/)?(?:gradlew|gradle|mvnw|mvn)\b[^;&|\n]*?(?<!-x)\s(?:[\w-]*:)*(?:test|check|verify)(?![\w-])` +
+  String.raw`|(?:(?:npx|bunx|uv\s+run|poetry\s+run|pnpm(?:\s+exec)?|yarn)\s+)?(?:vitest|jest|pytest|phpunit|rspec|tox|nox|ctest)(?=\s|$)` +
+  String.raw`|python3?\s+-m\s+(?:pytest|unittest)\b|(?:npx\s+)?playwright\s+test\b|just\s+test\b)`;
+const TEST_COMMAND_PATTERN = new RegExp(COMMAND_START + TEST_RUNNER);
+
+function bashActivity(command: string): AgentActivity {
+  if (GIT_COMMAND_PATTERN.test(command)) return 'git';
+  return TEST_COMMAND_PATTERN.test(command) ? 'testing' : 'bash';
+}
+
 export function toolNameToActivity(toolName: string): AgentActivity {
-  return TOOL_ACTIVITY_MAP[toolName] ?? 'thinking';
+  const plugin = parsePluginTool(toolName);
+  if (plugin === null) return TOOL_ACTIVITY_MAP[toolName] ?? 'thinking';
+  if (!Object.prototype.hasOwnProperty.call(LOCAL_MCP_ACTIVITY, plugin.name)) return 'external';
+  const tool = toolName.slice(toolName.lastIndexOf('__') + 2).toLowerCase();
+  if (MCP_EDIT_TOOL.test(tool)) return 'editing';
+  return MCP_SHELL_TOOL.test(tool) ? 'bash' : LOCAL_MCP_ACTIVITY[plugin.name]!;
 }
 
 function asNonNegInt(v: unknown): number {
@@ -466,14 +504,11 @@ function parseMessageLine(userLine: JsonlLine): ParsedEvent | null {
         pluginCalls.push({ name: plugin.name, kind: plugin.kind, toolUseId: tu.id });
       }
 
-      // Determine activity — git detection overrides Bash
-      if (
-        tu.name === 'Bash' &&
-        typeof tu.input['command'] === 'string' &&
-        GIT_COMMAND_PATTERN.test(tu.input['command'])
-      ) {
-        activity = 'git';
-        command = tu.input['command'];
+      // Determine activity — git and test runners override Bash
+      const bash = tu.name === 'Bash' && typeof tu.input['command'] === 'string' ? bashActivity(tu.input['command']) : 'bash';
+      if (bash !== 'bash') {
+        activity = bash;
+        command = tu.input['command'] as string;
       } else {
         const mapped = toolNameToActivity(tu.name);
         // Only override if we haven't already set a more specific activity

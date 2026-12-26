@@ -1096,7 +1096,7 @@ describe('AgentStateManager telemetry (context, skills, plugins, subagent linkag
 
   test('links a subagent result delivered before the child is discovered', () => {
     const mgr = new AgentStateManager();
-    mgr.processEvent(asst({ toolCalls: [{ id: 'toolu_A', name: 'Agent', timestamp: T0, input: { prompt: 'x' } }], activity: 'reviewing', file: undefined }));
+    mgr.processEvent(asst({ toolCalls: [{ id: 'toolu_A', name: 'Agent', timestamp: T0, input: { prompt: 'x' } }], activity: 'delegating', file: undefined }));
     expect(mgr.processEvent(telem({ toolResults: [{ toolUseId: 'toolu_A', chars: 400 }] }))).toBeNull();
 
     const child = mgr.processEvent(
@@ -1109,7 +1109,7 @@ describe('AgentStateManager telemetry (context, skills, plugins, subagent linkag
   test('links a subagent result delivered after the child exists, including task notifications', () => {
     const mgr = new AgentStateManager();
     mgr.processEvent(makeEvent({ sessionId: 'agent-child2' }), { isSubagent: true, parentId: 'sess-1', spawnToolUseId: 'toolu_B' });
-    mgr.processEvent(asst({ toolCalls: [{ id: 'toolu_B', name: 'Agent', timestamp: T0, input: {} }], activity: 'reviewing', file: undefined }));
+    mgr.processEvent(asst({ toolCalls: [{ id: 'toolu_B', name: 'Agent', timestamp: T0, input: {} }], activity: 'delegating', file: undefined }));
     const r = mgr.processEvent(telem({ taskNotification: { toolUseId: 'toolu_B', resultChars: 200 } }))!;
     expect(r.agent.id).toBe('agent-child2');
     expect(r.agent.returnedTokens).toBe(50);
@@ -1179,7 +1179,7 @@ describe('AgentStateManager review fixes', () => {
   test('a background subagent task-notification replaces the launch acknowledgement credit', () => {
     const mgr = new AgentStateManager();
     mgr.processEvent(makeEvent({ sessionId: 'agent-bg' }), { isSubagent: true, parentId: 'sess-1', spawnToolUseId: 'toolu_C' });
-    mgr.processEvent(asst({ toolCalls: [{ id: 'toolu_C', name: 'Agent', timestamp: T0, input: {} }], activity: 'reviewing', file: undefined }));
+    mgr.processEvent(asst({ toolCalls: [{ id: 'toolu_C', name: 'Agent', timestamp: T0, input: {} }], activity: 'delegating', file: undefined }));
     mgr.processEvent(telem({ toolResults: [{ toolUseId: 'toolu_C', chars: 1_088 }] })); // "async_launched" ack
     expect(mgr.getAgent('agent-bg')!.returnedTokens).toBe(272);
     mgr.processEvent(telem({ taskNotification: { toolUseId: 'toolu_C', resultChars: 594 } }));
@@ -1189,7 +1189,7 @@ describe('AgentStateManager review fixes', () => {
   test('a task-notification completes a subagent stuck mid-turn until it is resumed', () => {
     const mgr = new AgentStateManager();
     mgr.processEvent(makeEvent({ sessionId: 'agent-stuck', timestamp: T0, kind: 'tool', isTurnEnd: false }), { isSubagent: true, parentId: 'sess-1', spawnToolUseId: 'toolu_D' });
-    mgr.processEvent(asst({ toolCalls: [{ id: 'toolu_D', name: 'Agent', timestamp: T0, input: {} }], activity: 'reviewing', file: undefined }));
+    mgr.processEvent(asst({ toolCalls: [{ id: 'toolu_D', name: 'Agent', timestamp: T0, input: {} }], activity: 'delegating', file: undefined }));
     expect(mgr.getAgent('agent-stuck')).toMatchObject({ status: 'active', busy: true });
 
     const r = mgr.processEvent(telem({ timestamp: T0 + 1_000, taskNotification: { toolUseId: 'toolu_D', resultChars: 10 } }))!;
@@ -1219,7 +1219,7 @@ describe('AgentStateManager review fixes', () => {
 
   test('a task-notification read before its subagent is discovered still completes it', () => {
     const mgr = new AgentStateManager();
-    mgr.processEvent(asst({ toolCalls: [{ id: 'toolu_E', name: 'Agent', timestamp: T0, input: {} }], activity: 'reviewing', file: undefined }));
+    mgr.processEvent(asst({ toolCalls: [{ id: 'toolu_E', name: 'Agent', timestamp: T0, input: {} }], activity: 'delegating', file: undefined }));
     mgr.processEvent(telem({ toolResults: [{ toolUseId: 'toolu_E', chars: 100 }] })); // launch ack
     mgr.processEvent(telem({ timestamp: T0 + 1_000, taskNotification: { toolUseId: 'toolu_E', resultChars: 10 } }));
 

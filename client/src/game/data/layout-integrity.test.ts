@@ -9,7 +9,9 @@ import layout from './village-layout.json';
 const MIN_SLOT_DX = FRAME_W + 2;
 const MIN_SLOT_DY = FRAME_H - 12;
 
-const ACTIVITIES: AgentActivity[] = ['thinking', 'editing', 'bash', 'reading', 'debugging', 'reviewing', 'git', 'idle'];
+const ACTIVITIES: AgentActivity[] = [
+  'thinking', 'editing', 'bash', 'reading', 'debugging', 'testing', 'delegating', 'external', 'git', 'idle',
+];
 const USED = new Set<string>([
   ...ACTIVITIES.map(getBuildingForActivity),
   ...Object.values(PROFESSION_BUILDING),

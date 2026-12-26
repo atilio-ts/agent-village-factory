@@ -42,8 +42,115 @@ describe('toolNameToActivity', () => {
     expect(toolNameToActivity('SomeUnknownTool')).toBe('thinking');
   });
 
-  test('Agent maps to reviewing', () => {
-    expect(toolNameToActivity('Agent')).toBe('reviewing');
+  test('Agent maps to delegating', () => {
+    expect(toolNameToActivity('Agent')).toBe('delegating');
+  });
+
+  test('web tools and remote MCP servers map to external', () => {
+    expect(toolNameToActivity('WebFetch')).toBe('external');
+    expect(toolNameToActivity('WebSearch')).toBe('external');
+    expect(toolNameToActivity('mcp__atlassian__getJiraIssue')).toBe('external');
+    expect(toolNameToActivity('mcp__plugin_postman_postman__getCollection')).toBe('external');
+    expect(toolNameToActivity('mcp__claude_ai_Claude_Docs__read')).toBe('external');
+  });
+
+  test('local MCP servers map to the tool they stand in for', () => {
+    expect(toolNameToActivity('mcp__filestash__read_file')).toBe('reading');
+    expect(toolNameToActivity('mcp__cachebro__read')).toBe('reading');
+    expect(toolNameToActivity('mcp__cachebro-sqlite__read')).toBe('reading');
+    expect(toolNameToActivity('mcp__code-review-graph__query_graph_tool')).toBe('reading');
+    expect(toolNameToActivity('mcp__graphify__query')).toBe('reading');
+    expect(toolNameToActivity('mcp__ide__getDiagnostics')).toBe('reading');
+    expect(toolNameToActivity('mcp__idea__search')).toBe('reading');
+    expect(toolNameToActivity('mcp__plugin_context-mode_context-mode__ctx_search')).toBe('reading');
+    expect(toolNameToActivity('mcp__plugin_context-mode_context-mode__ctx_execute')).toBe('bash');
+    expect(toolNameToActivity('mcp__plugin_context-mode_context-mode__ctx_execute_file')).toBe('bash');
+    expect(toolNameToActivity('mcp__plugin_context-mode_context-mode__ctx_batch_execute')).toBe('bash');
+  });
+
+  test('local MCP tools that write go to editing, those that run code to bash', () => {
+    expect(toolNameToActivity('mcp__filestash__write_file')).toBe('editing');
+    expect(toolNameToActivity('mcp__filestash__edit_file')).toBe('editing');
+    expect(toolNameToActivity('mcp__code-review-graph__apply_refactor_tool')).toBe('editing');
+    expect(toolNameToActivity('mcp__ide__executeCode')).toBe('bash');
+    expect(toolNameToActivity('mcp__idea__execute_sql_query')).toBe('bash');
+    expect(toolNameToActivity('mcp__filestash__stash_status')).toBe('reading');
+  });
+
+  test('internal tools with no building stay at the castle', () => {
+    for (const tool of ['ToolSearch', 'Skill', 'TaskCreate', 'SendMessage', 'Monitor', 'ScheduleWakeup']) {
+      expect(toolNameToActivity(tool)).toBe('thinking');
+    }
+  });
+});
+
+describe('Bash command activity', () => {
+  const activityOf = (command: string) => parseJsonlLine(JSON.stringify({
+    type: 'assistant',
+    uuid: 'bash',
+    timestamp: '2026-04-15T17:30:00.000Z',
+    sessionId: 'sess-1',
+    message: { role: 'assistant', content: [{ type: 'tool_use', id: 't', name: 'Bash', input: { command } }] },
+  }))!.activity;
+
+  test('test runners are testing', () => {
+    for (const command of [
+      'bun test',
+      'cd server && bun test 2>&1 | tail -3',
+      'pnpm test 2>&1',
+      'npm run test',
+      'yarn test --watch=false',
+      'go test ./...',
+      'cargo test',
+      'dotnet test App.Tests/App.UnitTests.csproj',
+      './gradlew :modules:api:test --tests "*Payments*"',
+      'APP_URL=/tmp/x ./gradlew clean test --rerun-tasks -q',
+      'gradle check',
+      'mvn -q test',
+      './mvnw verify',
+      'npx vitest run',
+      'pnpm exec jest',
+      'pytest -q tests/',
+      'uv run pytest',
+      'python3 -m pytest -x',
+      'npx playwright test',
+      'npm --prefix client test',
+      'npm -w server test',
+      'pnpm -r test',
+      'pnpm --filter client test',
+      'yarn workspace client test',
+      'bun --cwd client test',
+      'for i in 1 2; do pnpm test; done',
+      'caffeinate -i bun test',
+      'just test',
+      'tox -e py312',
+      './gradlew check -x test',
+      'rtk proxy "./gradlew :modules:rpo:test --console=plain"',
+      "bash -lc 'sh gradlew :modules:rpo:test'",
+      'env APP_URL=/tmp/x ./gradlew test',
+      'APP_URL=$(cd ../legacy && pwd) ./gradlew :modules:api:test',
+    ]) expect(activityOf(command), command).toBe('testing');
+  });
+
+  test('commands that only mention tests stay bash', () => {
+    for (const command of [
+      'grep -v test',
+      'find modules/rpo/src/test -name "*.java"',
+      "rg -n foo -g '!**/test/**'",
+      'cat jest.config.js',
+      'ls vitest.config.ts pytest.ini',
+      'bash hooks/test-hooks.sh',
+      './gradlew build -x test',
+      'echo pytest',
+      'grep -r pytest .',
+      'mvn test-compile',
+      'echo "run bun test later"',
+      'java -cp gradle/wrapper/gradle-wrapper.jar org.example.Main',
+    ]) expect(activityOf(command), command).toBe('bash');
+  });
+
+  test('git wins over a test runner in the same command', () => {
+    expect(activityOf('bun test && git commit -m "x"')).toBe('git');
   });
 });
 
@@ -160,7 +267,7 @@ describe('parseJsonlLine', () => {
     expect(parseJsonlLine(line)!.activity).toBe('bash');
   });
 
-  test('Agent tool_use maps to reviewing activity', () => {
+  test('Agent tool_use maps to delegating activity', () => {
     const line = JSON.stringify({
       type: 'assistant',
       uuid: 'agent-tool',
@@ -173,7 +280,7 @@ describe('parseJsonlLine', () => {
         ],
       },
     });
-    expect(parseJsonlLine(line)!.activity).toBe('reviewing');
+    expect(parseJsonlLine(line)!.activity).toBe('delegating');
   });
 
   test('parses user-role string prompt as a task event', () => {

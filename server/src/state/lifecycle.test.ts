@@ -140,7 +140,7 @@ describe('subagent lifecycle', () => {
   const meta = { isSubagent: true, parentId: 'sess-1', spawnToolUseId: 'toolu_F' };
   const launch = (mgr: AgentStateManager) => {
     mgr.processEvent(ev());
-    mgr.processEvent(ev({ toolCalls: [{ id: 'toolu_F', name: 'Agent', timestamp: Date.now(), input: {} }], activity: 'reviewing', file: undefined }));
+    mgr.processEvent(ev({ toolCalls: [{ id: 'toolu_F', name: 'Agent', timestamp: Date.now(), input: {} }], activity: 'delegating', file: undefined }));
   };
   const result = (extra: Record<string, unknown>) =>
     ev({ kind: 'telemetry', toolCalls: [], timestamp: Date.now(), toolResults: [{ toolUseId: 'toolu_F', chars: 100, ...extra }] });

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { DONE_HIDE_THRESHOLD_MS, KING_LOOK, PROFESSION_BUILDING, actionFor, destinationFor, hideAt, lookForAgent } from './roles';
+import type { AgentActivity } from '../../types/agent';
+import { DONE_HIDE_THRESHOLD_MS, KING_LOOK, PROFESSION_BUILDING, actionFor, destinationFor, facesAway, hideAt, lookForAgent } from './roles';
 
 const session = { id: 's1', isSubagent: false, heroColor: 'teal' as const };
 const agentSession = (agentSetting: string) => ({ ...session, agentSetting });
@@ -60,6 +61,7 @@ describe('lookForAgent', () => {
     expect(lookForAgent(sub('caveman:cavecrew-builder'))).toMatchObject({ kind: 'person', role: 'carpenter' });
     expect(lookForAgent(sub('caveman:cavecrew-investigator'))).toEqual({ kind: 'critter', critter: 'bird' });
     expect(lookForAgent(sub('acme:unknown-agent'))).toMatchObject({ kind: 'person', role: 'peasant' });
+    expect(lookForAgent(sub('acme:'))).toMatchObject({ kind: 'person', role: 'peasant' });
   });
 
   test('a depth-1 subagent with an unknown custom role is a peasant', () => {
@@ -85,13 +87,13 @@ describe('lookForAgent', () => {
 
 describe('destinationFor', () => {
   const villager = lookForAgent(session);
-  const smithSession = lookForAgent(agentSession('tester'));
-  const smith = lookForAgent(sub('tester'));
+  const alchemistSession = lookForAgent(agentSession('tester'));
+  const alchemist = lookForAgent(sub('tester'));
   const bird = lookForAgent(sub('Explore'));
 
   test('idle and finished agents go into the tavern', () => {
     for (const status of ['idle', 'completed'] as const) {
-      expect(destinationFor({ status, currentActivity: 'bash' }, smith, undefined)).toEqual({ building: 'tavern', inside: true });
+      expect(destinationFor({ status, currentActivity: 'bash' }, alchemist, undefined)).toEqual({ building: 'tavern', inside: true });
     }
   });
 
@@ -107,9 +109,9 @@ describe('destinationFor', () => {
   test('working agents go to their tool, trade or parent', () => {
     expect(destinationFor({ status: 'active', currentActivity: 'reading' }, villager, undefined).building).toBe('library');
     expect(destinationFor({ status: 'active', currentActivity: 'idle' }, villager, undefined).building).toBe('castle');
-    expect(destinationFor({ status: 'active', currentActivity: 'reading' }, smithSession, undefined).building).toBe('library');
-    expect(destinationFor({ status: 'active', currentActivity: 'thinking' }, smithSession, undefined).building).toBe('castle');
-    expect(destinationFor({ status: 'active', currentActivity: 'reading' }, smith, undefined).building).toBe('lab');
+    expect(destinationFor({ status: 'active', currentActivity: 'reading' }, alchemistSession, undefined).building).toBe('library');
+    expect(destinationFor({ status: 'active', currentActivity: 'thinking' }, alchemistSession, undefined).building).toBe('castle');
+    expect(destinationFor({ status: 'active', currentActivity: 'reading' }, alchemist, undefined).building).toBe('lab');
     expect(destinationFor({ status: 'active', currentActivity: 'reading' }, bird, 'workshop').building).toBe('workshop');
     expect(destinationFor({ status: 'active', currentActivity: 'reading' }, bird, undefined).building).toBe('library');
   });
@@ -126,10 +128,13 @@ describe('destinationFor', () => {
     expect(destinationFor({ status: 'active', currentActivity: 'git' }, KING_LOOK, undefined).building).toBe('library');
   });
 
-  test('git goes to the library, fixes after errors to the forge, launching a subagent to the board', () => {
-    expect(destinationFor({ status: 'active', currentActivity: 'git' }, villager, undefined).building).toBe('library');
-    expect(destinationFor({ status: 'active', currentActivity: 'debugging' }, villager, undefined).building).toBe('forge');
-    expect(destinationFor({ status: 'active', currentActivity: 'reviewing' }, villager, undefined).building).toBe('board');
+  test('each activity has its building', () => {
+    const at = (currentActivity: AgentActivity) => destinationFor({ status: 'active', currentActivity }, villager, undefined).building;
+    expect(at('git')).toBe('library');
+    expect(at('debugging')).toBe('forge');
+    expect(at('testing')).toBe('lab');
+    expect(at('delegating')).toBe('board');
+    expect(at('external')).toBe('post');
   });
 
   test('each profession works at the building of its trade', () => {
@@ -141,12 +146,48 @@ describe('destinationFor', () => {
 });
 
 describe('actionFor', () => {
-  test('sessions act by activity, workers by profession', () => {
-    expect(actionFor(lookForAgent(session), 'reading')).toBe('read');
-    expect(actionFor(lookForAgent(session), 'thinking')).toBeNull();
-    expect(actionFor(lookForAgent(agentSession('tester')), 'reading')).toBe('read');
+  test('sessions do the trade of the building they work at, workers their own trade', () => {
+    expect(actionFor(lookForAgent(agentSession('tester')), 'editing')).toBe('saw');
     expect(actionFor(lookForAgent(sub('build-fixer')), 'reading')).toBe('hammer');
     expect(actionFor(lookForAgent(sub('Explore')), 'reading')).toBeNull();
+  });
+
+  test('each activity takes the action of its building trade', () => {
+    const villager = lookForAgent(session);
+    expect(actionFor(villager, 'editing')).toBe('saw');
+    expect(actionFor(villager, 'bash')).toBe('hammer');
+    expect(actionFor(villager, 'debugging')).toBe('hammer');
+    expect(actionFor(villager, 'testing')).toBe('read');
+    expect(actionFor(villager, 'reading')).toBe('read');
+    expect(actionFor(villager, 'git')).toBe('read');
+  });
+
+  test('at the castle, the board and the post office a session stands still', () => {
+    for (const activity of ['thinking', 'idle', 'delegating', 'external'] as const) {
+      expect(actionFor(lookForAgent(session), activity), activity).toBeNull();
+    }
+  });
+});
+
+describe('facesAway', () => {
+  test('a session at the castle or the board turns its back to the viewer', () => {
+    expect(facesAway(lookForAgent(session), 'thinking')).toBe(true);
+    expect(facesAway(lookForAgent(session), 'idle')).toBe(true);
+    expect(facesAway(lookForAgent(session), 'delegating')).toBe(true);
+  });
+
+  test('anywhere else, and for workers and critters, it faces the viewer', () => {
+    expect(facesAway(lookForAgent(session), 'external')).toBe(false);
+    expect(facesAway(lookForAgent(session), 'reading')).toBe(false);
+    expect(facesAway(lookForAgent(sub('build-fixer')), 'thinking')).toBe(false);
+  });
+
+  test('a critter never turns its back, even at the castle or the board', () => {
+    for (const activity of ['thinking', 'delegating'] as const) expect(facesAway(lookForAgent(sub('Explore')), activity)).toBe(false);
+  });
+
+  test('a peasant worker stays at the castle with its back turned', () => {
+    expect(facesAway(lookForAgent(sub('my-custom-agent')), 'bash')).toBe(true);
   });
 });
 
