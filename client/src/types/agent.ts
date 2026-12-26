@@ -110,6 +110,8 @@ export interface AgentState {
   filesModified: string[];
   lastEvent: number;
   lastMessage?: string;
+  /** External calls so far (web, remote MCP); the client sends one dove per new call. */
+  externalCalls?: number;
   lastErrorAt?: number;
   /** medium: shown on the map, clears on the next successful tool result; severe: also alerts, clears on the next prompt. */
   errorLevel?: 'medium' | 'severe';

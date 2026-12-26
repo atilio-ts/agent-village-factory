@@ -1,6 +1,6 @@
 import type { AgentSource, AgentState, ContextUsage, ErrorLevel, HeroColor, PluginUsage, SkillUsage } from '../types';
 import { HERO_COLORS, estimateTokens } from '../types';
-import { USER_INPUT_TOOLS, type ParsedEvent } from '../parsers/session-parser';
+import { USER_INPUT_TOOLS, toolNameToActivity, type ParsedEvent } from '../parsers/session-parser';
 import { resolveContextWindow } from './context-window';
 
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'NotebookEdit']);
@@ -17,6 +17,10 @@ const PENDING_HINTS_CAP = 200;
 /** A compaction episode (markers + the zero/drop samples around it) is over once a real sample lands, or after this long. */
 const COMPACTION_EPISODE_MAX_MS = 10 * 60_000;
 const REPEATED_TOOL_ERRORS = 3;
+
+function countExternal(event: ParsedEvent): number {
+  return event.toolCalls.filter((tc) => toolNameToActivity(tc.name) === 'external').length;
+}
 
 function isUsableTime(ts: number): boolean {
   return Number.isFinite(ts) && ts > 0;
@@ -722,6 +726,7 @@ export class AgentStateManager {
       cost: 0,
       sessionStart: event.timestamp,
       toolCalls: [...event.toolCalls],
+      externalCalls: countExternal(event),
       errors: [],
       filesModified: this.extractModifiedFiles(event),
       lastEvent: event.timestamp,
@@ -1165,6 +1170,7 @@ export class AgentStateManager {
       agent.lastMessage = event.lastMessage;
     }
     agent.toolCalls.push(...event.toolCalls);
+    agent.externalCalls = (agent.externalCalls ?? 0) + countExternal(event);
     if (isRealModelId(event.model)) {
       agent.model = event.model;
     }

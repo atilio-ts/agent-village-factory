@@ -347,6 +347,36 @@ describe('AgentStateManager', () => {
     expect(result!.agent.currentFile).toBe('/bar.ts');
   });
 
+  test('counts every external call, one by one, from the first event on', () => {
+    const call = (id: string, name: string) => ({ id, name, timestamp: Date.now(), input: {} });
+    const mgr = new AgentStateManager();
+    mgr.processEvent(makeEvent({ activity: 'external', toolCalls: [call('a', 'WebFetch')] }));
+    expect(mgr.getAgent('sess-1')!.externalCalls).toBe(1);
+
+    mgr.processEvent(makeEvent({ toolCalls: [call('b', 'Read')] }));
+    expect(mgr.getAgent('sess-1')!.externalCalls).toBe(1);
+
+    mgr.processEvent(makeEvent({
+      activity: 'external',
+      toolCalls: [call('c', 'WebSearch'), call('d', 'mcp__atlassian__getJiraIssue'), call('e', 'Bash')],
+    }));
+    expect(mgr.getAgent('sess-1')!.externalCalls).toBe(3);
+  });
+
+  test('a first event with several external calls counts them all', () => {
+    const call = (id: string, name: string) => ({ id, name, timestamp: Date.now(), input: {} });
+    const mgr = new AgentStateManager();
+    mgr.processEvent(makeEvent({ activity: 'external', toolCalls: [call('a', 'WebFetch'), call('b', 'WebSearch')] }));
+    expect(mgr.getAgent('sess-1')!.externalCalls).toBe(2);
+  });
+
+  test('tools of local MCP servers are not external', () => {
+    const call = (id: string, name: string) => ({ id, name, timestamp: Date.now(), input: {} });
+    const mgr = new AgentStateManager();
+    mgr.processEvent(makeEvent({ toolCalls: [call('a', 'mcp__filestash__read_file'), call('b', 'mcp__code-review-graph__query_graph_tool')] }));
+    expect(mgr.getAgent('sess-1')!.externalCalls).toBe(0);
+  });
+
   test('subagent sessionId with descriptor extracts descriptor as name', () => {
     const mgr = new AgentStateManager();
     const result = mgr.processEvent(makeEvent({

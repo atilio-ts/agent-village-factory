@@ -109,6 +109,8 @@ export interface AgentState {
   lastEvent: number;      // timestamp ms
   completedAt?: number;   // timestamp ms of the transition into completed; absent while not completed
   lastMessage?: string;   // last text output from agent
+  /** External calls so far (web, remote MCP); the client sends one dove per new call. */
+  externalCalls?: number;
   lastErrorAt?: number;   // timestamp ms of the last error worth showing (see errorLevel)
   errorLevel?: ErrorLevel; // medium clears on the next successful tool result, both on the next prompt
   busy?: boolean;         // true when agent is mid-turn (user prompt or tool_use without isTurnEnd)
