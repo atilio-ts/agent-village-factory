@@ -28,12 +28,13 @@ Under `client/public/assets/themes/village16/`:
 |---|---|---|---|---|
 | hammer | 0, 4–7 | 4 | front | blacksmith (raise, swing, strike with sparks, bounce), sessions at the forge |
 | saw | 0, 8–11 | 4 | front | carpenter (plank on a sawhorse), sessions at the workshop |
-| stir | 0, 12–15 | 4 | front | alchemist (cauldron), sessions at the laboratory |
+| stir | 0, 12–15 | 4 | front | alchemist (the paddle loops through a bubbling cauldron), sessions at the laboratory |
 | cast | 1, 4–7 | 4 | front | mage (staff and flash), sessions at the mage tower |
 | gaze | 1, 8–11 | 4 | front | sage (crystal ball) |
-| write | 2, 4–6 | 3 | front | writer (quill on a lectern), sessions at the library |
-| pin | 2, 7–10 | 4 | back | sessions at the notice board (reads it, reaches up to touch a notice) |
+| write | 2, 4–7 | 4 | front | writer (dips the quill, then writes two lines on a lectern), sessions at the library |
+| pin | 2, 8–11 | 4 | back | sessions at the notice board (reads it, reaches up to touch a notice) |
 | slash-right, slash-left | 3, 4–7 and 8–11 | 4 | side | knight at a scarecrow (knight sheet only) |
+| king idle | 3, 12–15 | 4 | front | the king with his scepter: breathes, the gem glints (king sheet only, `KING_IDLE`, 2 fps) |
 
 - The frame math lives in `client/src/game/themes/village16.ts` (`charFrame`, `critterFrame`, `ACTION_STRIP`); `STRIPS` in `people.py` must match `ACTION_STRIP`.
 

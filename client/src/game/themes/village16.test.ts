@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { HERO_COLORS } from '../../types/agent';
 import type { HeroAction } from '../data/roles';
-import { ACTION_STRIP, ROWS_PER_COLOR, SHEET_COLS, WALK_FRAMES, charFrame, critterFrame } from './village16';
+import { ACTION_STRIP, KING_IDLE, ROWS_PER_COLOR, SHEET_COLS, WALK_FRAMES, charFrame, critterFrame } from './village16';
 import { avatarCrop } from '../../components/HeroAvatar';
 import type { AgentState, HeroColor } from '../../types/agent';
 
@@ -29,7 +29,7 @@ describe('charFrame', () => {
 describe('ACTION_STRIP', () => {
   test('every strip sits beside the walk, inside one color block, and no two share a cell', () => {
     const used = new Set<string>();
-    for (const [action, { row, col, frames }] of Object.entries(ACTION_STRIP)) {
+    for (const [action, { row, col, frames }] of Object.entries({ ...ACTION_STRIP, 'king-idle': KING_IDLE })) {
       expect(row, action).toBeGreaterThanOrEqual(0);
       expect(row, action).toBeLessThan(ROWS_PER_COLOR);
       expect(col, action).toBeGreaterThanOrEqual(WALK_FRAMES);
@@ -53,6 +53,13 @@ describe('art script tables', () => {
       .map(([, name, row, col, frames]) => [name, { row: Number(row), col: Number(col), frames: Number(frames) }]));
     const client = Object.fromEntries(Object.entries(ACTION_STRIP).map(([name, { row, col, frames }]) => [name, { row, col, frames }]));
     expect(strips).toEqual(client);
+  });
+
+  test('people.py draws the king idle in the cells KING_IDLE plays', () => {
+    const [, row, col, frames] = /KING_IDLE = \((\d+), (\d+), (\d+)\)/.exec(script) ?? [];
+    expect({ row: Number(row), col: Number(col), frames: Number(frames) })
+      .toEqual({ row: KING_IDLE.row, col: KING_IDLE.col, frames: KING_IDLE.frames });
+    expect(KING_IDLE.fps).toBeGreaterThan(0);
   });
 
   test('people.py paints the color blocks in the client color order', () => {

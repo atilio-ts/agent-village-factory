@@ -29,11 +29,13 @@ export const ACTION_STRIP: Record<ActionAnim, ActionStrip> = {
   stir: { row: 0, col: 12, frames: 4, fps: 6, dir: 'down' },
   cast: { row: 1, col: 4, frames: 4, fps: 4, dir: 'down' },
   gaze: { row: 1, col: 8, frames: 4, fps: 4, dir: 'down' },
-  write: { row: 2, col: 4, frames: 3, fps: 4, dir: 'down' },
-  pin: { row: 2, col: 7, frames: 4, fps: 3, dir: 'up' },
+  write: { row: 2, col: 4, frames: 4, fps: 4, dir: 'down' },
+  pin: { row: 2, col: 8, frames: 4, fps: 3, dir: 'up' },
   'slash-right': { row: 3, col: 4, frames: 4, fps: 6, dir: 'right' },
   'slash-left': { row: 3, col: 8, frames: 4, fps: 6, dir: 'left' },
 };
+/** The king's idle with his scepter, only in the king sheet (people.py KING_IDLE); it freezes while the loop sleeps. */
+export const KING_IDLE = { row: 3, col: 12, frames: 4, fps: 2 } as const;
 
 export const charTextureKey = (role: PersonRole): string => `char-${role}`;
 export const charSheetPath = (role: PersonRole): string => `${BASE}/chars/${role}.png`;

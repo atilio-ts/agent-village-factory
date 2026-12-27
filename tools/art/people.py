@@ -459,22 +459,42 @@ def deco(img, layers, pal=PAL):
     return img
 
 
-CAULDRON = ['..kkkkkkkkkk..', '.kiIIIIIIIIik.', 'kiIvVvvvvvVvIk', 'kiIIvvvvvvvIIk', 'kjiiiiiiiiiijk', 'kjIiIIIIIIIIjk',
-            '.kjiIIIIIIIjk.', '..kjjjjjjjjk..']
+CAULDRON = ['.kkkkkkkkkkkk.', 'kiIIIIIIIIIIik', 'kIvvvvvvvvvvIk', 'kjiiiiiiiiiijk', 'kjIiIIIIIIIIjk', '.kjiIIIIIIIjk.',
+            '..kjjjjjjjjk..']
+RIM = 22
 FIRE = [['...f.F..F.f...', '..fFfFffFfFf..'], ['....F.f.f.F...', '..FfFffFfFfF..'],
         ['...F.f..f.F...', '..fFfFfFffFf..'], ['....f.F.F.f...', '..FfFfFfFfFf..']]
-PADDLE = [(8, 15, ['....kk', '...kllk', '..klLk', '.klLk.', 'klLk..', 'kLk...']),
-          (9, 15, ['...kk', '..kllk', '..klLk', '.klLk', '.klLk', '.kLk.']),
-          (11, 15, ['.kk', 'kllk', 'klLk', 'klLk', 'klLk', 'kLk.']),
-          (9, 15, ['...kk', '..kllk', '..klLk', '.klLk', '.klLk', '.kLk.'])]
-BUBBLES = [[(4, 20, ['.v.', 'vVv', '.v.']), (8, 18, ['V'])], [(7, 19, ['.v.', 'vVv', '.v.']), (4, 16, ['V'])],
-           [(5, 18, ['v.v', '.V.']), (9, 21, ['vV'])], [(3, 19, ['.v.', 'vVv', '.v.']), (6, 15, ['V'])]]
+# hand on the handle, paddle tip in the pot, and whether the paddle crosses the front rim: a loop seen from the front
+STIR = [((7, 19), (5, 25), False), ((11, 18), (10, 24), False), ((12, 20), (11, 26), True), ((10, 21), (7, 26), True)]
+SURFACE = [[(4, 24), (5, 24)], [(9, 24), (10, 24)], [(11, 24), (12, 24)], [(6, 24), (7, 24)]]
+BUBBLES = [[(3, 22, ['.V.', 'VvV', '.V.'])], [(10, 20, ['V'])], [(6, 21, ['.V.', 'VvV', '.V.']), (11, 19, ['v'])],
+           [(9, 21, ['V'])]]
 
 
 def stir(role, outfit, color):
-    """Stir a bubbling cauldron over the fire."""
-    body = build(role, 0, 0, outfit, color)
-    return [deco(body, [PADDLE[k], (1, 21, CAULDRON)] + BUBBLES[k] + [(1, 29, FIRE[k])]) for k in range(4)]
+    """Stir a bubbling cauldron over the fire; the paddle draws a loop and passes in front of the rim."""
+    out = []
+    for k, (hand, tip, front) in enumerate(STIR):
+        img, sleeve = free_hand(role, outfit, color, 0)
+        paddle = {}
+        line(paddle, hand, tip, WOOD[1])
+        line(paddle, (hand[0], hand[1] - 2), hand, WOOD[1])
+        if not front:
+            stamp(img, paddle)
+        pot = Image.new('RGBA', img.size)
+        paint(pot, 1, RIM, CAULDRON, PAL)
+        for xy in SURFACE[k]:
+            pot.putpixel(xy, rgb(PAL['V']))
+        paint(pot, 1, RIM + len(CAULDRON), FIRE[k], PAL)
+        img.alpha_composite(pot)
+        if front:
+            stamp(img, {xy: c for xy, c in paddle.items() if xy[1] > RIM}, outline=False)
+            stamp(img, {xy: c for xy, c in paddle.items() if xy[1] <= RIM})
+        hold = {}
+        arm(hold, (12, 19), hand, sleeve)
+        stamp(img, hold)
+        out.append(deco(img, BUBBLES[k]))
+    return out
 
 
 def staff(x, top, bottom):
@@ -528,17 +548,33 @@ def slash(role, outfit, color, side):
     return out
 
 
-LECTERN = ['.kkkkkkkkkkkk.', 'kwwwwwwkwwwwwk', 'kwqqqwwkwqqwWk', 'kwwwwwwkwwwwWk', 'kLLLLLLLLLLLLk', '.kkkkkkkkkkkk.',
-           '.....kldk.....', '.....kldk.....', '....kkldkk....', '...kLLLLLLk...', '...kkkkkkkk...']
+LECTERN = ['.kkkkkkkkkkkk.', 'kwwwwwwkwwwwwk', 'kwwwwwwkwwwwWk', 'kwwwwwwkwwwwWk', 'kLLLLLLLLLLLLk', '.kkkkkkkkkkkk.',
+           '.....kldk.....', '.....kldk.....', '...kkLLLLkk...']
+QUILL = ['...kk', '..kwk', '.kwWk', '.kWk.', 'kk...']
+INK = (34, 30, 52)
+# hand, letters written so far and a 1 px nod: dip the quill, then write two lines
+LECTERN_Y = 22
+LINE_1, LINE_2 = LECTERN_Y + 1, LECTERN_Y + 3
+WRITE = [((12, 19), 0, 0), ((5, LINE_1), 2, 1), ((9, LINE_1), 5, 1), ((6, LINE_2), 9, 1)]
+TEXT = [(3, LINE_1), (4, LINE_1), (5, LINE_1), (6, LINE_1), (9, LINE_1), (10, LINE_1), (3, LINE_2), (4, LINE_2), (5, LINE_2)]
 
 
 def write(role, outfit, color):
-    """Write with a quill on a lectern; the line grows."""
-    body = build(role, 0, 0, outfit, color)
+    """Dip the quill in the inkwell, then write on the lectern while the lines grow."""
     out = []
-    for x, line in ((7, []), (9, [(3, 23, ['qq'])]), (11, [(3, 23, ['qqqq'])])):
-        quill = (x - 3, 18, ['...kk', '..kwk', '.kwWk', 'kssk.', 'qk...'])
-        out.append(deco(body, [(1, 20, LECTERN), (11, 17, ['.kk', 'kjk', 'kkk'])] + line + [quill]))
+    for hand, n, nod in WRITE:
+        body, sleeve = free_hand(role, outfit, color, 0)
+        img = Image.new('RGBA', body.size)
+        img.alpha_composite(body, (0, nod))
+        paint(img, 1, LECTERN_Y, LECTERN, PAL)
+        for xy in TEXT[:n]:
+            img.putpixel(xy, rgb(INK))
+        hold = {}
+        arm(hold, (12, 19 + nod), hand, sleeve)
+        stamp(img, hold)
+        paint(img, 12, LECTERN_Y - 1, ['kkk', 'kjk'], PAL)
+        paint(img, hand[0] - 1, hand[1] - 5, QUILL, PAL)
+        out.append(img)
     return out
 
 
@@ -658,13 +694,45 @@ def pin(role, outfit, color):
 STRIPS = {
     'hammer': (0, 4, 4), 'saw': (0, 8, 4), 'stir': (0, 12, 4),
     'cast': (1, 4, 4), 'gaze': (1, 8, 4),
-    'write': (2, 4, 3), 'pin': (2, 7, 4),
+    'write': (2, 4, 4), 'pin': (2, 8, 4),
     'slash-right': (3, 4, 4), 'slash-left': (3, 8, 4),
 }
 ACTIONS = {
     'hammer': hammer, 'saw': saw, 'stir': stir, 'cast': cast, 'gaze': gaze, 'write': write, 'pin': pin,
     'slash-right': lambda r, o, c: slash(r, o, c, 'right'), 'slash-left': lambda r, o, c: slash(r, o, c, 'left'),
 }
+SCEPTER = {'y': GOLD[0], 'R': RED[0]}
+GLINT = (255, 250, 220, 255)
+
+
+def king_idle():
+    """Scepter in hand: rest, breathe in (upper body 1 px up), rest, the gem glints; any frame works as a still."""
+    base, _ = free_hand('king', 'trim', 'purple', 0)
+    out = []
+    for k in range(4):
+        img = base.copy()
+        lift = 1 if k == 1 else 0
+        if lift:
+            img.paste((0, 0, 0, 0), (0, 0, 16, 21))
+            img.alpha_composite(base, (0, 0), (0, 1, 16, 22))
+        rod = {}
+        line(rod, (13, 11 - lift), (13, 24), GOLD[1])
+        for y, row in enumerate(['.y.', 'yRy', '.y.']):
+            for x, ch in enumerate(row):
+                if ch in SCEPTER:
+                    rod[12 + x, 8 - lift + y] = SCEPTER[ch]
+        rod[13, 20 - lift] = SKIN_L
+        rod[12, 20 - lift] = SKIN_D
+        stamp(img, rod)
+        if k == 3:
+            img.putpixel((13, 8), GLINT)
+            img.putpixel((14, 7), GLINT)
+        out.append(img)
+    return out
+
+
+# The king's idle sits in cells no action uses. Must match KING_IDLE in village16.ts.
+KING_IDLE = (3, 12, 4)
 # Only knights train at the barracks; the other sheets leave those cells empty.
 ONLY_FOR = {'slash-right': 'knight', 'slash-left': 'knight'}
 COLS = 16
@@ -687,4 +755,10 @@ def role_sheet(role):
             assert len(frames) == count, action
             for k, f in enumerate(frames):
                 out.alpha_composite(f, ((col + k) * 16, oy + row * 32))
+    if role == 'king':
+        row, col, count = KING_IDLE
+        frames = king_idle()
+        assert len(frames) == count
+        for k, f in enumerate(frames):
+            out.alpha_composite(f, ((col + k) * 16, row * 32))
     return out
