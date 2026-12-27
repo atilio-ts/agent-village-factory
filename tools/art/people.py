@@ -169,21 +169,21 @@ def robe(img, m, ramp, hem):
             px[x, bottom + 1] = K
 
 
-# Knight plate: cool steel, an open helm with grill bars and the face showing, a plume in the cloth color.
+# Knight plate: cool steel, a helm with grill bars and a closed visor with an eye slit, a plume in the cloth color.
 PLATE = [(204, 206, 214), (156, 158, 170), (112, 114, 128), (70, 72, 86)]
-FACE = [(226, 206, 170), (196, 174, 138), (52, 44, 40)]
 HELM = {
     'front': ['..kkk..........', '.kPPk..........', 'kPPpk..........', 'kPpkkkkkkkkkkk.', 'kpkMdmMdmMdmMk.',
-              '.kkMdmMdmMdmMk.', '.kmmmmmmmmmmnk.', '.kMkkkkkkkkMnk.', '.kMkfffffffkMk.', '.kMkfefffefkMk.',
-              '.kMkfefffefkMk.', '.kMkFfffffFkMk.', '.kMMkkkkkkkMnk.', '..knnMMMMMnnk..', '...kkkkkkkkk...'],
+              '.kkMdmMdmMdmMk.', '.kmmmmmmmmmmnk.', '.kMmmmmMmmmmnk.', '.kMkkkkkkkkkMk.', '.kMddddMddddMk.',
+              '.kMmmmmMmmmmnk.', '.kMmnmnMnmnmnk.', '.kMMmmmMmmmMnk.', '..knnMMMMMnnk..', '...kkkkkkkkk...'],
     'side': ['.kkk.........', 'kPPk.........', 'kPPpk........', 'kPpkkkkkkkkk.', 'kpkdmMdmMdmk.', '.kkdmMdmMdmk.',
-             '.kmmmmmmmmMnk', '.kMMMMMkkkkkk', '.kMMMMMkffffk', '.kMMMMMkffefk', '.kMMMMMkffefk', '.kMMMMMkFfffk',
-             '.kMMMMMMkkkkk', '..knnMMMMMnk.', '...kkkkkkkk..'],
+             '.kmmmmmmmmMnk', '.kMMMMMmmmmmk', '.kMMMMMkkkkkk', '.kMMMMMddddMk', '.kMMMMMmmmmnk', '.kMMMMMmnmnk.',
+             '.kMMMMMMmmnk.', '..knnMMMMMnk.', '...kkkkkkkk..'],
     'back': ['..kkk..........', '.kPPk..........', 'kPPpk..........', 'kPpkkkkkkkkkkk.', 'kpkMdmMdmMdmMk.',
              '.kkMdmMdmMdmMk.', '.kmmmmmmmmmmnk.', '.kMMMMMdMMMMnk.', '.kMMMMMdMMMMnk.', '.kMMMMMdMMMMnk.',
              '.kMMMMMdMMMMnk.', '.kMMMMMdMMMMnk.', '.kMMMMMdMMMMnk.', '..knnnnnnnnnk..', '...kkkkkkkkk...'],
 }
 PAULDRON = ['kkkk', 'kmMk', 'kMnk', '.kk.']
+SHIELD = ['kkkkkkkk', 'kMPPPPMk', 'kMPyyPMk', 'kMyyyyMk', 'kMPyyPMk', '.kMPPMk.', '..kMMk..', '...kk...']
 
 
 def helmet(img, m, view, main):
@@ -195,13 +195,12 @@ def helmet(img, m, view, main):
     art = HELM['side' if view in ('right', 'left') else view]
     if view == 'left':
         art = [r[::-1] for r in art]
-    pal = {'k': K, 'm': PLATE[0], 'M': PLATE[1], 'n': PLATE[2], 'd': PLATE[3], 'P': main[0], 'p': main[2],
-           'f': FACE[0], 'F': FACE[1], 'e': FACE[2]}
+    pal = {'k': K, 'm': PLATE[0], 'M': PLATE[1], 'n': PLATE[2], 'd': PLATE[3], 'P': main[0], 'p': main[2]}
     paint(img, x0 - 1 + {'right': 1, 'left': -1}.get(view, 0), y0 - 3, art, pal)
 
 
 def armor(img, m, view, main, trim):
-    """Plate shaded light to dark across the body, a belt and tabard stripe in the cloth color, pauldrons."""
+    """Plate shaded light to dark, a belt and tabard stripe in the cloth color, pauldrons, a shield on the back."""
     px = img.load()
     xs = [x for (x, y), c in m.items() if c in '123pPwWo' and y >= 17]
     mid = (min(xs) + max(xs)) / 2
@@ -240,6 +239,8 @@ def armor(img, m, view, main, trim):
         spots = (min(row) - 1, max(row) - 2) if view in ('front', 'back') else ((min(row) + max(row)) // 2 - 1,)
         for x in spots:
             paint(img, x, 17, PAULDRON, {'k': K, 'm': PLATE[0], 'M': PLATE[1], 'n': PLATE[2]})
+    if view == 'back':
+        paint(img, 4, 17, SHIELD, {'k': K, 'M': PLATE[1], 'P': main[1], 'y': GOLD[0]})
 
 
 def crown(img, m, view, main, trim):
@@ -328,10 +329,26 @@ def smith(img, m, view, main, trim):
         if c in '123' and y >= 19:
             if (view == 'front' and (x <= 3 or x >= 12)) or (view != 'front' and y >= 20 and c != '1'):
                 px[x, y] = rgb(SKIN_D if c == '3' else SKIN_L)
+    if view != 'back':
+        eye_gap(px, m)
     apron(img, m, view, big=True)
     for (x, y), c in m.items():
         if c in 'sS' and y >= 20:
             px[x, y] = rgb(LEATHER[2])
+
+
+# Where the pack's body draws its eyes: two rows, inside the face.
+EYE_ROWS, EYE_COLS = (14, 15), range(3, 13)
+
+
+def eye_gap(px, m):
+    """Keep one skin pixel beside and under each eye, so the beard never touches it."""
+    eyes = [(x, y) for (x, y), c in m.items() if c == 'k' and y in EYE_ROWS and x in EYE_COLS
+            and m.get((x, y - 1)) in ('s', 'S', 'k') and m.get((x, y + 1)) in ('s', 'S', 'k')]
+    for x, y in eyes:
+        for q in ((x + 1, y), (x - 1, y), (x, y + 1)):
+            if m.get(q) in ('s', 'S') and q[1] >= EYE_ROWS[1]:
+                px[q] = rgb(SKIN_L if m[q] == 's' else SKIN_D)
 
 
 def goggles(img, m, view, main, trim):
@@ -497,8 +514,13 @@ def stir(role, outfit, color):
     return out
 
 
-def staff(x, top, bottom):
-    return [(x - 1, top, ['.kk.', 'kuUk', 'kUUk', '.kk.'])] + [(x - 1, y, ['klk']) for y in range(top + 4, bottom)]
+def staff(img, x, top, bottom):
+    """A wooden staff with a gem on top, outlined all around."""
+    rod = {}
+    line(rod, (x, top + 2), (x, bottom), PAL['l'])
+    rod.update({(x - 1, top): PAL['u'], (x, top): PAL['U'], (x - 1, top + 1): PAL['U'], (x, top + 1): PAL['U']})
+    stamp(img, rod)
+    return img
 
 
 FLASH = ['....g....', '.g..b..g.', '..gbbbg..', 'gbbbubbbg', '..gbbbg..', '.g..b..g.', '....g....']
@@ -506,8 +528,8 @@ FLASH = ['....g....', '.g..b..g.', '..gbbbg..', 'gbbbubbbg', '..gbbbg..', '.g..b
 
 def cast(role, outfit, color):
     """Raise the staff and cast a flash."""
-    hold = deco(build(role, 0, 0, outfit, color), staff(14, 9, 25) + [(12, 20, ['kssk', 'kSSk'])])
-    raised = deco(build(role, 7, 0, outfit, color), staff(14, 1, 17))
+    hold = deco(staff(build(role, 0, 0, outfit, color), 14, 10, 25), [(12, 20, ['kssk', 'kSSk'])])
+    raised = staff(build(role, 7, 0, outfit, color), 14, 2, 16)
     flash = deco(raised, [(10, -2, FLASH), (2, 3, ['g']), (1, 9, ['b'])])
     after = deco(raised, [(12, 0, ['g.g', '.b.', 'g.g']), (3, 1, ['b']), (0, 6, ['g'])])
     return [hold, raised, flash, after]
@@ -630,6 +652,7 @@ HAMMER_HEAD = {'h': ['GGGGG', 'ggggj', 'jjjjj'], 'v': ['GGg', 'Ggj', 'Ggj', 'gjj
 # raised?, hand, head kind, head corner; the anvil stands at the right, in front of the body
 HAMMER = [(True, None, 'h', (11, 7)), (False, (15, 16), 'v', (13, 10)), (False, (14, 21), 'h', (11, 21)),
           (False, (14, 19), 'h', (11, 17))]
+STRIKE = 2
 SPARKS = [[], [], [(11, 19, HOT[0]), (15, 18, HOT[1]), (12, 17, HOT[1]), (14, 16, HOT[2]), (10, 21, HOT[2])],
           [(11, 17, HOT[2]), (15, 16, HOT[1])]]
 
@@ -639,11 +662,14 @@ def hammer(role, outfit, color):
     out = []
     for k, (raised, hand, kind, (hx, hy)) in enumerate(HAMMER):
         img, sleeve = free_hand(role, outfit, color, 0, raised)
+        lower = k == STRIKE
+        if lower:
+            img = dip(img)
         pix = {}
         if raised:
             pix[13, 10] = pix[13, 11] = WOOD[1]
         else:
-            arm(pix, (12, 18), hand, sleeve)
+            arm(pix, (12, 18 + lower), hand, sleeve)
             line(pix, hand, (14, 13) if kind == 'v' else (hx + 2, hy + 1), WOOD[1])
         for y, row in enumerate(HAMMER_HEAD[kind]):
             for x, ch in enumerate(row):
@@ -656,18 +682,29 @@ def hammer(role, outfit, color):
     return out
 
 
+FEET_Y = 23
+
+
+def dip(img):
+    """The upper body one pixel lower; its last row folds under, the feet stay in place."""
+    out = img.copy()
+    out.paste((0, 0, 0, 0), (0, 0, 16, FEET_Y))
+    out.alpha_composite(img, (0, 1), (0, 0, 16, FEET_Y - 1))
+    return out
+
+
 SAW_PAL = {'k': K, 'B': STEEL[0], 'b': STEEL[1], 'n': STEEL[2], 't': WOOD[1], 'f': WOOD[3], 'T': WOOD[0],
            'd': WOOD[3], 'O': (226, 184, 120), 'F': WOOD[2]}
 SAW = ['kkkkkkkkk.kkk.', 'kBBBBBBBBkkttk', 'kbbbbbbbbbktfk', '.knnnnnnnnkkkk', '..k.k.k.k.k...']
 PLANK = ['.kkkkkkkkkkkkkk.', 'kOTTTTTTTTTTTTTk', 'kOFtttttttttttFk', 'kOFFFFFFFFFFFFdk', '.kkkkkkkkkkkkkk.']
 SAWHORSE = ['..kdk......kdk..', '..kdk......kdk..', '.kdk........kdk.', '.kk..........kk.']
-DUST = [[(6, 26), (7, 28)], [(7, 27), (6, 25), (8, 29)], [(6, 28), (8, 26)], [(7, 26), (6, 29)]]
+DUST = [[(6, 26), (7, 28)], [(7, 27), (5, 25), (8, 29), (6, 30)], [(6, 28), (8, 26), (5, 30)], [(7, 26), (6, 29), (8, 30)]]
 
 
 def saw(role, outfit, color):
     """Saw a plank on a sawhorse: the left hand holds the plank, the blade runs back and forth, sawdust falls."""
     out = []
-    for k, x0 in enumerate((0, 1, 2, 1)):
+    for k, x0 in enumerate((-1, 1, 2, 1)):
         img, sleeve = free_hand(role, outfit, color, 0)
         paint(img, x0, 16, SAW, SAW_PAL)
         pix = {}

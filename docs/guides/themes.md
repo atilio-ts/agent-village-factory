@@ -9,7 +9,7 @@ Under `client/public/assets/themes/village16/`:
 | File | What it is |
 |---|---|
 | `village.png` | The whole static map in one image: castle, forge, workshop, library, laboratory, post office, mage tower, barracks, notice board, plaza and tavern, plus the market stall, forest, pond, fields and graves as scenery. 48×30 tiles (768×480 px). |
-| `chars/<role>.png` | One sheet per person role: `king`, `carpenter`, `blacksmith`, `alchemist`, `mage`, `sage`, `knight`, `writer`, `peasant`. Every profession wears its own clothes and headwear over the pack's character: crown and cape, cap and apron, smith's apron, goggles and coat, pointed hat and robe, white beard and robe, an open helm with grill bars, a plume in the cloth color and shaded plate, beret with a quill. Built by `tools/art/people.py`. |
+| `chars/<role>.png` | One sheet per person role: `king`, `carpenter`, `blacksmith`, `alchemist`, `mage`, `sage`, `knight`, `writer`, `peasant`. Every profession wears its own clothes and headwear over the pack's character: crown, cape and scepter, cap and apron, smith's apron and beard, goggles and coat, pointed hat and robe, white beard and robe, a helm with grill bars and a closed visor, a plume and a shield in the cloth color and shaded plate, beret with a quill. Built by `tools/art/people.py`. |
 | `critters.png` | 16×16 critters, one row each in this order: chicken, bird, dog, owl, cat; two frames per row, facing left (the client flips them walking right). |
 | `aura.png` | Two 24×32 glow frames shown while a skill is active. |
 | `quest.png`, `error.png`, `permission.png` | Markers over a character: waiting for input, recent error, pending permission prompt. |
