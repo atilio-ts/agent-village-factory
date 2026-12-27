@@ -243,11 +243,15 @@ def armor(img, m, view, main, trim):
         paint(img, 4, 17, SHIELD, {'k': K, 'M': PLATE[1], 'P': main[1], 'y': GOLD[0]})
 
 
+CROWN = ['k.k.k.k.k', 'kykykykyk', 'kyRyByRyk', 'kyyyyyyyk', 'kYYYYYYYk']
+
+
 def crown(img, m, view, main, trim):
-    x0, x1, y0, _ = head_box(m)
-    cx = (x0 + x1) // 2
-    art = ['k.k.k.k', 'kykykyk', 'kyyyyyk', 'kYYYYYk' if view == 'back' else 'kYYRYYk']
-    paint(img, cx - 3, y0 - 3, art, {'k': K, 'y': GOLD[0], 'Y': GOLD[1], 'R': RED[0]})
+    _, _, y0, _ = head_box(m)
+    top = [x for (x, y), c in m.items() if c in 'hg' and y <= y0 + 2]
+    cx = (min(top) + max(top)) // 2
+    art = CROWN if view != 'back' else [r.replace('R', 'y').replace('B', 'y') for r in CROWN]
+    paint(img, cx - 4, y0 - 4, art, {'k': K, 'y': GOLD[0], 'Y': GOLD[1], 'R': RED[0], 'B': (90, 150, 240)})
     px = img.load()
     for (x, y), c in m.items():
         if view == 'front' and c in 'sS' and 15 <= y <= 17 and 4 <= x <= 11:
@@ -440,8 +444,43 @@ def beret(img, m, view, main, trim):
                 px[x, y] = rgb(trim)
 
 
+STRAW = {'k': K, 'y': (244, 214, 120), 'Y': (206, 168, 80), 'R': (186, 60, 50)}
+STRAW_HAT = {'front': ['...kkkkkkkk...', '..kyyyyyyyyk..', '..kYYYYYYYYk..', '.kkRRRRRRRRkk.', 'kyyyyyyyyyyyyk', '.kkkkkkkkkkkk.'],
+             'side': ['....kkkkkkk...', '...kyyyyyyyk..', '...kYYYYYYYk..', '.kkkRRRRRRRkk.', 'kyyyyyyyyyyyyk', '.kkkkkkkkkkkk.']}
+
+
+def straw_hat(img, m, view, main, trim):
+    x0, x1, y0, _ = head_box(m)
+    art = STRAW_HAT['side' if view in ('right', 'left') else 'front']
+    if view == 'left':
+        art = [r[::-1] for r in art]
+    paint(img, (x0 + x1) // 2 - 6, y0 - 2, art, STRAW)
+
+
+def neckerchief(img, m, view, main, trim):
+    """A neckerchief in the session color on the shirt collar, never over a beard, apron or plate."""
+    if view == 'back':
+        return
+    px = img.load()
+    cloth = {rgb(c) for c in main}
+    front = {'front': range(5, 11), 'right': range(7, 16), 'left': range(0, 9)}[view]
+    neck = [y for (x, y), c in m.items() if c in 'sS' and 16 <= y <= 19 and x in front]
+    if not neck:
+        return
+    collar = max(neck) + 1
+    painted = False
+    for (x, y), c in m.items():
+        if c in '123' and y == collar and x in front and px[x, y] in cloth:
+            px[x, y] = rgb(trim)
+            painted = True
+    if painted and view == 'front':
+        for q in ((7, collar + 1), (8, collar + 1)):
+            if m.get(q) in ('1', '2', '3') and px[q] in cloth:
+                px[q] = rgb(trim)
+
+
 ACCESSORY = {'king': crown, 'carpenter': flat_cap, 'blacksmith': smith, 'alchemist': goggles,
-             'mage': wizard, 'sage': sage, 'knight': armor, 'writer': beret}
+             'mage': wizard, 'sage': sage, 'knight': armor, 'writer': beret, 'peasant': straw_hat}
 VIEW = {0: 'front', 1: 'right', 2: 'back', 3: 'left'}
 
 
@@ -455,6 +494,8 @@ def build(role, fx, fy, outfit, color, img=None):
     extra = ACCESSORY.get(role)
     if extra:
         extra(img, m, VIEW[fy], main, trim)
+    if outfit == 'trim' and role not in ('king', 'knight'):
+        neckerchief(img, m, VIEW[fy], main, trim)
     return img
 
 
