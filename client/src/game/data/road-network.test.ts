@@ -28,6 +28,16 @@ describe('findRoadPath', () => {
     for (const p of path) expect(p.x === 200 || p.y === 0).toBe(true);
   });
 
+  test('takes the shortest route, not the one with fewest stops', () => {
+    // 0 -> 3 directly is one long leg; 0 -> 1 -> 2 -> 3 is shorter overall.
+    setRoadNetwork(
+      [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 200, y: 0 }, { x: 300, y: 0 }, { x: 150, y: 400 }],
+      [[0, 4], [4, 3], [0, 1], [1, 2], [2, 3]],
+    );
+    const path = findRoadPath({ x: 0, y: 0 }, { x: 300, y: 0 });
+    for (const p of path) expect(p.y).toBe(0);
+  });
+
   test('ends on the exact target even when a waypoint is a few pixels away', () => {
     setRoadNetwork([{ x: 0, y: 0 }, { x: 200, y: 0 }], [[0, 1]]);
     const path = findRoadPath({ x: 0, y: 0 }, { x: 191, y: 0 });

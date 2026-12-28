@@ -65,22 +65,30 @@ function nearestWaypoint(p: Point): number {
   return best;
 }
 
-function bfs(startIdx: number, endIdx: number): number[] {
+// shortcut: O(n²) Dijkstra without a heap, fine for a village of ~100 waypoints; add a heap if graphs grow to thousands.
+function shortestPath(startIdx: number, endIdx: number): number[] {
   if (startIdx === endIdx) return [startIdx];
-  const visited = new Set<number>([startIdx]);
-  const queue: number[][] = [[startIdx]];
-  while (queue.length > 0) {
-    const path = queue.shift()!;
-    const current = path[path.length - 1]!;
+  const n = activeWaypoints.length;
+  const best = new Array<number>(n).fill(Infinity);
+  const prev = new Array<number>(n).fill(-1);
+  const done = new Array<boolean>(n).fill(false);
+  best[startIdx] = 0;
+  for (;;) {
+    let current = -1;
+    for (let i = 0; i < n; i++) {
+      if (!done[i] && best[i]! < Infinity && (current < 0 || best[i]! < best[current]!)) current = i;
+    }
+    if (current < 0) return [startIdx, endIdx];
+    if (current === endIdx) break;
+    done[current] = true;
     for (const neighbor of activeAdjacency.get(current) ?? []) {
-      if (neighbor === endIdx) return [...path, neighbor];
-      if (!visited.has(neighbor)) {
-        visited.add(neighbor);
-        queue.push([...path, neighbor]);
-      }
+      const d = best[current]! + dist(activeWaypoints[current]!, activeWaypoints[neighbor]!);
+      if (d < best[neighbor]!) { best[neighbor] = d; prev[neighbor] = current; }
     }
   }
-  return [startIdx, endIdx];
+  const path = [endIdx];
+  while (path[0] !== startIdx) path.unshift(prev[path[0]!]!);
+  return path;
 }
 
 export function findRoadPath(from: Point, to: Point): Point[] {
@@ -89,7 +97,7 @@ export function findRoadPath(from: Point, to: Point): Point[] {
   // Two nearby spots around the same waypoint (slots in front of one building): step straight across.
   if (start === end && dist(from, to) <= SHORTCUT_MAX) return [from, ...interpolateSegment(from, to)];
   const coarse: Point[] = [from];
-  for (const idx of bfs(start, end)) {
+  for (const idx of shortestPath(start, end)) {
     const wp = activeWaypoints[idx]!;
     if (dist(coarse[coarse.length - 1]!, wp) > 10) coarse.push(wp);
   }

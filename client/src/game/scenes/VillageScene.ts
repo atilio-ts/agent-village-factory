@@ -75,7 +75,7 @@ export class VillageScene extends Phaser.Scene {
   create(): void {
     // Forest green, so the margins left when the whole village fits read as more woods.
     this.cameras.main.setBackgroundColor('#36a354');
-    this.add.image(0, 0, 'village').setOrigin(0, 0).setDepth(-1);
+    this.add.image(0, 0, 'village').setOrigin(0, 0).setDisplaySize(WORLD_WIDTH, WORLD_HEIGHT).setDepth(-1);
     // The king never keeps the loop awake: his idle freezes while the village sleeps.
     const kingFirst = charFrame(KING_LOOK, KING_IDLE.row, KING_IDLE.col);
     if (!this.anims.exists('king-idle')) {
