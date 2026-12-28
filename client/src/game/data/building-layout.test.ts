@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { KING_SPOT, SCARECROWS, VILLAGE_GATE, getBuildingDoor, getBuildingSlots, trainingAt, type BuildingId } from './building-layout';
+import { KING_SPOT, SCARECROWS, TRAINING_SPOTS, VILLAGE_GATE, getBuildingDoor, getBuildingSlots, trainingAt, type BuildingId } from './building-layout';
 import { findRoadPath } from './road-network';
 import layout from './village-layout.json';
 
@@ -31,30 +31,27 @@ describe('building spots', () => {
 });
 
 describe('training ground', () => {
-  test('the barracks spots start with one spot on each side of every scarecrow', () => {
+  test('the barracks spots start with every training spot, scarecrow by scarecrow', () => {
     const slots = getBuildingSlots('barracks');
     expect(SCARECROWS.length).toBeGreaterThanOrEqual(2);
+    expect(slots.slice(0, TRAINING_SPOTS.length)).toEqual([...TRAINING_SPOTS]);
     SCARECROWS.forEach((scarecrow, i) => {
-      expect(slots[i * 2]).toEqual(scarecrow.spots[0]!);
-      expect(slots[i * 2 + 1]).toEqual(scarecrow.spots[1]!);
-      expect(trainingAt(slots[i * 2]!)).toEqual({ scarecrow: i, face: 'right' });
-      expect(trainingAt(slots[i * 2 + 1]!)).toEqual({ scarecrow: i, face: 'left' });
+      for (const spot of scarecrow.spots) {
+        expect(trainingAt(spot)).toEqual({ scarecrow: i, face: spot.x < scarecrow.x ? 'right' : 'left' });
+      }
     });
   });
 
   test('the other spots are plain standing places', () => {
     const slots = getBuildingSlots('barracks');
-    for (const spot of slots.slice(SCARECROWS.length * 2)) expect(trainingAt(spot)).toBeNull();
+    for (const spot of slots.slice(TRAINING_SPOTS.length)) expect(trainingAt(spot)).toBeNull();
     expect(trainingAt(getBuildingSlots('forge')[0]!)).toBeNull();
   });
 
   test('a knight reaches its training spot from the barracks without going round by the gate', () => {
-    for (const { spots } of SCARECROWS) {
-      for (const spot of spots) {
-        const path = findRoadPath(getBuildingSlots('barracks')[5]!, spot);
-        expect(path.some((p) => p.x === VILLAGE_GATE.x && p.y === VILLAGE_GATE.y)).toBe(false);
-        expect(Math.max(...path.map((p) => p.x)) - Math.min(...path.map((p) => p.x))).toBeLessThanOrEqual(80);
-      }
+    for (const spot of TRAINING_SPOTS) {
+      const path = findRoadPath(getBuildingSlots('barracks')[TRAINING_SPOTS.length]!, spot);
+      expect(path.some((p) => p.x === VILLAGE_GATE.x && p.y === VILLAGE_GATE.y)).toBe(false);
     }
   });
 

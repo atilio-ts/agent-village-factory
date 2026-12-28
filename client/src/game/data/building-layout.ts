@@ -11,8 +11,14 @@ export const WORLD_HEIGHT = layout.height;
 export const VILLAGE_GATE: Point = layout.spawn;
 export const KING_SPOT: Point = layout.king;
 
-/** Training dummies across the street from the barracks; each has a knight's spot on its left and right. */
+/** Training dummies by the barracks, each with any number of knight spots around it. */
 export const SCARECROWS: ReadonlyArray<{ x: number; y: number; spots: Point[] }> = layout.scarecrows;
+
+/** Every knight spot, scarecrow by scarecrow; the barracks spots start with these. */
+export const TRAINING_SPOTS: ReadonlyArray<Point> = SCARECROWS.flatMap((s) => s.spots);
+
+/** Most heroes standing at one building; the rest wait inside. Knights on the training ground do not count. */
+export const MAX_VISIBLE_PER_BUILDING = 6;
 
 export interface Training { scarecrow: number; face: 'right' | 'left' }
 

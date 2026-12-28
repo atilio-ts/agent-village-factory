@@ -3,9 +3,10 @@ import { dismissStartupLoader } from '../startupLoader';
 import { eventBridge } from '../EventBridge';
 import { HeroSprite, TAVERN_EXIT_STAGGER_MS } from '../entities/HeroSprite';
 import { Scarecrow } from '../entities/Scarecrow';
-import { freeSpot, takeSpot, type Spots } from '../data/slots';
+import { freeSpot, promoteWaiting, shownSpots, spotPlacement, takeSpot, waitsInside, type Spots } from '../data/slots';
 import {
-  KING_SPOT, SCARECROWS, VILLAGE_GATE, WORLD_WIDTH, WORLD_HEIGHT, getBuildingDoor, getBuildingSlots, trainingAt, type BuildingId,
+  KING_SPOT, MAX_VISIBLE_PER_BUILDING, SCARECROWS, TRAINING_SPOTS, VILLAGE_GATE, WORLD_WIDTH, WORLD_HEIGHT,
+  getBuildingDoor, getBuildingSlots, trainingAt, type BuildingId,
 } from '../data/building-layout';
 import type { AgentState } from '../../types/agent';
 import { worldToViewport, type CanvasBox, type TooltipAnchor } from '../tooltipAnchor';
@@ -379,7 +380,19 @@ export class VillageScene extends Phaser.Scene {
 
   /** The barracks' first spots face the scarecrows and are kept for knights. */
   private reservedSpots(buildingId: BuildingId): number {
-    return buildingId === 'barracks' ? SCARECROWS.length * 2 : 0;
+    return buildingId === 'barracks' ? TRAINING_SPOTS.length : 0;
+  }
+
+  /** Spots drawn at a building; heroes past them wait inside. */
+  private visibleSpots(buildingId: BuildingId): number {
+    return shownSpots(this.reservedSpots(buildingId), getBuildingSlots(buildingId).length, MAX_VISIBLE_PER_BUILDING);
+  }
+
+  /** Waits inside its building because every spot drawn there is taken. */
+  private waitsInside(heroId: string): boolean {
+    const buildingId = this.heroBuildingMap.get(heroId);
+    if (buildingId === undefined || buildingId === 'tavern') return false;
+    return waitsInside(this.buildingSlots.get(buildingId) ?? [], heroId, this.visibleSpots(buildingId));
   }
 
   private isKnight(heroId: string): boolean {
@@ -394,6 +407,7 @@ export class VillageScene extends Phaser.Scene {
       if (slots !== undefined) {
         // A knight waiting in line takes the training spot just freed.
         freeSpot(slots, heroId, this.reservedSpots(oldBuildingId), (id) => this.isKnight(id));
+        promoteWaiting(slots, this.reservedSpots(oldBuildingId), this.visibleSpots(oldBuildingId));
       }
       this.heroBuildingMap.delete(heroId);
     }
@@ -419,17 +433,21 @@ export class VillageScene extends Phaser.Scene {
       return;
     }
     const spots = getBuildingSlots(buildingId);
+    const shown = this.visibleSpots(buildingId);
+    let comingOut = exitDelays.size;
     for (let i = 0; i < slots.length; i++) {
       const id = slots[i];
       const hero = id === undefined ? undefined : this.heroes.get(id);
       if (hero === undefined) continue;
-      // shortcut: past the last spot heroes reuse spots a few pixels aside; add spots in build_theme.py if a building gets that crowded.
-      const spot = spots[i % spots.length] ?? door;
-      const x = spot.x + Math.floor(i / Math.max(1, spots.length)) * 4;
-      const training = i < spots.length ? trainingAt(spot) : null;
+      const { inside, staysHidden, comesOut } = spotPlacement(i, shown, hero.isHidden);
+      const spot = inside ? door : spots[i]!;
+      const training = inside ? null : trainingAt(spot);
       hero.setTraining(training === null ? null : { scarecrow: this.scarecrows[training.scarecrow]!, face: training.face });
-      if (placeNow.has(hero.id)) hero.placeAt(x, spot.y);
-      else hero.moveTo(x, spot.y, hero.currentActivity, exitDelays.get(hero.id) ?? 0);
+      // Heroes promoted from inside come out one by one, like at the tavern.
+      const delay = exitDelays.get(hero.id) ?? (comesOut ? comingOut++ * TAVERN_EXIT_STAGGER_MS : 0);
+      hero.setInside(inside, inside && placeNow.has(hero.id));
+      if (placeNow.has(hero.id) || staysHidden) hero.placeAt(spot.x, spot.y);
+      else hero.moveTo(spot.x, spot.y, hero.currentActivity, delay);
     }
   }
 
@@ -514,8 +532,9 @@ export class VillageScene extends Phaser.Scene {
         continue;
       }
 
-      if (existing.isHidden && !inside) exitDelays.set(agent.id, exitDelays.size * TAVERN_EXIT_STAGGER_MS);
-      existing.setInside(inside);
+      const staysInside = inside || this.waitsInside(agent.id);
+      if (existing.isHidden && !staysInside) exitDelays.set(agent.id, exitDelays.size * TAVERN_EXIT_STAGGER_MS);
+      existing.setInside(staysInside);
       existing.setStatus(agent.status);
       existing.setBusy(agent.busy);
       existing.setPermission(agent.permission !== undefined);

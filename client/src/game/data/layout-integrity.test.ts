@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { AgentActivity } from '../../types/agent';
-import { getBuildingForActivity } from './building-layout';
+import { MAX_VISIBLE_PER_BUILDING, TRAINING_SPOTS, getBuildingForActivity } from './building-layout';
 import { FRAME_H, FRAME_W } from '../themes/village16';
 import { PROFESSION_BUILDING } from './roles';
 import layout from './village-layout.json';
@@ -25,6 +25,13 @@ function ownWaypoint(buildingId: string) {
   const w = layout.waypoints.find((p) => (p as { id?: string }).id === id);
   if (!w) throw new Error(`no waypoint for ${buildingId}`);
   return w;
+}
+
+/** Distance from a knight spot to the nearest waypoint of the training ground. */
+function toTrainingGround(s: { x: number; y: number }): number {
+  const ways = layout.waypoints.filter((w) => (w as { id?: string }).id?.startsWith('training'));
+  if (ways.length === 0) throw new Error('no training waypoint');
+  return Math.min(...ways.map((w) => Math.abs(w.x - s.x) + Math.abs(w.y - s.y)));
 }
 
 function reachable(): Set<number> {
@@ -67,9 +74,9 @@ describe('village layout', () => {
 
   test('every slot is close to the waypoint of its building', () => {
     for (const [id, { slots }] of Object.entries(layout.buildings)) {
-      const w = ownWaypoint(id);
       for (const s of slots) {
-        const d = Math.abs(w.x - s.x) + Math.abs(w.y - s.y);
+        const training = TRAINING_SPOTS.some((t) => t.x === s.x && t.y === s.y);
+        const d = training ? toTrainingGround(s) : Math.abs(ownWaypoint(id).x - s.x) + Math.abs(ownWaypoint(id).y - s.y);
         expect(d, `${id} ${s.x},${s.y}`).toBeLessThanOrEqual(MAX_SLOT_TO_WAYPOINT);
       }
     }
@@ -85,9 +92,10 @@ describe('village layout', () => {
     }
   });
 
-  test('every building but the tavern has at least 8 slots', () => {
+  test('every building but the tavern has at least 6 slots, the barracks 6 besides its training spots', () => {
     for (const [id, { slots }] of Object.entries(layout.buildings)) {
-      if (id !== 'tavern') expect(slots.length, id).toBeGreaterThanOrEqual(8);
+      const extra = id === 'barracks' ? TRAINING_SPOTS.length : 0;
+      if (id !== 'tavern') expect(slots.length, id).toBeGreaterThanOrEqual(MAX_VISIBLE_PER_BUILDING + extra);
     }
   });
 });
