@@ -354,20 +354,40 @@ def critter_sheet():
     return sheet
 
 
+AURA_SPARKS = [[(5, 20), (18, 14), (9, 8)], [(6, 16), (17, 10), (12, 4)]]
+
+
 def aura_sheet():
+    """Soft glow with a gold ring at the feet; the sparkles rise between the two frames."""
     sheet = Image.new('RGBA', (48, 32))
-    for k, (a_out, a_in) in enumerate(((70, 120), (110, 170))):
+    for k, sparks in enumerate(AURA_SPARKS):
         f = Image.new('RGBA', (24, 32))
         d = ImageDraw.Draw(f)
-        d.ellipse((1, 2, 22, 30), fill=(250, 230, 120, a_out // 3))
-        d.ellipse((4, 6, 19, 28), fill=(255, 245, 170, a_in // 4))
-        d.ellipse((2, 24, 21, 31), outline=(255, 235, 120, a_in))
+        d.ellipse((1, 2, 22, 30), fill=(250, 230, 120, 26 + 10 * k))
+        d.ellipse((2, 24, 21, 31), outline=(255, 226, 96, 200 + 40 * k))
+        d.ellipse((4, 26, 19, 30), outline=(255, 246, 180, 120))
+        for x, y in sparks:
+            f.putpixel((x, y), (255, 250, 200, 255))
+            for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                f.putpixel(q, (255, 214, 80, 170))
         sheet.alpha_composite(f, (k * 24, 0))
     return sheet
 
 
-ERROR = recolor(QUEST, {(248, 248, 248): (220, 60, 60), (255, 255, 255): (220, 60, 60)})
-PERMISSION = recolor(QUEST, {(248, 248, 248): (240, 200, 70), (255, 255, 255): (240, 200, 70)})
+GLYPH = {'x': ['d...d', '.d.d.', '..d..', '.d.d.', 'd...d'], '?': ['.ddd.', 'd...d', '...d.', '..d..', '.....', '..d..']}
+
+
+def icon(fill, edge, glyph, ink):
+    """The quest bubble in other colors, its ! swapped for another glyph so the icons differ by shape too."""
+    img = recolor(QUEST, {(255, 255, 255): fill, (200, 184, 184): edge})
+    for y in range(4, 10):
+        img.putpixel((6, y), fill + (255,))
+    draw_ascii(img, 4, 4, GLYPH[glyph], {'d': ink + (255,)})
+    return img
+
+
+ERROR = icon((226, 64, 64), (170, 40, 46), 'x', (255, 255, 255))
+PERMISSION = icon((244, 204, 72), (200, 156, 40), '?', (60, 44, 30))
 
 # ---------------------------------------------------------------- village composition
 def main():
