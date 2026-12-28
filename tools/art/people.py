@@ -444,19 +444,6 @@ def beret(img, m, view, main, trim):
                 px[x, y] = rgb(trim)
 
 
-STRAW = {'k': K, 'y': (244, 214, 120), 'Y': (206, 168, 80), 'R': (186, 60, 50)}
-STRAW_HAT = {'front': ['...kkkkkkkk...', '..kyyyyyyyyk..', '..kYYYYYYYYk..', '.kkRRRRRRRRkk.', 'kyyyyyyyyyyyyk', '.kkkkkkkkkkkk.'],
-             'side': ['....kkkkkkk...', '...kyyyyyyyk..', '...kYYYYYYYk..', '.kkkRRRRRRRkk.', 'kyyyyyyyyyyyyk', '.kkkkkkkkkkkk.']}
-
-
-def straw_hat(img, m, view, main, trim):
-    x0, x1, y0, _ = head_box(m)
-    art = STRAW_HAT['side' if view in ('right', 'left') else 'front']
-    if view == 'left':
-        art = [r[::-1] for r in art]
-    paint(img, (x0 + x1) // 2 - 6, y0 - 2, art, STRAW)
-
-
 def neckerchief(img, m, view, main, trim):
     """A neckerchief in the session color on the shirt collar, never over a beard, apron or plate."""
     if view == 'back':
@@ -480,7 +467,7 @@ def neckerchief(img, m, view, main, trim):
 
 
 ACCESSORY = {'king': crown, 'carpenter': flat_cap, 'blacksmith': smith, 'alchemist': goggles,
-             'mage': wizard, 'sage': sage, 'knight': armor, 'writer': beret, 'peasant': straw_hat}
+             'mage': wizard, 'sage': sage, 'knight': armor, 'writer': beret}
 VIEW = {0: 'front', 1: 'right', 2: 'back', 3: 'left'}
 
 
@@ -494,7 +481,7 @@ def build(role, fx, fy, outfit, color, img=None):
     extra = ACCESSORY.get(role)
     if extra:
         extra(img, m, VIEW[fy], main, trim)
-    if outfit == 'trim' and role not in ('king', 'knight'):
+    if outfit == 'trim' and role not in ('king', 'knight', 'peasant'):
         neckerchief(img, m, VIEW[fy], main, trim)
     return img
 

@@ -9,7 +9,7 @@ Under `client/public/assets/themes/village16/`:
 | File | What it is |
 |---|---|
 | `village.png` | The whole static map in one image: castle, forge, workshop, library, laboratory, post office, mage tower, barracks, notice board, plaza and tavern, plus the market stall, forest, pond, fields and graves as scenery. 48×30 tiles (768×480 px). |
-| `chars/<role>.png` | One sheet per person role: `king`, `carpenter`, `blacksmith`, `alchemist`, `mage`, `sage`, `knight`, `writer`, `peasant`. Every profession wears its own clothes and headwear over the pack's character: crown, cape and scepter, cap and apron, smith's apron and beard, goggles and coat, pointed hat and robe, white beard and robe, a helm with grill bars and a closed visor, a plume and a shield in the cloth color and shaded plate, beret with a quill, straw hat. Built by `tools/art/people.py`. |
+| `chars/<role>.png` | One sheet per person role: `king`, `carpenter`, `blacksmith`, `alchemist`, `mage`, `sage`, `knight`, `writer`, `peasant`. Every profession wears its own clothes and headwear over the pack's character: crown, cape and scepter, cap and apron, smith's apron and beard, goggles and coat, pointed hat and robe, white beard and robe, a helm with grill bars and a closed visor, a plume and a shield in the cloth color and shaded plate, beret with a quill. Built by `tools/art/people.py`. |
 | `critters.png` | 16×16 critters, one row each in this order: chicken, bird, dog, owl, cat; two frames per row, facing left (the client flips them walking right). |
 | `aura.png` | Two 24×32 glow frames shown while a skill is active: a gold ring at the feet and sparkles that rise. |
 | `quest.png`, `error.png`, `permission.png` | Markers over a character, the same bubble told apart by color and glyph: waiting for input (white, `!`), recent error (red, `x`), pending permission prompt (yellow, `?`). |
@@ -21,7 +21,7 @@ Under `client/public/assets/themes/village16/`:
 ## Character sheets
 
 - Frames are 16×32, 16 columns per row (256 px wide).
-- Each color in `HERO_COLORS` gets a block of 4 rows: down, right, up, left. Profession sheets hold the worker blocks (only the belt in the color, plus a neckerchief wherever the collar shows; the king and the knight have none) and then the session blocks (shirt and pants in the color), 16 blocks in all; the king has a single block.
+- Each color in `HERO_COLORS` gets a block of 4 rows: down, right, up, left. Profession sheets hold the worker blocks (only the belt in the color, plus a neckerchief wherever the collar shows; the king, the knight and the peasant have none) and then the session blocks (shirt and pants in the color), 16 blocks in all; the king has a single block.
 - Columns 0 to 3 are the walk cycle. Columns 4 to 15 hold the work animations of every block, whatever the direction of the row they sit in:
 
 | Action | Row, columns | Frames | Body faces | Who |
