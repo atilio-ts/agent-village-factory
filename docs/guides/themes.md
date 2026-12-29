@@ -54,7 +54,7 @@ Buildings by activity (`building-layout.ts`) and by trade (`roles.ts`):
 | Mage tower | | Mage, sage |
 | Barracks | | Knight |
 | Plaza | Waiting for input | |
-| Tavern | Idle, finished or failed | |
+| Tavern | Idle or finished | |
 
 Each building is told apart by its look, never by text.
 

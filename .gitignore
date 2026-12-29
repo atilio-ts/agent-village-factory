@@ -20,7 +20,6 @@ desktop.ini
 
 # Editors
 .idea/
-.vscode/
 *.swp
 *.swo
 *~
@@ -33,19 +32,6 @@ desktop.ini
 # Test / coverage
 coverage/
 .nyc_output/
-
-# Claude Code local state
-.claude/settings.local.json
-.claude/projects/
-.claude/todos/
-.claude/shell-snapshots/
-CLAUDE.local.md
-
-# Superpowers brainstorming artifacts
-.superpowers/
-docs/superpowers/
-docs/plans/
-
 
 # Art build environment
 tools/art/.venv/
