@@ -12,8 +12,8 @@ ART = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(ART + '/../..')
 OUT = ROOT + '/client/public/assets/themes/village16'
 
-AURA_FRAME = (96, 112)
-AURA_SPARKS = [[(14, 70), (78, 48), (30, 26), (66, 86)], [(18, 56), (74, 34), (34, 14), (62, 72)]]
+AURA_FRAME = (68, 80)
+AURA_SPARKS = [[(10, 50), (55, 34), (21, 19), (47, 61)], [(13, 40), (52, 24), (24, 10), (44, 51)]]
 
 
 def aura_sheet():
@@ -22,13 +22,13 @@ def aura_sheet():
     for k, sparks in enumerate(AURA_SPARKS):
         f = Image.new('RGBA', AURA_FRAME)
         d = ImageDraw.Draw(f)
-        d.ellipse((6, 6, 89, 104), fill=(250, 230, 120, 26 + 10 * k))
-        d.ellipse((8, 88, 87, 110), outline=(255, 226, 96, 200 + 40 * k), width=2)
-        d.ellipse((14, 92, 81, 106), outline=(255, 246, 180, 120), width=2)
+        d.ellipse((4, 4, 63, 74), fill=(250, 230, 120, 26 + 10 * k))
+        d.ellipse((5, 62, 62, 78), outline=(255, 226, 96, 200 + 40 * k), width=1)
+        d.ellipse((9, 65, 58, 75), outline=(255, 246, 180, 120), width=1)
         for x, y in sparks:
-            d.rectangle((x - 4, y, x + 5, y + 1), fill=(255, 214, 80, 170))
-            d.rectangle((x, y - 4, x + 1, y + 5), fill=(255, 214, 80, 170))
-            d.rectangle((x - 1, y - 1, x + 2, y + 2), fill=(255, 250, 200, 255))
+            d.rectangle((x - 3, y, x + 3, y), fill=(255, 214, 80, 170))
+            d.rectangle((x, y - 3, x, y + 3), fill=(255, 214, 80, 170))
+            d.rectangle((x - 1, y - 1, x + 1, y + 1), fill=(255, 250, 200, 255))
         frames.append(f)
     return characters.row_sheet([frames])
 
@@ -40,7 +40,7 @@ def main():
     images = {'village': village['village'], 'aura': aura_sheet(), 'anvil': characters.anvil(), **characters.markers(),
               'king': characters.row_sheet([characters.king()]), 'dove': characters.row_sheet([characters.dove()]),
               'scarecrow': characters.row_sheet([characters.scarecrow()]),
-              'critters': characters.row_sheet(list(characters.critters().values()))}
+              'critters': characters.row_sheet(characters.critters())}
     for role in characters.ROLES:
         images['chars/' + role] = characters.role_sheet(role)
     for name, image in images.items():

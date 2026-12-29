@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import type * as Phaser from 'phaser';
 import { HERO_COLORS } from '../../types/agent';
 import {
-  ACTION_CELLS, COLOR_BLOCKS, PROFESSIONS, SHEET_COLS, STRIP_FRAMES, WALK_CELL, charFrame, critterFrame, rowsPerColor, type Cell,
+  ACTION_CELLS, ACTION_STEPS, COLOR_BLOCKS, PROFESSIONS, SHEET_COLS, STRIP_FRAMES, WALK_CELL, charFrame, critterFrame, landsOnPixels, rowsPerColor, snapToPixels, type Cell,
 } from './village16';
 import { avatarCrop } from '../../components/HeroAvatar';
 import { actionFor } from '../data/roles';
@@ -34,6 +35,10 @@ describe('sheet cells', () => {
       expect(new Set(cells.map(String)).size, role).toBe(cells.length);
       for (const [, col] of cells) expect([0, SHEET_COLS - STRIP_FRAMES], role).toContain(col);
     }
+  });
+
+  test('a custom playing order shows every frame of its strip and no other', () => {
+    for (const steps of Object.values(ACTION_STEPS)) expect([...new Set(steps)].sort()).toEqual([...Array(STRIP_FRAMES).keys()]);
   });
 
   test('every role has a strip for whatever it may do', () => {
@@ -69,10 +74,24 @@ describe('art script tables', () => {
   });
 });
 
+describe('landsOnPixels', () => {
+  test('only where a stored pixel fills whole screen pixels', () => {
+    expect([1.416, 2.832].map(landsOnPixels)).toEqual([true, true]);
+    expect([0.4, 1.127, 1.5, 2].map(landsOnPixels)).toEqual([false, false, false, false]);
+  });
+
+  test('a snapped sprite rounds its corners only at those zooms', () => {
+    const sprite = snapToPixels({} as Phaser.GameObjects.GameObject);
+    const rounds = (zoom: number) => sprite.willRoundVertices({ zoom } as Phaser.Cameras.Scene2D.Camera, false);
+    expect([rounds(1.416), rounds(1.127)]).toEqual([true, false]);
+  });
+});
+
 describe('critterFrame', () => {
-  test('four steps per critter row', () => {
+  test('four steps per row and one row per direction', () => {
     expect(critterFrame('chicken')).toBe(0);
-    expect(critterFrame('cat', 1)).toBe(17);
+    expect(critterFrame('chicken', 'left', 3)).toBe(15);
+    expect(critterFrame('cat', 'right', 1)).toBe((4 * 4 + 1) * STRIP_FRAMES + 1);
   });
 });
 
@@ -83,17 +102,17 @@ describe('avatarCrop', () => {
   } as AgentState);
 
   test('a session shows the face of its full-outfit block', () => {
-    expect(avatarCrop(agent({}))).toMatchObject({ sheetW: 640, sheetH: COLOR_BLOCKS * 480, x: 14, y: (8 + 2) * 480 + 6 });
+    expect(avatarCrop(agent({}))).toMatchObject({ sheetW: 512, sheetH: COLOR_BLOCKS * 400, x: 12, y: (8 + 2) * 400 + 13 });
     expect(avatarCrop(agent({ agentSetting: 'tester' })).url).toEndWith('/chars/alchemist.png');
   });
 
   test('a worker shows the face of its trim block', () => {
     expect(avatarCrop(agent({ id: 'agent-1', isSubagent: true, depth: 1, subagentType: 'reviewer' })))
-      .toMatchObject({ sheetH: COLOR_BLOCKS * 288, y: 2 * 288 + 6 });
+      .toMatchObject({ sheetH: COLOR_BLOCKS * 240, y: 2 * 240 + 13 });
   });
 
-  test('a critter shows its row of the critter sheet', () => {
+  test('a critter shows its front view', () => {
     expect(avatarCrop(agent({ id: 'agent-1', isSubagent: true, depth: 1, subagentType: 'Explore' })))
-      .toMatchObject({ cell: 48, sheetW: 224, sheetH: 240, x: 4, y: 48 });
+      .toMatchObject({ cell: 48, sheetW: 224, sheetH: 960, x: 4, y: 192 });
   });
 });

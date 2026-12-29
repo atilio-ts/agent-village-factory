@@ -17,7 +17,7 @@ import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  AURA, COLOR_BLOCKS, CRITTERS, CRITTER_FRAME, CRITTER_SHEET, DOVE_SHEET, KING_SHEET, PROFESSIONS, SCARECROW_SHEET, SHEET_COLS, STATIC_IMAGES, STRIP_FRAMES,
+  AURA, COLOR_BLOCKS, CRITTERS, CRITTER_FRAME, CRITTER_SHEET, DIRECTIONS, DOVE_SHEET, KING_SHEET, PROFESSIONS, SCARECROW_SHEET, SHEET_COLS, STATIC_IMAGES, STRIP_FRAMES,
   charSheetPath, personFrame, rowsPerColor,
 } from '../client/src/game/themes/village16';
 
@@ -50,7 +50,7 @@ function collectExpected(): Expected[] {
   out.push({
     path: CRITTER_SHEET.path,
     source: 'critters',
-    size: { width: CRITTER_FRAME.width * STRIP_FRAMES, height: CRITTER_FRAME.height * CRITTERS.length },
+    size: { width: CRITTER_FRAME.width * STRIP_FRAMES, height: CRITTER_FRAME.height * CRITTERS.length * DIRECTIONS.length },
   });
   for (const sheet of [AURA, DOVE_SHEET, KING_SHEET, SCARECROW_SHEET]) {
     out.push({ path: sheet.path, source: sheet.key, size: { width: sheet.frameWidth * sheet.frames, height: sheet.frameHeight } });

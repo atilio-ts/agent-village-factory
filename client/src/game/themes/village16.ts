@@ -1,21 +1,39 @@
+import type * as Phaser from 'phaser';
 import { HERO_COLORS } from '../../types/agent';
 import type { Critter, HeroAction, PersonLook, Profession } from '../data/roles';
 
-/** Written by tools/art/build_theme.py. Every sprite is stored at double density and drawn at SPRITE_SCALE. */
+/** Written by tools/art/build_theme.py. Every sprite is cut on the pixel grid of its sheet and drawn at SPRITE_SCALE. */
 export const BASE = 'assets/themes/village16';
-export const SPRITE_SCALE = 0.5;
+/** One stored pixel is one screen pixel at this camera zoom. */
+export const NATIVE_ZOOM = 1.416;
+export const SPRITE_SCALE = 1 / NATIVE_ZOOM;
+
+/** At a whole scale the drawing lands on whole screen pixels, or the filter would blur it; at any other scale rounding bends it. */
+export function landsOnPixels(zoom: number): boolean {
+  const scale = zoom * SPRITE_SCALE;
+  return Math.round(scale) > 0 && Math.abs(scale - Math.round(scale)) < 0.002;
+}
+export function snapToPixels<T extends Phaser.GameObjects.GameObject>(object: T): T {
+  object.willRoundVertices = (camera) => landsOnPixels(camera.zoom);
+  return object;
+}
 export const SHEET_COLS = 8;
 
 interface FrameSize { width: number; height: number }
 export const CRITTER_FRAME: FrameSize = { width: 56, height: 48 };
 /** Knights need room for the thrust and the raised sword. */
 export const personFrame = (role: Profession): FrameSize =>
-  role === 'knight' ? { width: 96, height: 112 } : { width: 80, height: 96 };
+  role === 'knight' ? { width: 80, height: 88 } : { width: 64, height: 80 };
+/** Top of the head, hat included, in sheet pixels above the feet. */
+export const PERSON_HEIGHT: Record<Profession, number> = {
+  carpenter: 63, blacksmith: 67, alchemist: 65, mage: 75, sage: 67, knight: 73, writer: 69, peasant: 65,
+};
+export const CRITTER_HEIGHT = 46;
 
 export const PROFESSIONS: readonly Profession[] = [
   'carpenter', 'blacksmith', 'alchemist', 'mage', 'sage', 'knight', 'writer', 'peasant',
 ];
-/** Row order of critters.png. */
+/** Order of critters.png: one row per direction, in the order of DIRECTIONS, for each critter. */
 export const CRITTERS: readonly Critter[] = ['chicken', 'bird', 'dog', 'owl', 'cat'];
 
 /** Every strip has this many frames. */
@@ -24,12 +42,15 @@ export const STRIP_FRAMES = 4;
 export const STAND_FRAME = 1;
 export type Cell = readonly [row: number, col: number];
 export type Direction = 'down' | 'right' | 'up' | 'left';
+export const DIRECTIONS: readonly Direction[] = ['down', 'right', 'up', 'left'];
 export const WALK_CELL: Record<Direction, Cell> = { down: [0, 0], right: [0, 4], up: [1, 0], left: [1, 4] };
 /** The knight strikes the scarecrow from either side or from the front, with its back to the viewer. */
 export type ActionAnim = Exclude<HeroAction, 'slash'> | 'slash-right' | 'slash-left' | 'slash-up';
 export const ACTION_FPS: Record<ActionAnim, number> = {
   hammer: 6, saw: 6, stir: 6, cast: 4, gaze: 4, write: 4, pin: 3, 'slash-right': 6, 'slash-left': 6, 'slash-up': 6,
 };
+/** Strips that do not play straight through: the spoon goes back and forth, then it is lifted and held for a moment. */
+export const ACTION_STEPS: Partial<Record<ActionAnim, readonly number[]>> = { stir: [0, 1, 2, 1, 0, 1, 2, 3, 3, 3, 1] };
 /** Where each role's work animations sit in a color block. Keep in step with ACTION_CELLS in tools/art/characters.py. */
 export const ACTION_CELLS: Record<Profession, Partial<Record<ActionAnim, Cell>>> = {
   carpenter: { saw: [2, 0], pin: [2, 4] },
@@ -58,8 +79,8 @@ export function charFrame(look: Pick<PersonLook, 'role' | 'color' | 'outfit'>, [
   return (colorBlock(look) * rowsPerColor(look.role) + row) * SHEET_COLS + col + step;
 }
 
-export function critterFrame(critter: Critter, step = 0): number {
-  return CRITTERS.indexOf(critter) * STRIP_FRAMES + step;
+export function critterFrame(critter: Critter, dir: Direction = 'down', step = 0): number {
+  return (CRITTERS.indexOf(critter) * DIRECTIONS.length + DIRECTIONS.indexOf(dir)) * STRIP_FRAMES + step;
 }
 
 export const STATIC_IMAGES = {
@@ -69,11 +90,11 @@ export const STATIC_IMAGES = {
   permission: `${BASE}/permission.png`,
   anvil: `${BASE}/anvil.png`,
 } as const;
-export const AURA = { key: 'aura', path: `${BASE}/aura.png`, frameWidth: 96, frameHeight: 112, frames: 2 } as const;
+export const AURA = { key: 'aura', path: `${BASE}/aura.png`, frameWidth: 68, frameHeight: 80, frames: 2 } as const;
 export const CRITTER_SHEET = { key: 'critters', path: `${BASE}/critters.png` } as const;
 /** The king standing with his scepter; it freezes while the loop sleeps. */
-export const KING_SHEET = { key: 'king', path: `${BASE}/king.png`, frameWidth: 80, frameHeight: 96, frames: 4, fps: 2 } as const;
+export const KING_SHEET = { key: 'king', path: `${BASE}/king.png`, frameWidth: 64, frameHeight: 80, frames: 4, fps: 2 } as const;
 /** A dove with a letter flying right, one per external call. */
-export const DOVE_SHEET = { key: 'dove', path: `${BASE}/dove.png`, frameWidth: 64, frameHeight: 64, frames: 4 } as const;
+export const DOVE_SHEET = { key: 'dove', path: `${BASE}/dove.png`, frameWidth: 56, frameHeight: 48, frames: 4 } as const;
 /** Still, still, struck, springing back: played in step with the knight's slash. */
-export const SCARECROW_SHEET = { key: 'scarecrow', path: `${BASE}/scarecrow.png`, frameWidth: 80, frameHeight: 96, frames: 4 } as const;
+export const SCARECROW_SHEET = { key: 'scarecrow', path: `${BASE}/scarecrow.png`, frameWidth: 64, frameHeight: 80, frames: 4 } as const;

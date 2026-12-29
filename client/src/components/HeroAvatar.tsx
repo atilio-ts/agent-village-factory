@@ -1,7 +1,7 @@
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { lookForAgent } from '../game/data/roles';
 import {
-  COLOR_BLOCKS, CRITTERS, CRITTER_FRAME, CRITTER_SHEET, SHEET_COLS, STRIP_FRAMES, charSheetPath, colorBlock, personFrame, rowsPerColor,
+  COLOR_BLOCKS, CRITTERS, CRITTER_FRAME, CRITTER_SHEET, DIRECTIONS, SHEET_COLS, STRIP_FRAMES, charSheetPath, colorBlock, personFrame, rowsPerColor,
 } from '../game/themes/village16';
 import type { AgentState } from '../types/agent';
 
@@ -19,8 +19,8 @@ interface HeroAvatarProps {
 
 const DEFAULT_SIZE = 24;
 /** Side of the square with the face, and how far above the feet it starts, in sheet pixels. */
-const FACE = 52;
-const FACE_ABOVE_FEET = 90;
+const FACE = 40;
+const FACE_ABOVE_FEET = 67;
 
 /** A square crop (its side, the sheet size and the crop origin, in sheet pixels) showing the agent's face. */
 export function avatarCrop(agent: AgentState): { url: string; cell: number; sheetW: number; sheetH: number; x: number; y: number } {
@@ -30,9 +30,9 @@ export function avatarCrop(agent: AgentState): { url: string; cell: number; shee
       url: `/${CRITTER_SHEET.path}`,
       cell: CRITTER_FRAME.height,
       sheetW: CRITTER_FRAME.width * STRIP_FRAMES,
-      sheetH: CRITTER_FRAME.height * CRITTERS.length,
+      sheetH: CRITTER_FRAME.height * CRITTERS.length * DIRECTIONS.length,
       x: (CRITTER_FRAME.width - CRITTER_FRAME.height) / 2,
-      y: CRITTERS.indexOf(look.critter) * CRITTER_FRAME.height,
+      y: CRITTERS.indexOf(look.critter) * DIRECTIONS.length * CRITTER_FRAME.height,
     };
   }
   const { width, height } = personFrame(look.role);

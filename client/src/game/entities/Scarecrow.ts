@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import { ACTION_FPS, SCARECROW_SHEET, SPRITE_SCALE } from '../themes/village16';
+import { ACTION_FPS, SCARECROW_SHEET, SPRITE_SCALE, snapToPixels } from '../themes/village16';
 
 const HIT_ANIM = 'scarecrow-hit';
 
@@ -19,7 +19,7 @@ export class Scarecrow {
       });
     }
     // Just behind a knight standing on the same row, so the blade shows over the dummy.
-    this.sprite = scene.add.sprite(x, y, SCARECROW_SHEET.key, 0).setOrigin(0.5, 1).setScale(SPRITE_SCALE).setDepth(y - 0.5);
+    this.sprite = snapToPixels(scene.add.sprite(x, y, SCARECROW_SHEET.key, 0)).setOrigin(0.5, 1).setScale(SPRITE_SCALE).setDepth(y - 0.5);
   }
 
   get isShaking(): boolean {
