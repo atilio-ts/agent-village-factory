@@ -45,7 +45,7 @@ export function NoInstallBanner({ configDirs, connected }: Props) {
         <div className="no-install-title">No Claude Code installation detected</div>
         <div className="no-install-text">
           The server found no <code>~/.claude*</code> directory with session logs.
-          {' '}Start a Claude Code session to see heroes appear here.
+          {' '}Start a Claude Code session to see villagers appear here.
         </div>
       </div>
       <button

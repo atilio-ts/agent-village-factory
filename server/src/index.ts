@@ -192,7 +192,7 @@ setInterval(() => {
 await claudeProvider.start(providerHandlers);
 
 if (allConfigDirs().length === 0) {
-  console.warn('[Server] WARNING: no Claude Code install detected. Start a session to see heroes here.');
+  console.warn('[Server] WARNING: no Claude Code install detected. Start a session to see villagers here.');
 }
 
 // Seed the liveness registry with the same config dirs the watcher just

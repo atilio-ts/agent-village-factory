@@ -168,7 +168,7 @@ export function SettingsPanel({ settings, onChange, onClose }: SettingsPanelProp
         <div className="settings-section-label">Map</div>
         <Toggle
           label="Context bars"
-          hint="Show each hero's context-window occupancy above its head"
+          hint="Show each villager's context-window occupancy above its head"
           checked={settings.showContextBars}
           onToggle={(v) => onChange({ showContextBars: v })}
         />

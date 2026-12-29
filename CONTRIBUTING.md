@@ -1,6 +1,6 @@
 # Contributing to Agent Village Factory
 
-Issues and pull requests are welcome: bug reports with steps to reproduce (include your OS and `bun --version`), small feature proposals, and CC0 or similarly permissive 16 px art that fits the bundled village.
+Issues and pull requests are welcome: bug reports with steps to reproduce (include your OS and `bun --version`), small feature proposals, and CC0 or similarly permissive pixel art that matches the bundled village.
 
 ## Development setup
 

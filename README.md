@@ -1,17 +1,17 @@
 # Agent Village Factory
 
-A 16 px pixel-art medieval village that shows your Claude Code sessions as they work. You are the king, every session is a villager dressed in its project's color, and the subagents it launches are villagers at their trade. Use Claude Code as usual, in a terminal, app or IDE: the village reads the local session logs and follows along.
+A pixel-art medieval village that shows your Claude Code sessions as they work. You are the king, every session is a villager dressed in its project's color, and the subagents it launches are villagers at their trade. Use Claude Code as usual, in a terminal, app or IDE: the village reads the local session logs and follows along.
 
 ![The village with a few sessions at work](docs/media/village.png)
 
-This first version only watches. The plan is to grow it into a software factory where the village itself launches agents.
+Version 1.0 only watches. The plan is to grow it into a software factory where the village itself launches agents.
 
 ## What you see
 
 **Characters**
 
 - **King**: you. One, standing at the castle with his scepter; he breathes while the village is awake and freezes when it sleeps.
-- **Session**: every main Claude Code session, a villager whose whole outfit is its project's color. Sessions of the same project (same working directory) share a color; a new project picks one no other project uses. A session started with `claude --agent <name>` takes the trade of that agent from the table below (a peasant otherwise), but still walks to the building of the tool it uses.
+- **Session**: every main Claude Code session, a villager whose whole outfit is its project's color. Sessions of the same project (same working directory) share a color; a new project picks one no other project uses, until the eight colors run out and they repeat. A session started with `claude --agent <name>` takes the trade of that agent from the table below (a peasant otherwise), but still walks to the building of the tool it uses.
 - **Worker**: a first-level subagent with its own role. It wears only a trim of its session's color and stays at its trade, which comes from the subagent type:
 
   | Trade | Subagent types | Works at |
@@ -130,7 +130,7 @@ cp client/.env.example client/.env
 | `VITE_WS_URL` | client | `ws://<host>:4444/ws` | Server WebSocket URL |
 | `AGENTVILLAGE_NO_BANNER` | shell | unset | Skip the ASCII banner of `bun start` and `agentvillage` |
 
-If you change `PORT`, set `VITE_WS_URL` to the same port; if you change `CLIENT_PORT`, set `CLIENT_URL` to match.
+If you change `PORT`, set `VITE_WS_URL` to the same port (`ws://localhost:<port>/ws`, or `ws://<this computer's IP>:<port>/ws` if you also open the village from a phone); if you change `CLIENT_PORT`, set `CLIENT_URL` to match.
 
 The environment variables keep the `AGENT_QUEST_` prefix of the project this one was forked from.
 
