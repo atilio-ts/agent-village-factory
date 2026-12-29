@@ -1,6 +1,7 @@
 import { describe, test, expect } from 'bun:test';
 import { AgentStateManager } from './agent-state-manager';
 import type { ParsedEvent } from '../parsers/session-parser';
+import { parseJsonlLine } from '../parsers/session-parser';
 
 function makeEvent(overrides: Partial<ParsedEvent> = {}): ParsedEvent {
   return {
@@ -888,6 +889,26 @@ describe('AgentStateManager', () => {
       mgr.processEvent(makeEvent({ sessionId: 'agent-x-43e8a1e24296c9a5' }));
       expect(mgr.markTurnEnd('agent-x-43e8a1e24296c9a5')).toBe(false);
       expect(mgr.markTurnEnd('does-not-exist')).toBe(false);
+    });
+  });
+
+  describe('interrupted turn', () => {
+    const line = (type: string, message: object, at: number) =>
+      parseJsonlLine(JSON.stringify({ type, sessionId: 'sess-1', cwd: '/project', timestamp: new Date(at).toISOString(), message }))!;
+
+    test('sends the session to waiting, keeps its task and raises no error', () => {
+      const mgr = new AgentStateManager();
+      const t0 = Date.now() - 10_000;
+      const failed = { type: 'tool_result', is_error: true, content: 'ENOENT: no such file' };
+      mgr.processEvent(line('user', { role: 'user', content: 'fix the bug' }, t0));
+      mgr.processEvent(line('user', { role: 'user', content: [{ ...failed, tool_use_id: 'a' }] }, t0 + 1000));
+      mgr.processEvent(line('user', { role: 'user', content: [{ ...failed, tool_use_id: 'b' }] }, t0 + 2000));
+      mgr.processEvent(line('user', { role: 'user', content: [{ type: 'text', text: '[Request interrupted by user]' }] }, t0 + 3000));
+      const a = mgr.getAgent('sess-1')!;
+      expect(a.status).toBe('waiting');
+      expect(a.currentActivity).toBe('idle');
+      expect(a.currentTask).toBe('fix the bug');
+      expect(a.errorLevel).toBeUndefined();
     });
   });
 

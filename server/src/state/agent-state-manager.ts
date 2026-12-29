@@ -878,7 +878,7 @@ export class AgentStateManager {
    * tally.
    */
   private applyAttribution(agent: AgentState, event: ParsedEvent, countedNewMessage: boolean): void {
-    // `isTurnEnd` is only ever set on assistant-derived events.
+    // `isTurnEnd` is only set on assistant lines and on interrupted turns.
     if (event.isTurnEnd !== undefined) {
       agent.activeSkill = event.attribution?.skill;
     }

@@ -217,6 +217,9 @@ function isSlashCommandArtefact(content: string): boolean {
   return content.startsWith('<command-') || content.startsWith('<local-command-');
 }
 
+/** The line Claude Code writes when the user stops a turn with Esc. */
+const INTERRUPTED = /^\[Request interrupted by user(?: for tool use)?\]$/;
+
 const TASK_NOTIFICATION_PREFIX = '<task-notification>';
 
 /**
@@ -372,6 +375,22 @@ function parseMessageLine(userLine: JsonlLine): ParsedEvent | null {
     const notification = parseTaskNotification(content);
     if (notification !== null) {
       return telemetryEvent(userLine, { taskNotification: notification });
+    }
+    if (INTERRUPTED.test(content.trim())) {
+      return {
+        sessionId: userLine.sessionId,
+        slug: userLine.slug,
+        timestamp: new Date(userLine.timestamp).getTime(),
+        activity: 'idle',
+        toolCalls: [],
+        file: undefined,
+        command: undefined,
+        cwd: userLine.cwd,
+        kind: 'tool',
+        isTurnEnd: true,
+        // Stopping on purpose is no failure, so earlier tool errors raise no alert.
+        toolError: 'user',
+      };
     }
     return {
       sessionId: userLine.sessionId,

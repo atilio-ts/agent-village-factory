@@ -305,6 +305,29 @@ describe('parseJsonlLine', () => {
     expect(result!.timestamp).toBe(new Date('2026-04-15T17:30:00.000Z').getTime());
   });
 
+  test.each(['[Request interrupted by user]', '[Request interrupted by user for tool use]'])('%s ends the turn and is not a prompt', (text) => {
+    const line = JSON.stringify({
+      type: 'user',
+      timestamp: '2026-04-15T17:30:00.000Z',
+      sessionId: 'sess-1',
+      message: { role: 'user', content: [{ type: 'text', text }] },
+    });
+    const result = parseJsonlLine(line)!;
+    expect(result.isTurnEnd).toBe(true);
+    expect(result.kind).toBe('tool');
+    expect(result.currentTask).toBeUndefined();
+  });
+
+  test('a prompt that only quotes the interruption stays a prompt', () => {
+    const line = JSON.stringify({
+      type: 'user',
+      timestamp: '2026-04-15T17:30:00.000Z',
+      sessionId: 'sess-1',
+      message: { role: 'user', content: 'why do I see [Request interrupted by user]?' },
+    });
+    expect(parseJsonlLine(line)!.kind).toBe('task');
+  });
+
   test('user-role string with isMeta=true returns null', () => {
     const line = JSON.stringify({
       type: 'user',
