@@ -44,10 +44,10 @@ export type Cell = readonly [row: number, col: number];
 export type Direction = 'down' | 'right' | 'up' | 'left';
 export const DIRECTIONS: readonly Direction[] = ['down', 'right', 'up', 'left'];
 export const WALK_CELL: Record<Direction, Cell> = { down: [0, 0], right: [0, 4], up: [1, 0], left: [1, 4] };
-/** The knight strikes the scarecrow from either side or from the front, with its back to the viewer. */
-export type ActionAnim = Exclude<HeroAction, 'slash'> | 'slash-right' | 'slash-left' | 'slash-up';
+/** The knight strikes the scarecrow from either side. */
+export type ActionAnim = Exclude<HeroAction, 'slash'> | 'slash-right' | 'slash-left';
 export const ACTION_FPS: Record<ActionAnim, number> = {
-  hammer: 6, saw: 6, stir: 6, cast: 4, gaze: 4, write: 4, pin: 3, 'slash-right': 6, 'slash-left': 6, 'slash-up': 6,
+  hammer: 6, saw: 6, stir: 6, cast: 4, gaze: 4, write: 4, pin: 3, 'slash-right': 6, 'slash-left': 6,
 };
 /** Strips that do not play straight through: the spoon goes back and forth, then it is lifted and held for a moment. */
 export const ACTION_STEPS: Partial<Record<ActionAnim, readonly number[]>> = { stir: [0, 1, 2, 1, 0, 1, 2, 3, 3, 3, 1] };
@@ -58,7 +58,7 @@ export const ACTION_CELLS: Record<Profession, Partial<Record<ActionAnim, Cell>>>
   alchemist: { stir: [2, 0], pin: [2, 4] },
   mage: { cast: [2, 0], pin: [2, 4] },
   sage: { gaze: [2, 0], pin: [2, 4] },
-  knight: { 'slash-right': [2, 0], pin: [2, 4], 'slash-left': [3, 0], 'slash-up': [3, 4] },
+  knight: { 'slash-right': [2, 0], pin: [2, 4], 'slash-left': [3, 0] },
   writer: { write: [2, 0], pin: [2, 4] },
   peasant: { saw: [2, 0], pin: [2, 4], hammer: [3, 0], stir: [3, 4], write: [4, 0], cast: [4, 4] },
 };

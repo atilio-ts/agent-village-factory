@@ -26,13 +26,13 @@ export const SCARECROWS: ReadonlyArray<{ x: number; y: number; spots: Point[] }>
 /** Every knight spot, scarecrow by scarecrow; the barracks spots start with these. */
 export const TRAINING_SPOTS: ReadonlyArray<Point> = SCARECROWS.flatMap((s) => s.spots);
 
-export interface Training { scarecrow: number; face: 'right' | 'left' | 'up' }
+export interface Training { scarecrow: number; face: 'right' | 'left' }
 
 /** The scarecrow a knight standing on this spot trains on, facing it; null for any other spot. */
 export function trainingAt(spot: Point): Training | null {
   for (const [i, s] of SCARECROWS.entries()) {
     if (s.spots.some((p) => p.x === spot.x && p.y === spot.y)) {
-      return { scarecrow: i, face: spot.x === s.x ? 'up' : spot.x < s.x ? 'right' : 'left' };
+      return { scarecrow: i, face: spot.x < s.x ? 'right' : 'left' };
     }
   }
   return null;

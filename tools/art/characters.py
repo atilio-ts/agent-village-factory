@@ -13,7 +13,7 @@ FRAME = (64, 80)
 WIDE_FRAME = {'knight': (80, 88)}  # room for the thrust and the raised sword
 # Side of a drawn pixel on each sheet, in sheet pixels.
 PITCH = {'carpenter': 3.55, 'blacksmith': 3.45, 'alchemist': 3.62, 'mage': 3.15, 'sage': 3.45, 'knight': 3.25, 'writer': 3.5,
-         'peasant': 3.6, 'peasant-work': 3.45, 'knight-strike': 5.25, 'stir': 6, 'king': 6.95, 'scarecrow': 10.5, 'objects': 4.5, 'markers': 17.56,
+         'peasant': 3.6, 'peasant-work': 3.45, 'stir': 6, 'king': 6.95, 'scarecrow': 10.5, 'objects': 4.5, 'markers': 17.56,
          'critters-side': 4.87, 'critters-front': 4.15, 'critters-back': 5.21}
 ROLES = ['carpenter', 'blacksmith', 'alchemist', 'mage', 'sage', 'knight', 'writer', 'peasant']
 ACTION = {'carpenter': 'saw', 'blacksmith': 'hammer', 'mage': 'cast', 'sage': 'gaze', 'knight': 'slash-right',
@@ -611,8 +611,6 @@ def person(role):
     read, reach = strip(role, board[:2], back[1], p, size)
     out['pin'] = [read, read, reach, reach]
     if role == 'knight':
-        strike = cells('knight-strike', 4, 1)[0]
-        out['slash-up'] = strip('knight-strike', strike, strike[3], (PITCH['knight-strike'],) * 2, size)
         out['slash-left'] = flip(out['slash-right'])
     if role == 'peasant':
         rows = cells('peasant-work', 4, 5)
@@ -905,7 +903,7 @@ ACTION_CELLS = {
     'alchemist': {'stir': (2, 0), 'pin': (2, 4)},
     'mage': {'cast': (2, 0), 'pin': (2, 4)},
     'sage': {'gaze': (2, 0), 'pin': (2, 4)},
-    'knight': {'slash-right': (2, 0), 'pin': (2, 4), 'slash-left': (3, 0), 'slash-up': (3, 4)},
+    'knight': {'slash-right': (2, 0), 'pin': (2, 4), 'slash-left': (3, 0)},
     'writer': {'write': (2, 0), 'pin': (2, 4)},
     'peasant': {'saw': (2, 0), 'pin': (2, 4), 'hammer': (3, 0), 'stir': (3, 4), 'write': (4, 0), 'cast': (4, 4)},
 }

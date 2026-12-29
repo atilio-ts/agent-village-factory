@@ -48,7 +48,7 @@ describe('sheet cells', () => {
         for (const activity of activities) {
           const action = actionFor({ kind: 'person', role, color: 'blue', outfit }, activity);
           if (action === null) continue;
-          const strips = action === 'slash' ? ['slash-right', 'slash-left', 'slash-up'] : [action];
+          const strips = action === 'slash' ? ['slash-right', 'slash-left'] : [action];
           for (const strip of strips) expect(Object.keys(ACTION_CELLS[role]), `${role} ${activity}`).toContain(strip);
         }
       }

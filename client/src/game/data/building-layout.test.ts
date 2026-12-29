@@ -33,7 +33,7 @@ describe('training ground', () => {
     expect(slots.slice(0, TRAINING_SPOTS.length)).toEqual([...TRAINING_SPOTS]);
     SCARECROWS.forEach((scarecrow, i) => {
       for (const spot of scarecrow.spots) {
-        expect(trainingAt(spot)).toEqual({ scarecrow: i, face: spot.x === scarecrow.x ? 'up' : spot.x < scarecrow.x ? 'right' : 'left' });
+        expect(trainingAt(spot)).toEqual({ scarecrow: i, face: spot.x < scarecrow.x ? 'right' : 'left' });
       }
     });
   });

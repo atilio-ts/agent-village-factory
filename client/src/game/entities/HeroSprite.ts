@@ -12,7 +12,7 @@ import {
 import type { Scarecrow } from './Scarecrow';
 
 /** A knight on a training spot: the scarecrow it strikes and the side it faces. */
-export interface TrainingSpot { scarecrow: Pick<Scarecrow, 'hit'>; face: 'right' | 'left' | 'up' }
+export interface TrainingSpot { scarecrow: Pick<Scarecrow, 'hit'>; face: 'right' | 'left' }
 
 /** World pixels per second (about three tiles). */
 const MOVE_SPEED = 45;

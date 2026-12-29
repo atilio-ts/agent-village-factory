@@ -31,7 +31,7 @@ Under `client/public/assets/themes/village16/`:
 | 0 | walk down | walk right |
 | 1 | walk up | walk left |
 | 2 | the role's trade: saw, hammer, stir, cast, gaze, write or slash-right (saw for the peasant) | pin: reads the notice board and reaches up, back to the viewer |
-| 3 | hammer (peasant), slash-left (knight) | stir (peasant), slash-up (knight, back to the viewer, for the spot in front of the scarecrow) |
+| 3 | hammer (peasant), slash-left (knight) | stir (peasant) |
 | 4 | write (peasant) | cast (peasant) |
 
 - Peasants, the usual session, do the trade of the building they work at. A session with another trade does its own in any workshop.
