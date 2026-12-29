@@ -142,6 +142,8 @@ export class BootScene extends Phaser.Scene {
     this.onConnected = () => {
       if (this.hasTransitioned) return;
       this.hasTransitioned = true;
+      this.game.loop.resetDelta();
+      this.game.loop.wake();
       try {
         setStartupStatus('Preparing your village...');
         this.statusText.setText('Connected! Entering village...');
@@ -154,7 +156,14 @@ export class BootScene extends Phaser.Scene {
     };
     eventBridge.on('ws:connected', this.onConnected);
 
+    // Nothing moves until the server answers, so the loop sleeps after drawing.
+    const sleepUntilConnected = () => {
+      if (!this.hasTransitioned) this.game.loop.sleep();
+    };
+    this.game.events.on(Phaser.Core.Events.POST_RENDER, sleepUntilConnected);
+
     const cleanup = () => {
+      this.game.events.off(Phaser.Core.Events.POST_RENDER, sleepUntilConnected);
       if (this.onConnected !== null) {
         eventBridge.off('ws:connected', this.onConnected);
         this.onConnected = null;
