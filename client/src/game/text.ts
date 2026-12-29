@@ -10,10 +10,7 @@ let currentTextRes = computeTextRes();
 // Every crisp Text, so a DPR change can re-render them instead of leaving them blurry.
 const crispTexts = new Set<Phaser.GameObjects.Text>();
 
-/**
- * Text that stays readable under `pixelArt: true`: every `updateText()` re-uploads the
- * canvas and resets the filter to NEAREST, so LINEAR is re-applied after each upload.
- */
+/** Text that keeps its resolution in step with the DPR. */
 export function addCrispText(
   scene: Phaser.Scene,
   x: number,
@@ -22,14 +19,7 @@ export function addCrispText(
   style: Phaser.Types.GameObjects.Text.TextStyle,
 ): Phaser.GameObjects.Text {
   const t = scene.add.text(x, y, text, { resolution: currentTextRes, ...style });
-  const reapplyFilter = () => t.texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
-  reapplyFilter();
-  const original = t.updateText.bind(t);
-  t.updateText = () => {
-    const r = original();
-    reapplyFilter();
-    return r;
-  };
+  t.texture.setSmoothPixelArt(false);
   crispTexts.add(t);
   t.once(Phaser.GameObjects.Events.DESTROY, () => crispTexts.delete(t));
   return t;

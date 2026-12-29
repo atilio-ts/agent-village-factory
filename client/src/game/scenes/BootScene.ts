@@ -10,6 +10,16 @@ import { sceneRenderScale } from '../dpr';
 
 
 
+/** The top row of every cell is empty; skipping it keeps the feet of the cell above out of the smooth filter. */
+function trimTopRow(texture: Phaser.Textures.Texture): void {
+  for (const name of texture.getFrameNames()) {
+    const frame = texture.get(name);
+    const { cutX, cutY, width, height } = frame;
+    frame.setSize(width, height - 1, cutX, cutY + 1);
+    frame.setTrim(width, height, 0, 1, width, height - 1);
+  }
+}
+
 const UI_FONT = "'Press Start 2P', monospace";
 
 export class BootScene extends Phaser.Scene {
@@ -29,8 +39,10 @@ export class BootScene extends Phaser.Scene {
     });
 
     for (const [key, path] of Object.entries(STATIC_IMAGES)) this.load.image(key, path);
-    const sheet = (key: string, path: string, width: number, height: number) =>
+    const sheet = (key: string, path: string, width: number, height: number) => {
       this.load.spritesheet(key, path, { frameWidth: width, frameHeight: height });
+      this.load.once(`${Phaser.Loader.Events.FILE_KEY_COMPLETE}spritesheet-${key}`, () => trimTopRow(this.textures.get(key)));
+    };
     for (const role of PROFESSIONS) {
       const { width, height } = personFrame(role);
       sheet(charTextureKey(role), charSheetPath(role), width, height);

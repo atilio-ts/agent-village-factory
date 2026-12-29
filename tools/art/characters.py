@@ -455,9 +455,10 @@ def scarecrow():
     still, struck = cells('scarecrow', 2, 1)[0]
     f = (still[3] - still[1]) / SCARECROW_H
     out = []
-    for x0, y0, x1, y1 in (still, struck):
+    for k, (x0, y0, x1, y1) in enumerate((still, struck)):
         pole = ink(sheet('scarecrow')).crop((x0, y1 - 40, x1, y1)).getbbox()
-        left = round(x0 + (pole[0] + pole[2]) / 2 - FRAME[0] * f / 2)
+        # the struck one sits 1 px to the right so its hand clears the edge of the cell
+        left = round(x0 + (pole[0] + pole[2]) / 2 - (FRAME[0] / 2 + k) * f)
         out.append(downscale(window('scarecrow', (x0, y0, x1, y1), left, round(y1 - FRAME[1] * f), FRAME, f), FRAME, f))
     return [out[0], out[0], out[1], lean(out[0], 5)]
 
@@ -602,6 +603,9 @@ ACTION_CELLS = {
 
 def paste_strip(out, frames, x, y):
     for k, f in enumerate(frames):
+        alpha = f.getchannel('A')
+        if any(alpha.crop(edge).getbbox() for edge in ((0, 0, f.width, 1), (0, 0, 1, f.height), (f.width - 1, 0, f.width, f.height))):
+            raise ValueError(f'frame {k + 1}: the drawing touches the top or a side of its cell and would bleed into the next one')
         out.paste(f, (x + k * f.width, y))
 
 

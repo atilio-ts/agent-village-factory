@@ -21,7 +21,7 @@ Under `client/public/assets/themes/village16/`:
 
 ## Character sheets
 
-- Frames are 80×96 (96×112 for the knight, who needs room for the thrust and the raised sword), 8 per row, feet on the last row.
+- Frames are 80×96 (96×112 for the knight, who needs room for the thrust and the raised sword), 8 per row, feet on the last row. The top row and both side columns of every cell stay empty, in every sheet: the client skips the top row and the build stops if a drawing touches them.
 - Each color in `HERO_COLORS` gets a block of 3 rows (4 for the knight, 5 for the peasant). The worker blocks come first (linen clothes, only the detail in the color; the alchemist's potion too), then the session blocks (all the clothes in the color, the detail darker): 16 blocks in all.
 - Every strip is 4 frames long and starts at column 0 or 4. The second walk frame is also the one for standing still.
 
