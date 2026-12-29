@@ -40,7 +40,7 @@ This first version only watches. The plan is to grow it into a software factory 
 | `WebFetch`, `WebSearch` and remote MCP servers | Post office |
 | Thinking, or between tools | Castle |
 | Waiting for your input | Plaza, with a white "!" bubble |
-| Idle, finished or failed | Into the tavern |
+| Idle or finished | Into the tavern |
 
 MCP servers that run on your machine stand in for a built-in tool, so they go where that tool goes: `filestash`, `cachebro`, `cachebro-sqlite`, `code-review-graph`, `graphify`, `ide`, `idea` and `context-mode` read at the library, their tools that write go to the workshop and those that run code to the forge. At the forge, workshop, laboratory and library a peasant session does that building's trade, and a session with a trade of its own brings it along (a knight only strikes scarecrows, so it stands); at the castle and the notice board it stands with its back to you.
 
@@ -50,7 +50,7 @@ While it works, a character does its trade: the alchemist stirs a cauldron, the 
 
 **Interface**
 
-- Hover a character for a tooltip with its name, model, role, task, tool, skill and context; click it to keep the tooltip and open the detail panel (status, context, skills and plugins, delegation, parent, current file or command, project, last message, files modified and errors).
+- Hover a character for a tooltip with its name, role, task, tool, skill and context; click it to keep the tooltip and open the detail panel (status, model, current file or command, tokens, context, delegation, parent, project, last message, files modified and errors).
 - The top bar shows the connection, live sessions and how many are waiting.
 - The party list, folded into a small button at the top left, lists the sessions with their subagents. Two sessions of one project are told apart by the session title, else the git branch, else `#` and part of the session id.
 - The `>_` button opens a one-line-per-event console of tool calls, waits, permission prompts, errors and finished agents. With a character selected it only shows that one.
@@ -71,7 +71,7 @@ bun install
 bun start
 ```
 
-Open <http://localhost:4445>. Every `~/.claude*` directory with a `projects/` folder is picked up (for example `~/.claude` and `~/.claude-work`), and logs are polled every 2 seconds.
+Open <http://localhost:4445>, or the network URL printed at startup from a phone on the same Wi-Fi (see [LAN access](#configuration)). Every `~/.claude*` directory with a `projects/` folder is picked up (for example `~/.claude` and `~/.claude-work`), and logs are polled every 2 seconds.
 
 Optionally, link the launcher so you can start it from anywhere:
 
@@ -121,9 +121,9 @@ cp client/.env.example client/.env
 | Variable | Where | Default | Purpose |
 |---|---|---|---|
 | `PORT` | server | `4444` | HTTP and WebSocket port |
-| `CLIENT_URL` | server | `http://localhost:4445` | CORS origin |
+| `CLIENT_URL` | server | `http://localhost:4445` | URL of the client; only pages on its port may connect |
 | `AGENT_QUEST_CLAUDE_CONTEXT_WINDOW` | server | unset | Context window size in tokens for every session |
-| `AGENT_QUEST_LAN` | server and client | off | Serve to other devices on the same network |
+| `AGENT_QUEST_LAN` | server and client | on | Serve to other devices on the same network; `0` turns it off |
 | `CLIENT_PORT` | client | `4445` | Vite dev server port |
 | `VITE_WS_URL` | client | `ws://<host>:4444/ws` | Server WebSocket URL |
 | `AGENTVILLAGE_NO_BANNER` | shell | unset | Skip the ASCII banner of `bun start` and `agentvillage` |
@@ -134,7 +134,7 @@ The environment variables keep the `AGENT_QUEST_` prefix of the project this one
 
 **Context window.** Claude Code never writes the window size to its logs, so the server reads the `model` set in your `settings.json` (a `[1m]` suffix means the 1M window), switches to 1M once a session passes 200k tokens, and otherwise assumes 200k. `AGENT_QUEST_CLAUDE_CONTEXT_WINDOW` overrides all of that. Token figures marked `~` in the detail panel are estimates (characters ÷ 4).
 
-**LAN access.** Set `AGENT_QUEST_LAN=1` on both sides, for one run (`AGENT_QUEST_LAN=1 bun start`) or in the two `.env` files. The server prints the URLs other devices can open, and the client talks to the same host it was loaded from. This exposes your agents' tool calls, file paths and command output to anyone on that network.
+**LAN access.** The village is open to your network, so a phone or tablet can work as a second monitor: the server prints its URL at startup (`From your phone, on the same Wi-Fi: http://192.168.x.x:4445`). Use that URL rather than the computer's name (`my-mac.local` is refused). The first time, macOS may ask to allow incoming connections. There is no password: anyone on that network can see your agents' tool calls, file paths and messages. On a network you don't trust, start it with `AGENT_QUEST_LAN=0 bun start`, or set that in both `.env` files. Everything else is refused: web pages from other sites, and devices that reach this machine another way, such as a VPN.
 
 ## Development
 

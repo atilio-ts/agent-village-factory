@@ -44,9 +44,9 @@ function strictAssets404() {
   };
 }
 
+/** On unless turned off explicitly; same rule as the server. */
 function isLanEnabled(env: Record<string, string>): boolean {
-  const v = (env.AGENT_QUEST_LAN ?? '').toLowerCase();
-  return v === '1' || v === 'true' || v === 'yes' || v === 'on';
+  return !/^(0|false|no|off)$/i.test((env.AGENT_QUEST_LAN ?? '').trim());
 }
 
 export default defineConfig(({ mode }) => {
@@ -55,9 +55,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), strictAssets404()],
     server: {
-      // `host: true` binds to 0.0.0.0 so other devices on the LAN can reach
-      // the dev server. Opt-in via AGENT_QUEST_LAN=1 — default stays on
-      // localhost so nothing leaks to the network without explicit consent.
+      // `host: true` lets other devices on the LAN open the village.
       host: lan ? true : 'localhost',
       port: Number(env.CLIENT_PORT) || 4445,
       strictPort: true,

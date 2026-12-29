@@ -1,4 +1,3 @@
-import { networkInterfaces } from 'node:os';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { AgentStateManager } from './state/agent-state-manager';
@@ -8,29 +7,15 @@ import { WebSocketServer } from './ws/websocket-server';
 import type { WsClient } from './ws/websocket-server';
 import { ClaudeProvider } from './providers/claude-provider';
 import type { ProviderHandlers, SessionStartPayload, SessionEventsPayload } from './providers/types';
-import type { ParsedEvent } from './parsers/session-parser';
 import { MAX_NOTIFICATION_BYTES, parseNotification } from './hooks/notification';
-import type { AgentState } from './types';
+import {
+  isAllowedOrigin, isAllowedRequest, isLanEnabled, isMisconfiguredClient, lanClientUrls, listLanAddresses, type AccessRules,
+} from './access';
+import { feedRows } from './feed';
 
-/** Return IPv4 addresses bound to non-internal, non-link-local interfaces. */
-function listLanAddresses(): string[] {
-  const ifaces = networkInterfaces();
-  const out: string[] = [];
-  for (const entries of Object.values(ifaces)) {
-    if (entries === undefined) continue;
-    for (const e of entries) {
-      if (e.family !== 'IPv4') continue;
-      if (e.internal) continue;
-      if (e.address.startsWith('169.254.')) continue; // link-local, skip
-      out.push(e.address);
-    }
-  }
-  return out;
-}
-
-const PORT = Number(process.env.PORT) || 4444;
+const PORT = Number(process.env.PORT || 4444);
 const CLIENT_URL = process.env.CLIENT_URL ?? 'http://localhost:4445';
-const LAN_ENABLED = /^(1|true|yes|on)$/i.test(process.env.AGENT_QUEST_LAN ?? '');
+const LAN_ENABLED = isLanEnabled(process.env.AGENT_QUEST_LAN);
 const IDLE_THRESHOLD_MS = 5 * 60_000;       // 5 minutes without events → idle
 const COMPLETED_THRESHOLD_MS = 30 * 60_000; // 30 minutes idle → completed
 const STALE_THRESHOLD_MS = 2 * 60 * 60_000; // 2 hours completed → remove (keep min 5)
@@ -58,18 +43,29 @@ const stateManager = new AgentStateManager({
 });
 const wsServer = new WebSocketServer();
 
-// --- CORS for client on :4445 ---
-// In LAN mode we reflect any origin (the client is served from the host's
-// LAN IP which we can't know in advance). Otherwise we stick to the
-// configured CLIENT_URL for a tight localhost-only default.
-console.log('[Server] CORS config', {
-  LAN_ENABLED,
-  AGENT_QUEST_LAN_env: process.env.AGENT_QUEST_LAN ?? '(unset)',
-  CLIENT_URL,
-});
-app.use('*', cors({
-  origin: LAN_ENABLED ? (origin) => origin ?? CLIENT_URL : CLIENT_URL,
-}));
+// --- Access: only the village's own pages, from this machine or the LAN ---
+const ACCESS_TTL_MS = 5_000; // how long a Wi-Fi change may go unnoticed
+let rules: AccessRules = { clientUrl: CLIENT_URL, lan: [] };
+let rulesReadAt = 0;
+function accessRules(): AccessRules {
+  if (LAN_ENABLED && Date.now() - rulesReadAt > ACCESS_TTL_MS) {
+    rules = { clientUrl: CLIENT_URL, lan: listLanAddresses() };
+    rulesReadAt = Date.now();
+  }
+  return rules;
+}
+
+let warnedAboutPort = false;
+function refuse(req: Request): Response {
+  const origin = req.headers.get('origin') ?? '';
+  if (!warnedAboutPort && isMisconfiguredClient(origin, accessRules())) {
+    warnedAboutPort = true;
+    console.warn(`[Server] Refused the village at ${origin}: set CLIENT_URL to its port (now ${CLIENT_URL}).`);
+  }
+  return new Response('Forbidden', { status: 403 });
+}
+
+app.use('*', cors({ origin: (origin) => (isAllowedOrigin(origin, accessRules()) ? origin : CLIENT_URL) }));
 
 // --- HTTP endpoints ---
 app.get('/api/health', (c) => c.json({ status: 'ok', agents: stateManager.getAll().length, clients: wsServer.clientCount }));
@@ -96,59 +92,6 @@ app.post('/api/hooks/notification', async (c) => {
 });
 
 // --- Provider handlers: shared logic that every SessionProvider feeds into ---
-function broadcastAgentEventSideEffects(event: ParsedEvent, agent: AgentState): void {
-  // Broadcast activity log for tool calls. Skill rows show the skill name —
-  // the tool has no file/command to show otherwise.
-  for (const tc of event.toolCalls) {
-    const skill = tc.name === 'Skill' && typeof tc.input['skill'] === 'string' ? tc.input['skill'] : undefined;
-    const detail = skill ?? event.file ?? event.command ?? '';
-    wsServer.broadcastActivityLog(event.sessionId, tc.name, detail, tc.timestamp);
-  }
-
-  // Every failed tool result gets a row, whatever its error level; user rejections are not failures.
-  if (event.toolError !== undefined && event.toolError !== 'user' && event.errorText) {
-    wsServer.broadcastActivityLog(event.sessionId, 'Error', event.errorText, event.timestamp);
-  }
-
-  // Skills loaded without a Skill tool call still get a feed row.
-  if (event.skillInvocations !== undefined && !event.toolCalls.some((tc) => tc.name === 'Skill')) {
-    for (const name of event.skillInvocations) {
-      wsServer.broadcastActivityLog(event.sessionId, 'Skill', name, event.timestamp);
-    }
-  }
-
-  // Context compaction: the conversation was summarized to make room.
-  if (event.isCompaction === true) {
-    const n = agent.context?.compactions ?? 1;
-    wsServer.broadcastActivityLog(event.sessionId, 'Compact', `context compacted (#${n})`, event.timestamp);
-  }
-
-  // User prompts: feed shows the message that kicked off the turn.
-  // Skip resume hints (historical last-prompt dumps) and subagents (their
-  // "prompt" is the parent's tool_use input, already visible as a Task row).
-  if (
-    event.kind === 'task' &&
-    event.currentTask !== undefined &&
-    event.isResumeHint !== true &&
-    !agent.isSubagent
-  ) {
-    const detail = event.currentTask.length > 500
-      ? `${event.currentTask.slice(0, 500)}…`
-      : event.currentTask;
-    wsServer.broadcastActivityLog(event.sessionId, 'Prompt', detail, event.timestamp);
-  }
-
-  // Claude's text reply at turn-end. The full message lives on AgentState
-  // (DetailPanel lets the user expand it), but the activity feed row stays
-  // compact — cap it here so scrolling the feed doesn't render walls of text.
-  if (event.isTurnEnd === true && event.lastMessage !== undefined) {
-    const feedDetail = event.lastMessage.length > 300
-      ? `${event.lastMessage.slice(0, 300)}…`
-      : event.lastMessage;
-    wsServer.broadcastActivityLog(event.sessionId, 'Reply', feedDetail, event.timestamp);
-  }
-}
-
 function sessionMetaOf(payload: SessionStartPayload | SessionEventsPayload): SessionMeta {
   return {
     configDir: payload.configDir,
@@ -201,7 +144,9 @@ const providerHandlers: ProviderHandlers = {
         wsServer.broadcastAgentUpdate(other);
       }
 
-      broadcastAgentEventSideEffects(event, result.agent);
+      for (const row of feedRows(event, result.agent)) {
+        wsServer.broadcastActivityLog(event.sessionId, row.action, row.detail, row.timestamp);
+      }
     }
   },
 };
@@ -279,7 +224,10 @@ setInterval(() => {
 // --- Start ---
 const server = Bun.serve({
   port: PORT,
+  hostname: LAN_ENABLED ? undefined : 'localhost',
   fetch(req, server) {
+    if (!isAllowedRequest(req, server.requestIP(req)?.address ?? '', accessRules())) return refuse(req);
+
     // WebSocket upgrade
     if (new URL(req.url).pathname === '/ws') {
       const id = crypto.randomUUID();
@@ -305,19 +253,10 @@ const server = Bun.serve({
   },
 });
 
-console.log(`[Server] Agent Village Factory server running on http://localhost:${PORT}`);
-console.log(`[Server] WebSocket endpoint: ws://localhost:${PORT}/ws`);
-console.log(`[Server] Health check: http://localhost:${PORT}/api/health`);
-
+console.log(`[Server] API and WebSocket on port ${server.port}`);
+console.log(`[Server] Open the village: ${CLIENT_URL}`);
 if (LAN_ENABLED) {
-  const lanIps = listLanAddresses();
-  if (lanIps.length === 0) {
-    console.log(`[Server] LAN mode enabled but no non-internal IPv4 interfaces found.`);
-  } else {
-    console.log(`[Server] LAN mode enabled — reachable from other devices at:`);
-    for (const ip of lanIps) {
-      console.log(`[Server]   http://${ip}:${PORT} (API)  |  http://${ip}:4445 (UI)`);
-    }
-    console.log(`[Server] If this is the first time, macOS will prompt to allow incoming connections — click Allow.`);
-  }
+  const urls = lanClientUrls(accessRules());
+  if (urls.length === 0) console.log('[Server] No network found, so other devices cannot open it.');
+  for (const url of urls) console.log(`[Server] From your phone, on the same Wi-Fi: ${url}`);
 }
