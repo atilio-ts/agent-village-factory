@@ -161,9 +161,13 @@ export class BootScene extends Phaser.Scene {
       if (!this.hasTransitioned) this.game.loop.sleep();
     };
     this.game.events.on(Phaser.Core.Events.POST_RENDER, sleepUntilConnected);
+    // Resizing clears the canvas, so it needs another frame.
+    const redraw = () => this.game.loop.wake();
+    this.scale.on('resize', redraw);
 
     const cleanup = () => {
       this.game.events.off(Phaser.Core.Events.POST_RENDER, sleepUntilConnected);
+      this.scale.off('resize', redraw);
       if (this.onConnected !== null) {
         eventBridge.off('ws:connected', this.onConnected);
         this.onConnected = null;
