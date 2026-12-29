@@ -55,6 +55,42 @@ describe('findRoadPath', () => {
     expect(findRoadPath({ x: -60, y: 60 }, { x: 60, y: 60 })).toContainEqual({ x: 0, y: 0 });
   });
 
+  test('two spots on one street never walk out to a waypoint past them and back', () => {
+    setRoadNetwork([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 200, y: 0 }], [[0, 1], [1, 2]]);
+    const path = findRoadPath({ x: 150, y: 8 }, { x: 120, y: 8 });
+    for (const p of path) expect(p.x >= 120 && p.x <= 150).toBe(true);
+  });
+
+  test('a walker on a street leaves along it, not diagonally to a waypoint of another street', () => {
+    setRoadNetwork(
+      [{ x: 0, y: 0 }, { x: 200, y: 0 }, { x: 100, y: 30 }, { x: 100, y: 200 }],
+      [[0, 1], [0, 2], [2, 3]],
+    );
+    const path = findRoadPath({ x: 150, y: 0 }, { x: 100, y: 200 });
+    for (const p of path) expect(p.y === 0 || p.x === 100 || p.y === 30 * (p.x / 100)).toBe(true);
+    expect(path).toContainEqual({ x: 0, y: 0 });
+  });
+
+  test('no walk between spots or doors strays from the roads or crosses the king', () => {
+    const points = [layout.spawn, ...Object.values(layout.buildings).flatMap((b) => [b.door, ...b.slots])];
+    const edges = layout.edges as [number, number][];
+    const onRoad = (p: { x: number; y: number }) => edges.some(([a, b]) => {
+      const pa = layout.waypoints[a]!;
+      const pb = layout.waypoints[b]!;
+      const x = Math.max(Math.min(pa.x, pb.x), Math.min(Math.max(pa.x, pb.x), p.x));
+      const y = Math.max(Math.min(pa.y, pb.y), Math.min(Math.max(pa.y, pb.y), p.y));
+      return Math.abs(p.x - x) + Math.abs(p.y - y) <= 60;
+    });
+    for (const from of points) {
+      for (const to of points) {
+        for (const p of findRoadPath(from, to)) {
+          expect(onRoad(p), `${from.x},${from.y} to ${to.x},${to.y} at ${p.x},${p.y}`).toBe(true);
+          expect(Math.abs(p.x - layout.king.x) < 16 && Math.abs(p.y - layout.king.y) < 10).toBe(false);
+        }
+      }
+    }
+  });
+
   test('every building door of the village is reachable from the spawn', () => {
     for (const { door } of Object.values(layout.buildings)) {
       const path = findRoadPath(layout.spawn, door);

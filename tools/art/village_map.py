@@ -492,7 +492,7 @@ def row(x, y, step, n=3):
     return sorted(((round(x + (k - (n - 1) / 2) * step), y) for k in range(n)), key=lambda p: (abs(p[0] - x), p[0]))
 
 
-KING = (CX, 284)  # at the foot of the castle stairs
+KING = (CX, 272)  # at the foot of the castle stairs, clear of the street
 SPAWN_Y = 712  # on the entrance road, below the arch
 ANVIL = (16, -13, 34)  # half width, top from the feet and depth of the anvil centred in front of a smith
 STREET_ROW = 300
@@ -501,7 +501,7 @@ DOORS = {'forge': (240, NY), 'castle': (CX, NY), 'workshop': (76, NY), 'board': 
          'barracks': (1160, NY), 'lab': (415, SY), 'tower': (236, SY), 'library': (956, SY), 'plaza': (CX, 596)}
 SPOTS = {'forge': row(240, NY, 48), 'castle': [(CX - 40, 298), (CX + 40, 298), (CX - 72, 298)],
          'workshop': row(76, STREET_ROW, 48), 'board': row(360, STREET_ROW, 36), 'post': row(968, STREET_ROW, 40),
-         'barracks': row(1160, STREET_ROW, 40), 'lab': row(415, SY + 10, 48), 'tower': row(236, SY + 10, 40),
+         'barracks': row(1160, STREET_ROW - 4, 40), 'lab': row(415, SY + 10, 48), 'tower': row(236, SY + 10, 40),
          'library': row(956, SY + 10, 48), 'plaza': row(CX, 596, 30, 6)}
 TAVERN = (100, SY)
 SCARECROWS = [(1166, 394), (1276, 394)]

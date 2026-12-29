@@ -13,7 +13,7 @@ import { worldToViewport, type CanvasBox, type TooltipAnchor } from '../tooltipA
 import { destinationFor, hideAt, lookForAgent, lookKey } from '../data/roles';
 import { DOVE_SHEET, KING_SHEET, NATIVE_ZOOM, SPRITE_SCALE, snapToPixels } from '../themes/village16';
 import { dovesToLaunch } from '../doves';
-import { fitZoom, zoomAroundPointer } from '../cameraZoom';
+import { fitZoom, startZoom, zoomAroundPointer } from '../cameraZoom';
 import { sceneRenderScale } from '../dpr';
 
 const DOVE_FLIGHT_MS = 3200;
@@ -333,9 +333,9 @@ export class VillageScene extends Phaser.Scene {
     loop.wake();
   }
 
-  /** Show the whole village. */
+  /** Show the whole village, or on a tall phone screen the woods filling its height. */
   private fitCamera(): void {
-    this.cameras.main.setZoom(this.minZoom());
+    this.cameras.main.setZoom(startZoom(this.cameras.main, VIEW, { width: WORLD_WIDTH, height: WORLD_HEIGHT }, NATIVE_ZOOM));
     this.updateBounds();
   }
 
@@ -505,6 +505,7 @@ export class VillageScene extends Phaser.Scene {
         hero.setActiveSkill(agent.activeSkill);
         this.heroes.set(agent.id, hero);
         if (firstLoad) placeNow.add(agent.id);
+        else if (spawnAt === this.heroSpawn) exitDelays.set(agent.id, exitDelays.size * TAVERN_EXIT_STAGGER_MS);
         hero.setSelected(agent.id === this.selectedId);
         hero.setInteractiveForSelection(
           () => eventBridge.emit('hero:clicked', agent.id),

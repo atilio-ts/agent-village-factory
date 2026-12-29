@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { fitZoom, zoomAroundPointer } from './cameraZoom';
+import { fitZoom, startZoom, zoomAroundPointer } from './cameraZoom';
 
 test('zooming keeps the world point under the pointer', () => {
   const cam = { zoom: 1, width: 1000, height: 600, scrollX: 40, scrollY: -20, setZoom(z: number) { this.zoom = z; } };
@@ -34,4 +34,13 @@ test('any other window shows the whole village', () => {
   expect(fitZoom({ width: 1830, height: 1000 }, view, 1.416)).toBeCloseTo(1830 / 1360);
   expect(fitZoom({ width: 390, height: 844 }, view, 1.416)).toBeCloseTo(390 / 1360);
   expect(fitZoom({ width: 2720, height: 2000 }, view, 1.416)).toBe(2);
+});
+
+test('a tall phone screen opens with the woods filling its height, any other window with the whole village', () => {
+  const world = { width: 1760, height: 1088 };
+  expect(startZoom({ width: 1170, height: 2532 }, view, world, 1.416)).toBeCloseTo(2532 / 1088);
+  expect(startZoom({ width: 390, height: 844 }, view, world, 1.416)).toBeCloseTo(844 / 1088);
+  expect(startZoom({ width: 800, height: 1200 }, view, world, 1.416)).toBeCloseTo(800 / 1360);
+  expect(startZoom({ width: 1926, height: 974 }, view, world, 1.416)).toBe(1.416);
+  expect(startZoom({ width: 844, height: 390 }, view, world, 1.416)).toBeCloseTo(390 / 688);
 });

@@ -11,6 +11,10 @@ const SUBDIVIDE_ABOVE = 40;
 const SUBDIVIDE_STEP = 25;
 /** Farther apart than this, two points sharing a nearest waypoint still go by the road, so nobody cuts through a building. */
 const SHORTCUT_MAX = 80;
+/** A waypoint this close to the point being left or reached is the same place. */
+const SAME_PLACE = 4;
+/** Points this close across a street are on the same lane. */
+const LANE_WIDTH = 12;
 
 function buildAdjacency(waypoints: Point[], edges: [number, number][]): Map<number, number[]> {
   const adj: Map<number, number[]> = new Map();
@@ -24,6 +28,7 @@ function buildAdjacency(waypoints: Point[], edges: [number, number][]): Map<numb
 
 let activeWaypoints: Point[] = [];
 let activeAdjacency: Map<number, number[]> = new Map();
+let activeEdges: [number, number][] = [];
 
 /** Replace the walkable graph; the village layout is loaded by default. */
 export function setRoadNetwork(waypoints: Point[], edges: [number, number][]): void {
@@ -33,6 +38,7 @@ export function setRoadNetwork(waypoints: Point[], edges: [number, number][]): v
   }
   activeWaypoints = waypoints;
   activeAdjacency = buildAdjacency(waypoints, edges);
+  activeEdges = edges;
 }
 
 setRoadNetwork(layout.waypoints, layout.edges as [number, number][]);
@@ -51,8 +57,41 @@ function interpolateSegment(a: Point, b: Point): Point[] {
   return out;
 }
 
+/** Drops a waypoint that lies past both neighbours along one lane, so nobody overshoots it and walks back. */
+function trimOvershoots(pts: Point[]): Point[] {
+  const out = [...pts];
+  for (let i = 1; i < out.length - 1;) {
+    const [a, b, c] = [out[i - 1]!, out[i]!, out[i + 1]!];
+    const along = (k: 'x' | 'y') => (b[k] - a[k]) * (b[k] - c[k]) > 0;
+    const lane = (k: 'x' | 'y') => Math.max(a[k], b[k], c[k]) - Math.min(a[k], b[k], c[k]) <= LANE_WIDTH;
+    if ((lane('y') && along('x')) || (lane('x') && along('y'))) {
+      out.splice(i, 1);
+      i = Math.max(1, i - 1);
+    } else i++;
+  }
+  return out;
+}
+
 function dist(a: Point, b: Point): number {
   return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+}
+
+/** Closest point on any road, and the two waypoints that road runs between. */
+function nearestOnRoad(p: Point): { at: Point; a: number; b: number } {
+  let best = { at: activeWaypoints[0]!, a: 0, b: 0 };
+  let bestDist = Infinity;
+  for (const [a, b] of activeEdges) {
+    const pa = activeWaypoints[a]!;
+    const pb = activeWaypoints[b]!;
+    const dx = pb.x - pa.x;
+    const dy = pb.y - pa.y;
+    const len2 = dx * dx + dy * dy;
+    const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - pa.x) * dx + (p.y - pa.y) * dy) / len2));
+    const at = { x: pa.x + t * dx, y: pa.y + t * dy };
+    const d = dist(p, at);
+    if (d < bestDist) { best = { at, a, b }; bestDist = d; }
+  }
+  return best;
 }
 
 function nearestWaypoint(p: Point): number {
@@ -96,19 +135,24 @@ export function findRoadPath(from: Point, to: Point): Point[] {
   const end = nearestWaypoint(to);
   // Two nearby spots around the same waypoint (slots in front of one building): step straight across.
   if (start === end && dist(from, to) <= SHORTCUT_MAX) return [from, ...interpolateSegment(from, to)];
+  // Leave by the road nearest to where the hero stands, on its way to whichever end is the better way round.
+  const road = nearestOnRoad(from);
+  const via = (idx: number) => shortestPath(idx, end);
+  const length = (idx: number) => via(idx).reduce((sum, w, i, ids) => sum + (i === 0 ? 0 : dist(activeWaypoints[ids[i - 1]!]!, activeWaypoints[w]!)), dist(road.at, activeWaypoints[idx]!));
+  const first = length(road.a) <= length(road.b) ? road.a : road.b;
   const coarse: Point[] = [from];
-  for (const idx of shortestPath(start, end)) {
-    const wp = activeWaypoints[idx]!;
-    if (dist(coarse[coarse.length - 1]!, wp) > 10) coarse.push(wp);
+  for (const wp of [road.at, ...via(first).map((idx) => activeWaypoints[idx]!)]) {
+    if (dist(coarse[coarse.length - 1]!, wp) > SAME_PLACE) coarse.push(wp);
   }
-  // A waypoint next to the target stands in for it on the way, but the walk ends on the exact spot.
+  // The walk ends on the exact spot, even when a waypoint is a few pixels from it.
   const last = coarse.length - 1;
-  if (last > 0 && dist(coarse[last]!, to) <= 10) coarse[last] = to;
+  if (last > 0 && dist(coarse[last]!, to) <= SAME_PLACE) coarse[last] = to;
   else coarse.push(to);
 
-  const out: Point[] = [coarse[0]!];
-  for (let i = 1; i < coarse.length; i++) {
-    out.push(...interpolateSegment(coarse[i - 1]!, coarse[i]!));
+  const route = trimOvershoots(coarse);
+  const out: Point[] = [route[0]!];
+  for (let i = 1; i < route.length; i++) {
+    out.push(...interpolateSegment(route[i - 1]!, route[i]!));
   }
   return out;
 }

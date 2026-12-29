@@ -27,3 +27,12 @@ export function fitZoom(viewport: Size, view: Size, native: number): number {
   const sharp = Math.max(1, Math.round(fit / native)) * native;
   return fit >= sharp * (1 - MAX_CUT) && fit <= sharp * (1 + MAX_WOODS) ? sharp : fit;
 }
+
+/** A window this much taller than wide would show the village as a strip between empty bands. */
+const TALL_WINDOW = 0.6;
+
+/** Zoom a window opens at: the whole village, or in a tall phone screen the woods filling its height, to pan from there. */
+export function startZoom(viewport: Size, view: Size, world: Size, native: number): number {
+  const fit = fitZoom(viewport, view, native);
+  return viewport.width / viewport.height < TALL_WINDOW ? Math.max(fit, viewport.height / world.height) : fit;
+}
