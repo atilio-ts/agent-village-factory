@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'react';
 import * as Phaser from 'phaser';
 import { gameConfig } from './config';
 import { applyDprSize, getRenderScale } from './dpr';
-import { detectLocalArt } from './themes/localArt';
 import { setStartupStatus } from './startupLoader';
 
 /** Create the game inside the container; the returned function tears it down. */
@@ -57,11 +56,11 @@ export function PhaserGame() {
     if (container === null) return;
     let cancelled = false;
     let teardown: (() => void) | null = null;
-    // The optional art pack must be known before BootScene queues its files,
-    // and the UI font loaded before it draws text on the canvas.
-    Promise.all([detectLocalArt(), document.fonts.load("12px 'Press Start 2P'").catch((error: unknown) => {
-      console.warn('[PhaserGame] UI font failed to load, using the fallback', error);
-    })])
+    // The UI font must be loaded before BootScene draws text on the canvas.
+    document.fonts.load("12px 'Press Start 2P'")
+      .catch((error: unknown) => {
+        console.warn('[PhaserGame] UI font failed to load, using the fallback', error);
+      })
       .then(() => {
         if (!cancelled) teardown = startGame(container);
       })

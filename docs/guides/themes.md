@@ -60,10 +60,6 @@ Buildings by activity (`building-layout.ts`) and by trade (`roles.ts`):
 
 Each building is told apart by its look, never by text.
 
-## Optional character pack
-
-A local, non-redistributable pack can replace the bundled characters at runtime. It lives in `client/public/assets/local/vectoraith/` (ignored by git) with a `village16.json` mapping each role to a cell of a sheet; `client/src/game/themes/localArt.ts` reads it and `BootScene` re-lays those characters into the sheet layout above, falling back to the bundled sprite for any role that fails. The README explains the file format.
-
 ## Adding art
 
 Any art added to the source needs a license that allows redistribution, a credit in `CREDITS.md`, and a style that matches the sheets of the map. After running the script, run `bun run check:assets` and the client tests.

@@ -136,27 +136,6 @@ The environment variables keep the `AGENT_QUEST_` prefix of the project this one
 
 **LAN access.** Set `AGENT_QUEST_LAN=1` on both sides, for one run (`AGENT_QUEST_LAN=1 bun start`) or in the two `.env` files. The server prints the URLs other devices can open, and the client talks to the same host it was loaded from. This exposes your agents' tool calls, file paths and command output to anyone on that network.
 
-## Optional art pack
-
-The bundled characters are recolors of one CC0 base sprite. If you own the [Top-Down RPG NPC Pack](https://vectoraith.itch.io/top-down-rpg-npc-sprite-pack) by VectoRaith (16×32, 4 directions × 3 frames), the village can use it instead. Its license does not allow redistribution, so it never goes in the repo:
-
-1. Copy the pack's PNG sheets into `client/public/assets/local/vectoraith/` (ignored by git).
-2. Add `village16.json` next to them, saying which character plays each role. A character is a cell of `framesPerDirection` frames across by 4 direction rows down, so `col` and `row` count those cells, not frames: in a 144×256 sheet with 3 frames per direction, `col: 2, row: 1` is the character whose top-left pixel is at (96, 128).
-
-```json
-{
-  "framesPerDirection": 3,
-  "directions": { "down": 0, "left": 1, "right": 2, "up": 3 },
-  "walk": [0, 1, 2, 1],
-  "roles": {
-    "king": { "sheet": "royalty.png", "col": 0, "row": 0 },
-    "peasant": { "sheet": "farmers.png", "col": 1, "row": 0 }
-  }
-}
-```
-
-Roles are `king`, `carpenter`, `blacksmith`, `alchemist`, `mage`, `sage`, `knight`, `writer` and `peasant`; any role left out keeps the bundled sprite. Check the direction order against your sheets. The pack has no project colors, so each character gets a small colored mark at its feet, the same for sessions and workers. Reload the page to pick up changes; a missing or invalid file only falls back to the bundled art (the browser console says why). Vite copies the folder into `client/dist` when you build, so never publish or share `client/dist` with the pack installed.
-
 ## Development
 
 ```bash
