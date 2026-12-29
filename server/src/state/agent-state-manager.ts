@@ -249,10 +249,6 @@ export class AgentStateManager {
     this.claudeContextWindowOverride = opts.claudeContextWindowOverride;
   }
 
-  setLivenessOracle(oracle: SessionLivenessOracle | undefined): void {
-    this.livenessOracle = oracle;
-  }
-
   processEvent(event: ParsedEvent, meta: SessionMeta = {}): ProcessResult | null {
     const existing = this.agents.get(event.sessionId);
     const configDir = meta.configDir ?? existing?.configDir ?? '';

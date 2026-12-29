@@ -136,24 +136,11 @@ TOP_BAND = 22  # hidden under the TopBar, always forest
 Y_KNOTS = [(0, 0), (156, 70), (362, 270), (402, 310), (514, 475), (546, 507), (683, 707), (715, 739), (864, 864)]
 
 
-def ymap(y):
-    for (a0, b0), (a1, b1) in zip(Y_KNOTS, Y_KNOTS[1:]):
-        if y <= a1:
-            return round(b0 + (y - a0) * (b1 - b0) / (a1 - a0))
-    return y
-
-
 def yunmap(y):
     for (a0, b0), (a1, b1) in zip(Y_KNOTS, Y_KNOTS[1:]):
         if y <= b1:
             return min(H - 1, int(a0 + (y - b0) * (a1 - a0) / (b1 - b0)))
     return y
-
-
-def rect(x0, y0, x1, y1):
-    return (x0, ymap(y0), x1, ymap(y1))
-
-
 
 
 def source():
