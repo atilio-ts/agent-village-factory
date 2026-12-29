@@ -5,6 +5,7 @@ import { addCrispText } from '../text';
 import {
   AURA, CRITTER_FRAME, CRITTER_SHEET, DOVE_SHEET, KING_SHEET, PROFESSIONS, SCARECROW_SHEET, STATIC_IMAGES, charSheetPath, charTextureKey, personFrame,
 } from '../themes/village16';
+import { FRONT_PIECES } from '../data/building-layout';
 import { groupMissingByCategory } from '../data/asset-diagnostics';
 import { sceneRenderScale } from '../dpr';
 
@@ -39,6 +40,7 @@ export class BootScene extends Phaser.Scene {
     });
 
     for (const [key, path] of Object.entries(STATIC_IMAGES)) this.load.image(key, path);
+    for (const { id, path } of FRONT_PIECES) this.load.image(`front-${id}`, path);
     const sheet = (key: string, path: string, width: number, height: number) => {
       this.load.spritesheet(key, path, { frameWidth: width, frameHeight: height });
       this.load.once(`${Phaser.Loader.Events.FILE_KEY_COMPLETE}spritesheet-${key}`, () => trimTopRow(this.textures.get(key)));

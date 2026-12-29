@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { freeSpot, promoteWaiting, shownSpots, spotPlacement, takeSpot, waitsInside } from './slots';
+import { freeSpot, promoteWaiting, spotPlacement, takeSpot, waitsInside } from './slots';
 
 const knights = new Set(['k1', 'k2', 'k3']);
 const isKnight = (id: string) => knights.has(id);
@@ -76,13 +76,7 @@ describe('promoteWaiting', () => {
   });
 });
 
-describe('shownSpots and waitsInside', () => {
-  test('reserved spots come on top of the visible ones, up to the spots there are', () => {
-    expect(shownSpots(0, 12, 6)).toBe(6);
-    expect(shownSpots(6, 12, 6)).toBe(12);
-    expect(shownSpots(4, 8, 6)).toBe(8);
-  });
-
+describe('waitsInside', () => {
   test('only heroes past the shown spots wait inside', () => {
     const slots = ['a', undefined, 'c'];
     expect(waitsInside(slots, 'a', 2)).toBe(false);

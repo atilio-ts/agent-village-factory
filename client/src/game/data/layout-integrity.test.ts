@@ -1,12 +1,17 @@
 import { describe, expect, test } from 'bun:test';
 import type { AgentActivity } from '../../types/agent';
-import { MAX_VISIBLE_PER_BUILDING, TRAINING_SPOTS, getBuildingForActivity } from './building-layout';
+import { NATIVE_ZOOM } from '../themes/village16';
+import { MAP_DENSITY, TRAINING_SPOTS, VIEW, getBuildingForActivity } from './building-layout';
 import { PROFESSION_BUILDING } from './roles';
 import layout from './village-layout.json';
 
-// Heroes are 44px tall and overlap in staggered rows: the closest two spots are 18px apart in a row or 20px between rows.
-const MIN_SLOT_DX = 18;
-const MIN_SLOT_DY = 20;
+// A hero is about 30px wide and 45px tall; a smith needs room for the anvil too.
+const MIN_SLOT_DX = 30;
+const MIN_SLOT_DY = 45;
+const MIN_FORGE_DX = 48;
+/** Spots at each building; the plaza has more and the barracks adds the training ground. */
+const SPOTS_PER_BUILDING = 3;
+const PLAZA_SPOTS = 6;
 
 const ACTIVITIES: AgentActivity[] = [
   'thinking', 'editing', 'bash', 'reading', 'debugging', 'testing', 'delegating', 'external', 'git', 'idle',
@@ -91,10 +96,30 @@ describe('village layout', () => {
     }
   });
 
-  test('every building but the tavern has at least 6 slots, the barracks 6 besides its training spots', () => {
+  test('every building but the tavern has its spots, the barracks also those of the training ground', () => {
     for (const [id, { slots }] of Object.entries(layout.buildings)) {
       const extra = id === 'barracks' ? TRAINING_SPOTS.length : 0;
-      if (id !== 'tavern') expect(slots.length, id).toBeGreaterThanOrEqual(MAX_VISIBLE_PER_BUILDING + extra);
+      const expected = id === 'tavern' ? 0 : id === 'plaza' ? PLAZA_SPOTS : SPOTS_PER_BUILDING + extra;
+      expect(slots.length, id).toBe(expected);
     }
+    expect(TRAINING_SPOTS.length).toBe(4);
+  });
+
+  test('smiths stand in one row with room for the anvils', () => {
+    const slots = [...layout.buildings.forge.slots].sort((a, b) => a.x - b.x);
+    for (const [i, b] of slots.slice(1).entries()) {
+      expect(b.y).toBe(slots[i]!.y);
+      expect(b.x - slots[i]!.x).toBeGreaterThanOrEqual(MIN_FORGE_DX);
+    }
+  });
+
+  test('every spot is inside the part of the map the camera frames', () => {
+    for (const s of [layout.king, ...layout.scarecrows, ...Object.values(layout.buildings).flatMap((b) => b.slots)]) {
+      expect(s.x > VIEW.x && s.x < VIEW.x + VIEW.width && s.y > VIEW.y && s.y < VIEW.y + VIEW.height, `${s.x},${s.y}`).toBe(true);
+    }
+  });
+
+  test('the map is stored at the density of the characters', () => {
+    expect(MAP_DENSITY).toBe(NATIVE_ZOOM);
   });
 });

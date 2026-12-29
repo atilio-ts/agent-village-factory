@@ -3,17 +3,17 @@ import { dismissStartupLoader } from '../startupLoader';
 import { eventBridge } from '../EventBridge';
 import { HeroSprite, TAVERN_EXIT_STAGGER_MS } from '../entities/HeroSprite';
 import { Scarecrow } from '../entities/Scarecrow';
-import { freeSpot, promoteWaiting, shownSpots, spotPlacement, takeSpot, waitsInside, type Spots } from '../data/slots';
+import { freeSpot, promoteWaiting, spotPlacement, takeSpot, waitsInside, type Spots } from '../data/slots';
 import {
-  KING_SPOT, MAX_VISIBLE_PER_BUILDING, SCARECROWS, TRAINING_SPOTS, VILLAGE_GATE, WORLD_WIDTH, WORLD_HEIGHT,
+  FRONT_PIECES, KING_SPOT, MAP_DENSITY, SCARECROWS, TRAINING_SPOTS, VIEW, VILLAGE_GATE, WORLD_WIDTH, WORLD_HEIGHT,
   getBuildingDoor, getBuildingSlots, trainingAt, type BuildingId,
 } from '../data/building-layout';
 import type { AgentState } from '../../types/agent';
 import { worldToViewport, type CanvasBox, type TooltipAnchor } from '../tooltipAnchor';
 import { destinationFor, hideAt, lookForAgent, lookKey } from '../data/roles';
-import { DOVE_SHEET, KING_SHEET, SPRITE_SCALE, snapToPixels } from '../themes/village16';
+import { DOVE_SHEET, KING_SHEET, NATIVE_ZOOM, SPRITE_SCALE, snapToPixels } from '../themes/village16';
 import { dovesToLaunch } from '../doves';
-import { zoomAroundPointer } from '../cameraZoom';
+import { fitZoom, zoomAroundPointer } from '../cameraZoom';
 import { sceneRenderScale } from '../dpr';
 
 const DOVE_FLIGHT_MS = 3200;
@@ -64,9 +64,13 @@ export class VillageScene extends Phaser.Scene {
   }
 
   create(): void {
-    // Forest green, so the margins left when the whole village fits read as more woods.
+    // Forest green, for the windows so wide or tall that the woods around the village do not fill them.
     this.cameras.main.setBackgroundColor('#36a354');
-    this.add.image(0, 0, 'village').setOrigin(0, 0).setDisplaySize(WORLD_WIDTH, WORLD_HEIGHT).setDepth(-1);
+    const mapImage = (key: string, left: number, top: number, depth: number) => {
+      snapToPixels(this.add.image(left / MAP_DENSITY, top / MAP_DENSITY, key)).setOrigin(0, 0).setScale(1 / MAP_DENSITY).setDepth(depth);
+    };
+    mapImage('village', 0, 0, -1);
+    for (const piece of FRONT_PIECES) mapImage(`front-${piece.id}`, piece.left, piece.top, piece.depth);
     // The king never keeps the loop awake: his idle freezes while the village sleeps.
     if (!this.anims.exists('king-idle')) {
       this.anims.create({
@@ -335,7 +339,7 @@ export class VillageScene extends Phaser.Scene {
     this.updateBounds();
   }
 
-  /** Pad the bounds while the village is smaller than the view, so it stays centred instead of stuck to a corner. */
+  /** Pad the bounds while the map is smaller than the window, so it stays centred instead of stuck to a corner. */
   private updateBounds(): void {
     const cam = this.cameras.main;
     const padX = Math.max(0, (cam.width / cam.zoom - WORLD_WIDTH) / 2);
@@ -347,10 +351,9 @@ export class VillageScene extends Phaser.Scene {
     return this.minZoom() * 4;
   }
 
-  /** Zooming out stops once the whole village fits in the viewport. */
+  /** Zooming out stops once the whole village fits in the window. */
   private minZoom(): number {
-    const cam = this.cameras.main;
-    return Math.min(cam.width / WORLD_WIDTH, cam.height / WORLD_HEIGHT);
+    return fitZoom(this.cameras.main, VIEW, NATIVE_ZOOM);
   }
 
   // ---------------------------------------------------------------------------
@@ -372,16 +375,11 @@ export class VillageScene extends Phaser.Scene {
     return buildingId === 'barracks' ? TRAINING_SPOTS.length : 0;
   }
 
-  /** Spots drawn at a building; heroes past them wait inside. */
-  private visibleSpots(buildingId: BuildingId): number {
-    return shownSpots(this.reservedSpots(buildingId), getBuildingSlots(buildingId).length, MAX_VISIBLE_PER_BUILDING);
-  }
-
   /** Waits inside its building because every spot drawn there is taken. */
   private waitsInside(heroId: string): boolean {
     const buildingId = this.heroBuildingMap.get(heroId);
     if (buildingId === undefined || buildingId === 'tavern') return false;
-    return waitsInside(this.buildingSlots.get(buildingId) ?? [], heroId, this.visibleSpots(buildingId));
+    return waitsInside(this.buildingSlots.get(buildingId) ?? [], heroId, getBuildingSlots(buildingId).length);
   }
 
   private isKnight(heroId: string): boolean {
@@ -396,7 +394,7 @@ export class VillageScene extends Phaser.Scene {
       if (slots !== undefined) {
         // A knight waiting in line takes the training spot just freed.
         freeSpot(slots, heroId, this.reservedSpots(oldBuildingId), (id) => this.isKnight(id));
-        promoteWaiting(slots, this.reservedSpots(oldBuildingId), this.visibleSpots(oldBuildingId));
+        promoteWaiting(slots, this.reservedSpots(oldBuildingId), getBuildingSlots(oldBuildingId).length);
       }
       this.heroBuildingMap.delete(heroId);
     }
@@ -422,7 +420,7 @@ export class VillageScene extends Phaser.Scene {
       return;
     }
     const spots = getBuildingSlots(buildingId);
-    const shown = this.visibleSpots(buildingId);
+    const shown = spots.length;
     let comingOut = exitDelays.size;
     for (let i = 0; i < slots.length; i++) {
       const id = slots[i];

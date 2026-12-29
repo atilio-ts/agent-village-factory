@@ -20,6 +20,7 @@ import {
   AURA, COLOR_BLOCKS, CRITTERS, CRITTER_FRAME, CRITTER_SHEET, DIRECTIONS, DOVE_SHEET, KING_SHEET, PROFESSIONS, SCARECROW_SHEET, SHEET_COLS, STATIC_IMAGES, STRIP_FRAMES,
   charSheetPath, personFrame, rowsPerColor,
 } from '../client/src/game/themes/village16';
+import { FRONT_PIECES } from '../client/src/game/data/building-layout';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = resolve(__dirname, '..', 'client', 'public');
@@ -42,6 +43,7 @@ function pngSize(file: string): { width: number; height: number } | null {
 function collectExpected(): Expected[] {
   const out: Expected[] = [];
   for (const [key, path] of Object.entries(STATIC_IMAGES)) out.push({ path, source: `image:${key}` });
+  for (const { id, path } of FRONT_PIECES) out.push({ path, source: `front:${id}` });
   for (const role of PROFESSIONS) {
     const frame = personFrame(role);
     const size = { width: SHEET_COLS * frame.width, height: COLOR_BLOCKS * rowsPerColor(role) * frame.height };

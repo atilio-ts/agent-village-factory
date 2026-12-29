@@ -34,13 +34,16 @@ def aura_sheet():
 
 
 def main():
-    os.makedirs(OUT + '/chars', exist_ok=True)
+    for folder in ('chars', 'front'):
+        os.makedirs(f'{OUT}/{folder}', exist_ok=True)
     village = village_map.compose()
     layout = village_map.layout(village)
     images = {'village': village['village'], 'aura': aura_sheet(), 'anvil': characters.anvil(), **characters.markers(),
               'king': characters.row_sheet([characters.king()]), 'dove': characters.row_sheet([characters.dove()]),
               'scarecrow': characters.row_sheet([characters.scarecrow()]),
               'critters': characters.row_sheet(characters.critters())}
+    for name, piece in village['front'].items():
+        images['front/' + name] = piece['image']
     for role in characters.ROLES:
         images['chars/' + role] = characters.role_sheet(role)
     for name, image in images.items():

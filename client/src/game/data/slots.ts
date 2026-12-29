@@ -41,11 +41,6 @@ export function promoteWaiting(slots: Spots, from: number, cap: number): void {
   while (slots.length > 0 && slots[slots.length - 1] === undefined) slots.pop();
 }
 
-/** Spots drawn at a building: the reserved ones plus at most `max` more, never past the spots it has. */
-export function shownSpots(reserved: number, spotCount: number, max: number): number {
-  return Math.min(reserved + max, spotCount);
-}
-
 /** A hero placed past the shown spots waits inside its building. */
 export function waitsInside(slots: Spots, heroId: string, shown: number): boolean {
   return slots.indexOf(heroId) >= shown;

@@ -1,4 +1,5 @@
 import type { AgentActivity } from '../../types/agent';
+import { BASE } from '../themes/village16';
 import type { Point } from './road-network';
 import layout from './village-layout.json';
 
@@ -6,6 +7,14 @@ export type BuildingId = keyof typeof layout.buildings;
 
 export const WORLD_WIDTH = layout.width;
 export const WORLD_HEIGHT = layout.height;
+/** Stored pixels of the map images per world pixel. */
+export const MAP_DENSITY = layout.density;
+/** The village without the woods around it: what the camera frames. */
+export const VIEW: Readonly<{ x: number; y: number; width: number; height: number }> = layout.view;
+
+/** Buildings and the arch cut out of the map, since heroes also walk behind them; left and top are map image pixels. */
+export const FRONT_PIECES: ReadonlyArray<{ id: string; path: string; left: number; top: number; depth: number }> =
+  layout.front.map((piece) => ({ ...piece, path: `${BASE}/front/${piece.id}.png` }));
 
 /** South gate, where heroes first appear before walking into the village. */
 export const VILLAGE_GATE: Point = layout.spawn;
@@ -16,9 +25,6 @@ export const SCARECROWS: ReadonlyArray<{ x: number; y: number; spots: Point[] }>
 
 /** Every knight spot, scarecrow by scarecrow; the barracks spots start with these. */
 export const TRAINING_SPOTS: ReadonlyArray<Point> = SCARECROWS.flatMap((s) => s.spots);
-
-/** Most heroes standing at one building; the rest wait inside. Knights on the training ground do not count. */
-export const MAX_VISIBLE_PER_BUILDING = 6;
 
 export interface Training { scarecrow: number; face: 'right' | 'left' | 'up' }
 
@@ -36,7 +42,7 @@ export function getBuildingDoor(id: BuildingId): Point {
   return layout.buildings[id].door;
 }
 
-/** Free spots in front of the door, nearest first; the tavern has none since heroes go inside. */
+/** Spots in front of the door, nearest first; heroes past them wait inside. The tavern has none since heroes go in. */
 export function getBuildingSlots(id: BuildingId): Point[] {
   return layout.buildings[id].slots;
 }
