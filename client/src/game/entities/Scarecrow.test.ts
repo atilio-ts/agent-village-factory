@@ -6,7 +6,7 @@ function fakeScene(): { scene: Phaser.Scene; frames: number[] } {
   const frames: number[] = [];
   const sprite: Record<string, unknown> = { anims: { isPlaying: false } };
   const chain = () => sprite;
-  for (const m of ['setOrigin', 'setDepth', 'destroy']) sprite[m] = chain;
+  for (const m of ['setOrigin', 'setScale', 'setDepth', 'destroy']) sprite[m] = chain;
   sprite.play = () => { (sprite.anims as { isPlaying: boolean }).isPlaying = true; return sprite; };
   sprite.stop = () => { (sprite.anims as { isPlaying: boolean }).isPlaying = false; return sprite; };
   sprite.setFrame = (f: number) => { frames.push(f); return sprite; };

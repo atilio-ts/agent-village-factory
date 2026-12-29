@@ -6,24 +6,33 @@ import {
 import { findRoadPath, type Point } from '../data/road-network';
 import { actionFor, facesAway, isWorker, lookKey, type HeroLook } from '../data/roles';
 import {
-  ACTION_STRIP, AURA, CRITTER_SHEET, DIRECTION_ROW, FRAME_H, WALK_FRAMES,
-  charFrame, charTextureKey, critterFrame, type Direction,
+  ACTION_CELLS, ACTION_FPS, AURA, CRITTER_FRAME, CRITTER_SHEET, SPRITE_SCALE, STAND_FRAME, STRIP_FRAMES, WALK_CELL,
+  charFrame, charTextureKey, critterFrame, personFrame, type ActionAnim, type Cell, type Direction,
 } from '../themes/village16';
 import type { Scarecrow } from './Scarecrow';
 
 /** A knight on a training spot: the scarecrow it strikes and the side it faces. */
-export interface TrainingSpot { scarecrow: Pick<Scarecrow, 'hit'>; face: 'right' | 'left' }
+export interface TrainingSpot { scarecrow: Pick<Scarecrow, 'hit'>; face: 'right' | 'left' | 'up' }
 
 /** World pixels per second (about three tiles). */
 const MOVE_SPEED = 45;
 const WALK_FPS = 8;
 const ERROR_WINDOW_MS = 90 * 1000;
-const CONTEXT_BAR_W = 14;
+const CONTEXT_BAR_W = 22;
 const CONTEXT_BAR_H = 2;
 /** Gap between the top of the head and the icons above it. */
 const HEAD_GAP = 3;
-/** Empty rows under the feet in a frame, so the selection ring sits on the shadow. */
-const FEET_GAP = { person: 4, critter: 2 } as const;
+/** Room up to the tallest head of each kind (most people are 44) and the ring around the feet, in world pixels. */
+const HEIGHT = { person: 46, critter: 22 } as const;
+const RING = { person: { width: 34, height: 11 }, critter: { width: 24, height: 8 } } as const;
+const FEET_GAP = 2;
+/** How far in front of the smith's feet the anvil stands, so the hammer lands on it and it hides his legs. */
+const ANVIL_DY = 8;
+/** How far below the feet the glow's ring reaches. */
+const AURA_DY = 6;
+/** The part of a frame that takes the pointer: the body, not the room left for tools. In sheet pixels. */
+const HIT = { width: 46, height: 90 } as const;
+interface Box { x: number; y: number; width: number; height: number }
 /** Heroes leaving the tavern together come out one after another, so they never look like one. */
 export const TAVERN_EXIT_STAGGER_MS = 400;
 
@@ -37,33 +46,21 @@ function ensureAnims(scene: Phaser.Scene, look: HeroLook): void {
   if (scene.anims.exists(`${base}-walk-down`)) return;
   if (look.kind === 'critter') {
     const frames = scene.anims.generateFrameNumbers(CRITTER_SHEET.key, {
-      frames: [critterFrame(look.critter, 0), critterFrame(look.critter, 1)],
+      start: critterFrame(look.critter), end: critterFrame(look.critter, STRIP_FRAMES - 1),
     });
-    for (const dir of Object.keys(DIRECTION_ROW)) {
-      scene.anims.create({ key: `${base}-walk-${dir}`, frames, frameRate: WALK_FPS / 2, repeat: -1 });
+    for (const dir of Object.keys(WALK_CELL)) {
+      scene.anims.create({ key: `${base}-walk-${dir}`, frames, frameRate: WALK_FPS, repeat: -1 });
     }
     return;
   }
   const key = charTextureKey(look.role);
-  for (const [dir, row] of Object.entries(DIRECTION_ROW)) {
-    const frames = Array.from({ length: WALK_FRAMES }, (_, col) => charFrame(look, row, col));
-    scene.anims.create({
-      key: `${base}-walk-${dir}`,
-      frames: scene.anims.generateFrameNumbers(key, { frames }),
-      frameRate: WALK_FPS,
-      repeat: -1,
-    });
-  }
-  for (const [action, { row, col, frames: count, fps }] of Object.entries(ACTION_STRIP)) {
-    // Only the knight sheet has sword frames.
-    if (action.startsWith('slash') && look.role !== 'knight') continue;
-    const frames = Array.from({ length: count }, (_, k) => charFrame(look, row, col + k));
-    scene.anims.create({
-      key: `${base}-act-${action}`,
-      frames: scene.anims.generateFrameNumbers(key, { frames }),
-      frameRate: fps,
-      repeat: -1,
-    });
+  const strip = (name: string, cell: Cell, frameRate: number) => {
+    const frames = scene.anims.generateFrameNumbers(key, { start: charFrame(look, cell), end: charFrame(look, cell, STRIP_FRAMES - 1) });
+    scene.anims.create({ key: `${base}-${name}`, frames, frameRate, repeat: -1 });
+  };
+  for (const [dir, cell] of Object.entries(WALK_CELL)) strip(`walk-${dir}`, cell, WALK_FPS);
+  for (const [action, cell] of Object.entries(ACTION_CELLS[look.role]) as [ActionAnim, Cell][]) {
+    strip(`act-${action}`, cell, ACTION_FPS[action]);
   }
 }
 
@@ -108,10 +105,10 @@ export class HeroSprite {
     this._y = y;
     ensureAnims(scene, look);
     this.sprite = look.kind === 'critter'
-      ? scene.add.sprite(x, y, CRITTER_SHEET.key, critterFrame(look.critter, 0))
-      : scene.add.sprite(x, y, charTextureKey(look.role), charFrame(look, 0, 0));
+      ? scene.add.sprite(x, y, CRITTER_SHEET.key, critterFrame(look.critter))
+      : scene.add.sprite(x, y, charTextureKey(look.role), charFrame(look, WALK_CELL.down, STAND_FRAME));
     // Feet on (x, y), so slots, doors and depth sorting all use the ground point.
-    this.sprite.setOrigin(0.5, 1);
+    this.sprite.setOrigin(0.5, 1).setScale(SPRITE_SCALE);
     this.sprite.setData('isHero', true);
     this.updateDepth();
   }
@@ -120,7 +117,7 @@ export class HeroSprite {
   get y(): number { return this._y; }
 
   private get headY(): number {
-    return this._y - (this.look.kind === 'critter' ? 12 : FRAME_H - 6);
+    return this._y - HEIGHT[this.look.kind];
   }
 
   /** The scene sleeps the loop when no hero is busy; a still thinking session does not count. */
@@ -133,7 +130,14 @@ export class HeroSprite {
 
   setInteractiveForSelection(onClick: () => void, onHover: (over: boolean) => void): void {
     if (!this.sprite.input || !this.sprite.input.enabled) {
-      this.sprite.setInteractive({ useHandCursor: true });
+      const { width, height } = this.look.kind === 'critter' ? CRITTER_FRAME : personFrame(this.look.role);
+      const w = Math.min(HIT.width, width);
+      const h = Math.min(HIT.height, height);
+      this.sprite.setInteractive({
+        hitArea: { x: (width - w) / 2, y: height - h, width: w, height: h },
+        hitAreaCallback: (r: Box, x: number, y: number) => x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height,
+        useHandCursor: true,
+      });
     }
     this.sprite.on('pointerdown', onClick);
     this.sprite.on('pointerover', () => onHover(true));
@@ -150,7 +154,8 @@ export class HeroSprite {
     this.selection?.destroy();
     this.selection = null;
     if (selected) {
-      this.selection = this.scene.add.ellipse(this._x, this._y - FEET_GAP[this.look.kind], 18, 7).setStrokeStyle(1, 0xffffff, 0.9);
+      const ring = RING[this.look.kind];
+      this.selection = this.scene.add.ellipse(this._x, this._y - FEET_GAP, ring.width, ring.height).setStrokeStyle(1, 0xffffff, 0.9);
       this.layoutAll();
     }
   }
@@ -235,7 +240,7 @@ export class HeroSprite {
       this.marker = null;
       return;
     }
-    if (this.marker === null) this.marker = this.scene.add.image(0, 0, key).setOrigin(0.5, 1);
+    if (this.marker === null) this.marker = this.scene.add.image(0, 0, key).setOrigin(0.5, 1).setScale(SPRITE_SCALE);
     else this.marker.setTexture(key);
     this.layoutAll();
   }
@@ -267,12 +272,11 @@ export class HeroSprite {
 
   private setStandingFrame(): void {
     if (this.look.kind === 'critter') {
-      this.sprite.setFrame(critterFrame(this.look.critter, 0));
+      this.sprite.setFrame(critterFrame(this.look.critter));
       return;
     }
     const away = this.isActive && !this.needsPermission && !this.turnEnded && facesAway(this.look, this.currentActivity);
-    const row = away ? DIRECTION_ROW.up : DIRECTION_ROW.down;
-    this.sprite.setFrame(charFrame(this.look, row, 0));
+    this.sprite.setFrame(charFrame(this.look, away ? WALK_CELL.up : WALK_CELL.down, STAND_FRAME));
   }
 
   private refreshAnvil(show: boolean): void {
@@ -282,7 +286,7 @@ export class HeroSprite {
       return;
     }
     if (this.anvil === null) {
-      this.anvil = this.scene.add.image(0, 0, 'anvil').setOrigin(0, 1);
+      this.anvil = this.scene.add.image(0, 0, 'anvil').setOrigin(0.5, 1).setScale(SPRITE_SCALE);
       this.layoutAll();
     }
   }
@@ -300,7 +304,7 @@ export class HeroSprite {
       return;
     }
     if (this.aura === null) {
-      this.aura = this.scene.add.sprite(0, 0, AURA.key, 0).setOrigin(0.5, 1);
+      this.aura = this.scene.add.sprite(0, 0, AURA.key, 0).setOrigin(0.5, 1).setScale(SPRITE_SCALE);
       if (!this.scene.anims.exists('aura-glow')) {
         this.scene.anims.create({
           key: 'aura-glow',
@@ -352,9 +356,9 @@ export class HeroSprite {
       part?.setVisible(visible);
     }
     this.sprite.setPosition(this._x, this._y);
-    this.selection?.setPosition(this._x, this._y - FEET_GAP[this.look.kind]);
-    this.aura?.setPosition(this._x, this._y + 1);
-    this.anvil?.setPosition(this._x + 5, this._y + 2);
+    this.selection?.setPosition(this._x, this._y - FEET_GAP);
+    this.aura?.setPosition(this._x, this._y + AURA_DY);
+    this.anvil?.setPosition(this._x, this._y + ANVIL_DY);
     let top = head;
     if (this.contextTrack !== null && this.contextFill !== null) {
       this.contextTrack.setPosition(this._x, head - 1);

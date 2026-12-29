@@ -7,7 +7,7 @@ import type { HeroLook } from '../data/roles';
 function fakeObject(): unknown {
   const obj: Record<string, unknown> = { anims: { isPlaying: false } };
   const chain = () => obj;
-  for (const m of ['setOrigin', 'setData', 'setDepth', 'setVisible', 'setPosition', 'setFrame', 'setFlipX', 'setTexture',
+  for (const m of ['setOrigin', 'setScale', 'setData', 'setDepth', 'setVisible', 'setPosition', 'setFrame', 'setFlipX', 'setTexture',
     'setInteractive', 'disableInteractive', 'destroy', 'on', 'setStrokeStyle', 'setSize', 'setFillStyle']) obj[m] = chain;
   obj.setFlipX = (flip: boolean) => { obj.flipX = flip; return obj; };
   obj.play = () => { (obj.anims as { isPlaying: boolean }).isPlaying = true; return obj; };

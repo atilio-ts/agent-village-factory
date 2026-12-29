@@ -583,3 +583,45 @@ def dye(img, outfit, color, role=None):
         if role not in PATCH_MIN:
             soften(img, px, group, ramp['cloth'])
     return out
+
+
+SHEET_COLS = 8
+# Row and column of each strip in a color block; must match WALK_CELL and ACTION_CELLS in client/src/game/themes/village16.ts.
+WALK_CELLS = {'down': (0, 0), 'right': (0, 4), 'up': (1, 0), 'left': (1, 4)}
+ACTION_CELLS = {
+    'carpenter': {'saw': (2, 0), 'pin': (2, 4)},
+    'blacksmith': {'hammer': (2, 0), 'pin': (2, 4)},
+    'alchemist': {'stir': (2, 0), 'pin': (2, 4)},
+    'mage': {'cast': (2, 0), 'pin': (2, 4)},
+    'sage': {'gaze': (2, 0), 'pin': (2, 4)},
+    'knight': {'slash-right': (2, 0), 'pin': (2, 4), 'slash-left': (3, 0), 'slash-up': (3, 4)},
+    'writer': {'write': (2, 0), 'pin': (2, 4)},
+    'peasant': {'saw': (2, 0), 'pin': (2, 4), 'hammer': (3, 0), 'stir': (3, 4), 'write': (4, 0), 'cast': (4, 4)},
+}
+
+
+def paste_strip(out, frames, x, y):
+    for k, f in enumerate(frames):
+        out.paste(f, (x + k * f.width, y))
+
+
+def role_sheet(role):
+    """One block per color: the workers' trims first, then the sessions' full outfits, in RAMP order."""
+    w, h = frame(role)
+    spots = {**WALK_CELLS, **ACTION_CELLS[role]}
+    rows = max(row for row, _ in spots.values()) + 1
+    strips = person(role)
+    out = Image.new('RGBA', (SHEET_COLS * w, 2 * len(RAMP) * rows * h))
+    for block, (outfit, color) in enumerate((o, c) for o in ('trim', 'full') for c in RAMP):
+        for name, (row, col) in spots.items():
+            paste_strip(out, [dye(f, outfit, color, role) for f in strips[name]], col * w, (block * rows + row) * h)
+    return out
+
+
+def row_sheet(rows):
+    """Strips of equal frames, one per row."""
+    w, h = rows[0][0].size
+    out = Image.new('RGBA', (w * len(rows[0]), h * len(rows)))
+    for i, frames in enumerate(rows):
+        paste_strip(out, frames, 0, i * h)
+    return out

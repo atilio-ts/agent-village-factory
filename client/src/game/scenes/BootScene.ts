@@ -3,7 +3,7 @@ import { dismissStartupLoader, setStartupStatus } from '../startupLoader';
 import { eventBridge } from '../EventBridge';
 import { addCrispText } from '../text';
 import {
-  AURA, CRITTER_SHEET, DOVE_SHEET, SCARECROW_SHEET, CRITTER_SIZE, FRAME_H, FRAME_W, PERSON_ROLES, STATIC_IMAGES, charSheetPath, charTextureKey,
+  AURA, CRITTER_FRAME, CRITTER_SHEET, DOVE_SHEET, KING_SHEET, PROFESSIONS, SCARECROW_SHEET, STATIC_IMAGES, charSheetPath, charTextureKey, personFrame,
 } from '../themes/village16';
 import { groupMissingByCategory } from '../data/asset-diagnostics';
 import { sceneRenderScale } from '../dpr';
@@ -29,13 +29,14 @@ export class BootScene extends Phaser.Scene {
     });
 
     for (const [key, path] of Object.entries(STATIC_IMAGES)) this.load.image(key, path);
-    for (const role of PERSON_ROLES) {
-      this.load.spritesheet(charTextureKey(role), charSheetPath(role), { frameWidth: FRAME_W, frameHeight: FRAME_H });
+    const sheet = (key: string, path: string, width: number, height: number) =>
+      this.load.spritesheet(key, path, { frameWidth: width, frameHeight: height });
+    for (const role of PROFESSIONS) {
+      const { width, height } = personFrame(role);
+      sheet(charTextureKey(role), charSheetPath(role), width, height);
     }
-    this.load.spritesheet(CRITTER_SHEET.key, CRITTER_SHEET.path, { frameWidth: CRITTER_SIZE, frameHeight: CRITTER_SIZE });
-    this.load.spritesheet(AURA.key, AURA.path, { frameWidth: AURA.frameWidth, frameHeight: AURA.frameHeight });
-    this.load.spritesheet(DOVE_SHEET.key, DOVE_SHEET.path, { frameWidth: DOVE_SHEET.frameWidth, frameHeight: DOVE_SHEET.frameHeight });
-    this.load.spritesheet(SCARECROW_SHEET.key, SCARECROW_SHEET.path, { frameWidth: SCARECROW_SHEET.frameWidth, frameHeight: SCARECROW_SHEET.frameHeight });
+    sheet(CRITTER_SHEET.key, CRITTER_SHEET.path, CRITTER_FRAME.width, CRITTER_FRAME.height);
+    for (const s of [AURA, DOVE_SHEET, KING_SHEET, SCARECROW_SHEET]) sheet(s.key, s.path, s.frameWidth, s.frameHeight);
   }
 
   create(): void {

@@ -2,16 +2,13 @@ import { isSubagentAgent, type AgentActivity, type AgentState, type HeroColor } 
 import { getBuildingForActivity, type BuildingId } from './building-layout';
 
 export type Profession = 'carpenter' | 'blacksmith' | 'alchemist' | 'mage' | 'sage' | 'knight' | 'writer' | 'peasant';
-export type PersonRole = 'king' | Profession;
 export type Critter = 'chicken' | 'bird' | 'dog' | 'owl' | 'cat';
 export type HeroAction = 'hammer' | 'saw' | 'stir' | 'cast' | 'gaze' | 'slash' | 'write' | 'pin';
 
 /** Sessions wear the whole outfit in the project color; workers only a trim. */
 export type Outfit = 'full' | 'trim';
-export interface PersonLook { kind: 'person'; role: PersonRole; color: HeroColor; outfit: Outfit }
+export interface PersonLook { kind: 'person'; role: Profession; color: HeroColor; outfit: Outfit }
 export type HeroLook = PersonLook | { kind: 'critter'; critter: Critter };
-
-export const KING_LOOK: PersonLook = { kind: 'person', role: 'king', color: 'purple', outfit: 'trim' };
 
 const PROFESSION_BY_TYPE: Record<string, Profession> = {
   'implementer': 'carpenter',
@@ -104,11 +101,10 @@ export interface Destination {
   inside: boolean;
 }
 
-/** Workers stay at their trade; sessions and the king walk by the tool in use. */
-export const isWorker = (look: PersonLook): look is PersonLook & { role: Profession } =>
-  look.outfit === 'trim' && look.role !== 'king';
+/** Workers stay at their trade; sessions walk by the tool in use. */
+export const isWorker = (look: PersonLook): boolean => look.outfit === 'trim';
 
-/** What a session does at each building; the castle and the post office have none. */
+/** What a peasant session does at each building; the castle and the post office have none. */
 const BUILDING_ACTION: Partial<Record<BuildingId, HeroAction>> = {
   workshop: 'saw',
   forge: 'hammer',
@@ -148,7 +144,9 @@ export function lookKey(look: HeroLook): string {
 export function actionFor(look: HeroLook, activity: AgentActivity): HeroAction | null {
   if (look.kind === 'critter') return null;
   if (isWorker(look)) return PROFESSION_ACTION[look.role];
-  return BUILDING_ACTION[getBuildingForActivity(activity)] ?? null;
+  const action = BUILDING_ACTION[getBuildingForActivity(activity)] ?? null;
+  // Only the peasant is drawn at every trade; the others bring their own to any workshop.
+  return action === null || action === 'pin' || look.role === 'peasant' ? action : PROFESSION_ACTION[look.role];
 }
 
 /** At the castle and the notice board a working hero stands with its back to the viewer. */

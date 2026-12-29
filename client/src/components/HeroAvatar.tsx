@@ -1,7 +1,7 @@
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { lookForAgent } from '../game/data/roles';
 import {
-  CRITTERS, CRITTER_SHEET, CRITTER_SIZE, FRAME_H, FRAME_W, ROWS_PER_COLOR, SHEET_COLS, charSheetPath, colorBlock, colorBlockCount,
+  COLOR_BLOCKS, CRITTERS, CRITTER_FRAME, CRITTER_SHEET, SHEET_COLS, STRIP_FRAMES, charSheetPath, colorBlock, personFrame, rowsPerColor,
 } from '../game/themes/village16';
 import type { AgentState } from '../types/agent';
 
@@ -18,33 +18,38 @@ interface HeroAvatarProps {
 }
 
 const DEFAULT_SIZE = 24;
-/** The face of a 16×32 frame starts this many pixels down. */
-const FACE_TOP = 8;
+/** Side of the square with the face, and how far above the feet it starts, in sheet pixels. */
+const FACE = 52;
+const FACE_ABOVE_FEET = 90;
 
-/** A square crop (sheet size and crop origin, in sheet pixels) showing the agent's face. */
-export function avatarCrop(agent: AgentState): { url: string; sheetW: number; sheetH: number; x: number; y: number } {
+/** A square crop (its side, the sheet size and the crop origin, in sheet pixels) showing the agent's face. */
+export function avatarCrop(agent: AgentState): { url: string; cell: number; sheetW: number; sheetH: number; x: number; y: number } {
   const look = lookForAgent(agent);
   if (look.kind === 'critter') {
     return {
       url: `/${CRITTER_SHEET.path}`,
-      sheetW: CRITTER_SIZE * 2,
-      sheetH: CRITTER_SIZE * CRITTERS.length,
-      x: 0,
-      y: CRITTERS.indexOf(look.critter) * CRITTER_SIZE,
+      cell: CRITTER_FRAME.height,
+      sheetW: CRITTER_FRAME.width * STRIP_FRAMES,
+      sheetH: CRITTER_FRAME.height * CRITTERS.length,
+      x: (CRITTER_FRAME.width - CRITTER_FRAME.height) / 2,
+      y: CRITTERS.indexOf(look.critter) * CRITTER_FRAME.height,
     };
   }
+  const { width, height } = personFrame(look.role);
+  const blockH = rowsPerColor(look.role) * height;
   return {
     url: `/${charSheetPath(look.role)}`,
-    sheetW: SHEET_COLS * FRAME_W,
-    sheetH: colorBlockCount(look.role) * ROWS_PER_COLOR * FRAME_H,
-    x: 0,
-    y: colorBlock(look) * ROWS_PER_COLOR * FRAME_H + FACE_TOP,
+    cell: FACE,
+    sheetW: SHEET_COLS * width,
+    sheetH: COLOR_BLOCKS * blockH,
+    x: (width - FACE) / 2,
+    y: colorBlock(look) * blockH + height - FACE_ABOVE_FEET,
   };
 }
 
 export function HeroAvatar({ agent, size = DEFAULT_SIZE, className, title }: HeroAvatarProps) {
   const crop = avatarCrop(agent);
-  const cell = FRAME_W;
+  const { cell } = crop;
   const inherit = size === 'inherit';
   const sizeStyle: CSSProperties = inherit ? { width: '100%', height: '100%' } : { width: size, height: size };
 

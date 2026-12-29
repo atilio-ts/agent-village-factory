@@ -20,12 +20,14 @@ export const TRAINING_SPOTS: ReadonlyArray<Point> = SCARECROWS.flatMap((s) => s.
 /** Most heroes standing at one building; the rest wait inside. Knights on the training ground do not count. */
 export const MAX_VISIBLE_PER_BUILDING = 6;
 
-export interface Training { scarecrow: number; face: 'right' | 'left' }
+export interface Training { scarecrow: number; face: 'right' | 'left' | 'up' }
 
 /** The scarecrow a knight standing on this spot trains on, facing it; null for any other spot. */
 export function trainingAt(spot: Point): Training | null {
   for (const [i, s] of SCARECROWS.entries()) {
-    if (s.spots.some((p) => p.x === spot.x && p.y === spot.y)) return { scarecrow: i, face: spot.x < s.x ? 'right' : 'left' };
+    if (s.spots.some((p) => p.x === spot.x && p.y === spot.y)) {
+      return { scarecrow: i, face: spot.x === s.x ? 'up' : spot.x < s.x ? 'right' : 'left' };
+    }
   }
   return null;
 }

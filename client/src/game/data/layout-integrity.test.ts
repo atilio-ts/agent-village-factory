@@ -1,13 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import type { AgentActivity } from '../../types/agent';
 import { MAX_VISIBLE_PER_BUILDING, TRAINING_SPOTS, getBuildingForActivity } from './building-layout';
-import { FRAME_H, FRAME_W } from '../themes/village16';
 import { PROFESSION_BUILDING } from './roles';
 import layout from './village-layout.json';
 
-// Slots stack in rows 20px apart, closer than the 32px frame; the data meets 18x20 and no looser.
-const MIN_SLOT_DX = FRAME_W + 2;
-const MIN_SLOT_DY = FRAME_H - 12;
+// Heroes are 44px tall and overlap in staggered rows: the closest two spots are 18px apart in a row or 20px between rows.
+const MIN_SLOT_DX = 18;
+const MIN_SLOT_DY = 20;
 
 const ACTIVITIES: AgentActivity[] = [
   'thinking', 'editing', 'bash', 'reading', 'debugging', 'testing', 'delegating', 'external', 'git', 'idle',

@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import { ACTION_STRIP, SCARECROW_SHEET } from '../themes/village16';
+import { ACTION_FPS, SCARECROW_SHEET, SPRITE_SCALE } from '../themes/village16';
 
 const HIT_ANIM = 'scarecrow-hit';
 
@@ -14,12 +14,12 @@ export class Scarecrow {
         key: HIT_ANIM,
         frames: scene.anims.generateFrameNumbers(SCARECROW_SHEET.key, { start: 0, end: SCARECROW_SHEET.frames - 1 }),
         // The struck frame lines up with the thrust of the knight's swing.
-        frameRate: ACTION_STRIP['slash-right'].fps,
+        frameRate: ACTION_FPS['slash-right'],
         repeat: -1,
       });
     }
     // Just behind a knight standing on the same row, so the blade shows over the dummy.
-    this.sprite = scene.add.sprite(x, y, SCARECROW_SHEET.key, 0).setOrigin(0.5, 1).setDepth(y - 0.5);
+    this.sprite = scene.add.sprite(x, y, SCARECROW_SHEET.key, 0).setOrigin(0.5, 1).setScale(SPRITE_SCALE).setDepth(y - 0.5);
   }
 
   get isShaking(): boolean {

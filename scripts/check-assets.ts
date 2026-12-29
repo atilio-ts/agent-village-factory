@@ -17,7 +17,8 @@ import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  AURA, CRITTER_SHEET, DOVE_SHEET, FRAME_H, SCARECROW_SHEET, FRAME_W, PERSON_ROLES, ROWS_PER_COLOR, SHEET_COLS, STATIC_IMAGES, charSheetPath, colorBlockCount,
+  AURA, COLOR_BLOCKS, CRITTERS, CRITTER_FRAME, CRITTER_SHEET, DOVE_SHEET, KING_SHEET, PROFESSIONS, SCARECROW_SHEET, SHEET_COLS, STATIC_IMAGES, STRIP_FRAMES,
+  charSheetPath, personFrame, rowsPerColor,
 } from '../client/src/game/themes/village16';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -41,13 +42,18 @@ function pngSize(file: string): { width: number; height: number } | null {
 function collectExpected(): Expected[] {
   const out: Expected[] = [];
   for (const [key, path] of Object.entries(STATIC_IMAGES)) out.push({ path, source: `image:${key}` });
-  for (const role of PERSON_ROLES) {
-    const size = { width: SHEET_COLS * FRAME_W, height: colorBlockCount(role) * ROWS_PER_COLOR * FRAME_H };
+  for (const role of PROFESSIONS) {
+    const frame = personFrame(role);
+    const size = { width: SHEET_COLS * frame.width, height: COLOR_BLOCKS * rowsPerColor(role) * frame.height };
     out.push({ path: charSheetPath(role), source: `char:${role}`, size });
   }
-  out.push({ path: CRITTER_SHEET.path, source: 'critters' }, { path: AURA.path, source: 'aura' });
-  for (const [source, sheet] of [['dove', DOVE_SHEET], ['scarecrow', SCARECROW_SHEET]] as const) {
-    out.push({ path: sheet.path, source, size: { width: sheet.frameWidth * sheet.frames, height: sheet.frameHeight } });
+  out.push({
+    path: CRITTER_SHEET.path,
+    source: 'critters',
+    size: { width: CRITTER_FRAME.width * STRIP_FRAMES, height: CRITTER_FRAME.height * CRITTERS.length },
+  });
+  for (const sheet of [AURA, DOVE_SHEET, KING_SHEET, SCARECROW_SHEET]) {
+    out.push({ path: sheet.path, source: sheet.key, size: { width: sheet.frameWidth * sheet.frames, height: sheet.frameHeight } });
   }
   return out;
 }

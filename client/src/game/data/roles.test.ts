@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { AgentActivity } from '../../types/agent';
-import { DONE_HIDE_THRESHOLD_MS, KING_LOOK, PROFESSION_BUILDING, actionFor, destinationFor, facesAway, hideAt, lookForAgent } from './roles';
+import { DONE_HIDE_THRESHOLD_MS, PROFESSION_BUILDING, actionFor, destinationFor, facesAway, hideAt, lookForAgent } from './roles';
 
 const session = { id: 's1', isSubagent: false, heroColor: 'teal' as const };
 const agentSession = (agentSetting: string) => ({ ...session, agentSetting });
@@ -124,10 +124,6 @@ describe('destinationFor', () => {
     expect(destinationFor({ status: 'waiting', currentActivity: 'idle' }, bird, 'forge')).toEqual({ building: 'plaza', inside: false });
   });
 
-  test('the king, if routed, walks by activity like a session', () => {
-    expect(destinationFor({ status: 'active', currentActivity: 'git' }, KING_LOOK, undefined).building).toBe('library');
-  });
-
   test('each activity has its building', () => {
     const at = (currentActivity: AgentActivity) => destinationFor({ status: 'active', currentActivity }, villager, undefined).building;
     expect(at('git')).toBe('library');
@@ -146,8 +142,10 @@ describe('destinationFor', () => {
 });
 
 describe('actionFor', () => {
-  test('sessions do the action of the building they work at, workers their own trade', () => {
-    expect(actionFor(lookForAgent(agentSession('tester')), 'editing')).toBe('saw');
+  test('a session with a trade brings it to any workshop, like workers; only peasants do every trade', () => {
+    expect(actionFor(lookForAgent(agentSession('tester')), 'editing')).toBe('stir');
+    expect(actionFor(lookForAgent(agentSession('tester')), 'delegating')).toBe('pin');
+    expect(actionFor(lookForAgent(agentSession('tester')), 'thinking')).toBeNull();
     expect(actionFor(lookForAgent(sub('build-fixer')), 'reading')).toBe('hammer');
     expect(actionFor(lookForAgent(sub('Explore')), 'reading')).toBeNull();
   });

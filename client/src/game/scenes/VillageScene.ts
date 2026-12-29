@@ -10,8 +10,8 @@ import {
 } from '../data/building-layout';
 import type { AgentState } from '../../types/agent';
 import { worldToViewport, type CanvasBox, type TooltipAnchor } from '../tooltipAnchor';
-import { KING_LOOK, destinationFor, hideAt, lookForAgent, lookKey } from '../data/roles';
-import { DOVE_SHEET, KING_IDLE, charFrame, charTextureKey } from '../themes/village16';
+import { destinationFor, hideAt, lookForAgent, lookKey } from '../data/roles';
+import { DOVE_SHEET, KING_SHEET, SPRITE_SCALE } from '../themes/village16';
 import { dovesToLaunch } from '../doves';
 import { sceneRenderScale } from '../dpr';
 
@@ -78,17 +78,16 @@ export class VillageScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor('#36a354');
     this.add.image(0, 0, 'village').setOrigin(0, 0).setDisplaySize(WORLD_WIDTH, WORLD_HEIGHT).setDepth(-1);
     // The king never keeps the loop awake: his idle freezes while the village sleeps.
-    const kingFirst = charFrame(KING_LOOK, KING_IDLE.row, KING_IDLE.col);
     if (!this.anims.exists('king-idle')) {
       this.anims.create({
         key: 'king-idle',
-        frames: this.anims.generateFrameNumbers(charTextureKey('king'), { start: kingFirst, end: kingFirst + KING_IDLE.frames - 1 }),
-        frameRate: KING_IDLE.fps,
+        frames: this.anims.generateFrameNumbers(KING_SHEET.key, { start: 0, end: KING_SHEET.frames - 1 }),
+        frameRate: KING_SHEET.fps,
         repeat: -1,
       });
     }
-    this.add.sprite(KING_SPOT.x, KING_SPOT.y, charTextureKey('king'), kingFirst)
-      .setOrigin(0.5, 1).setDepth(KING_SPOT.y).play('king-idle');
+    this.add.sprite(KING_SPOT.x, KING_SPOT.y, KING_SHEET.key, 0)
+      .setOrigin(0.5, 1).setScale(SPRITE_SCALE).setDepth(KING_SPOT.y).play('king-idle');
     this.scarecrows = SCARECROWS.map((s) => new Scarecrow(this, s.x, s.y));
     this.revealWhenRendered();
 
@@ -571,7 +570,7 @@ export class VillageScene extends Phaser.Scene {
       });
     }
     const door = getBuildingDoor('post');
-    const dove = this.add.sprite(door.x, door.y - 40, DOVE_SHEET.key, 0).setDepth(WORLD_HEIGHT + 1).play('dove-flap');
+    const dove = this.add.sprite(door.x, door.y - 40, DOVE_SHEET.key, 0).setScale(SPRITE_SCALE).setDepth(WORLD_HEIGHT + 1).play('dove-flap');
     this.doves.set(agentId, dove);
     dove.once(Phaser.GameObjects.Events.DESTROY, () => {
       if (this.doves.get(agentId) === dove) this.doves.delete(agentId);
