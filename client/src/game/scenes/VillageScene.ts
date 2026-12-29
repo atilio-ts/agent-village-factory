@@ -13,23 +13,11 @@ import { worldToViewport, type CanvasBox, type TooltipAnchor } from '../tooltipA
 import { destinationFor, hideAt, lookForAgent, lookKey } from '../data/roles';
 import { DOVE_SHEET, KING_SHEET, SPRITE_SCALE } from '../themes/village16';
 import { dovesToLaunch } from '../doves';
+import { zoomAroundPointer } from '../cameraZoom';
 import { sceneRenderScale } from '../dpr';
 
 const DOVE_FLIGHT_MS = 3200;
 const DOVE_FPS = 8;
-
-/** Set `cam.zoom` to `newZoom` while keeping the world point currently
- * under screen coordinates (sx, sy) pinned to the same screen spot.
- * Without this, Phaser's setZoom() zooms around the camera's center and
- * the map appears to slide while zooming. */
-function zoomAroundPointer(cam: Phaser.Cameras.Scene2D.Camera, sx: number, sy: number, newZoom: number): void {
-  const before = cam.getWorldPoint(sx, sy);
-  cam.setZoom(newZoom);
-  const after = cam.getWorldPoint(sx, sy);
-  cam.scrollX += before.x - after.x;
-  cam.scrollY += before.y - after.y;
-}
-
 
 export class VillageScene extends Phaser.Scene {
   private heroes = new Map<string, HeroSprite>();
