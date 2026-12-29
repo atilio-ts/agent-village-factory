@@ -121,6 +121,8 @@ export interface AgentState {
   currentTask?: string;
   /** Time of the user's latest typed prompt: the start of the current turn. */
   turnStart?: number;
+  /** The user stopped the last turn, so its end raises no alert. */
+  interrupted?: boolean;
   cwd: string;
   /** Session title from the transcript's ai-title line. */
   title?: string;

@@ -40,6 +40,13 @@ describe('computeAlerts', () => {
     expect(alerts).toEqual([{ agentId: 'sess-1', name: 'hero', category: 'waiting' }]);
   });
 
+  it('does not alert when the user stopped the turn, but does on the next turn end', () => {
+    const stopped = makeAgent({ status: 'waiting', interrupted: true });
+    expect(computeAlerts(snap([makeAgent()]), [stopped]).alerts).toEqual([]);
+    const resumed = snap([makeAgent({ status: 'active', interrupted: true })]);
+    expect(computeAlerts(resumed, [makeAgent({ status: 'waiting' })]).alerts).toHaveLength(1);
+  });
+
   it('does NOT alert on a mid-turn error (lastErrorAt advancing without turn-end)', () => {
     const prev = snap([makeAgent({ status: 'active', lastErrorAt: undefined })]);
     const { alerts } = computeAlerts(prev, [makeAgent({ status: 'active', lastErrorAt: 123 })]);

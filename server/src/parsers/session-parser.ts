@@ -166,6 +166,8 @@ export interface ParsedEvent {
   currentTask?: string;
   /** True when assistant message has only text blocks (turn ended, awaiting user). */
   isTurnEnd?: boolean;
+  /** The user stopped the turn; set together with `isTurnEnd`. */
+  interrupted?: boolean;
   /**
    * Worst tool_result with is_error:true on this user line: 'user' when the user
    * rejected the call, 'hook' when a PreToolUse hook blocked it, 'denied' when a
@@ -388,8 +390,7 @@ function parseMessageLine(userLine: JsonlLine): ParsedEvent | null {
         cwd: userLine.cwd,
         kind: 'tool',
         isTurnEnd: true,
-        // Stopping on purpose is no failure, so earlier tool errors raise no alert.
-        toolError: 'user',
+        interrupted: true,
       };
     }
     return {

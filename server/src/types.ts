@@ -117,6 +117,8 @@ export interface AgentState {
   currentTask?: string;   // current user prompt (from JSONL last-prompt) — what the agent is working on
   /** Time of the user's latest typed prompt: the start of the current turn. */
   turnStart?: number;
+  /** The user stopped the last turn, so its end raises no alert. */
+  interrupted?: boolean;
   cwd: string;            // project working directory
   title?: string;         // session title from the transcript's ai-title line
   agentSetting?: string;  // agent the session runs as (`claude --agent <name>`)

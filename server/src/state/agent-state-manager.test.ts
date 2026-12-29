@@ -909,6 +909,25 @@ describe('AgentStateManager', () => {
       expect(a.currentActivity).toBe('idle');
       expect(a.currentTask).toBe('fix the bug');
       expect(a.errorLevel).toBeUndefined();
+      expect(a.interrupted).toBe(true);
+
+      mgr.processEvent(line('user', { role: 'user', content: 'go on' }, t0 + 4000));
+      expect(a.status).toBe('active');
+      mgr.processEvent(line('assistant', { role: 'assistant', stop_reason: 'end_turn', content: [{ type: 'text', text: 'done' }] }, t0 + 5000));
+      expect(a.status).toBe('waiting');
+      expect(a.interrupted).toBeUndefined();
+    });
+
+    test('ends a subagent turn like any other and never creates a session', () => {
+      const mgr = new AgentStateManager();
+      const stop = line('user', { role: 'user', content: '[Request interrupted by user]' }, Date.now());
+      expect(mgr.processEvent(stop)).toBeNull();
+      expect(mgr.getAgent('sess-1')).toBeUndefined();
+
+      const id = 'agent-x-43e8a1e24296c9a5';
+      mgr.processEvent(makeEvent({ sessionId: id, timestamp: Date.now() - 1000 }));
+      mgr.processEvent({ ...stop, sessionId: id });
+      expect(mgr.getAgent(id)).toMatchObject({ status: 'active', currentActivity: 'idle', busy: false });
     });
   });
 

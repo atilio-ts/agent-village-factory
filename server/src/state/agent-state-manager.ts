@@ -279,6 +279,9 @@ export class AgentStateManager {
       return { agent: first, isNew: false, alsoChanged: changed.slice(1) };
     }
 
+    // An interruption alone says nothing about a session not seen yet.
+    if (existing === undefined && event.interrupted === true) return null;
+
     if (existing === undefined) {
       const agent = this.createAgent(event, meta);
       this.agents.set(event.sessionId, agent);
@@ -438,6 +441,7 @@ export class AgentStateManager {
     this.applyError(agent, event);
     if (event.isTurnEnd === true) {
       agent.busy = false;
+      agent.interrupted = event.interrupted;
       // Turn end only takes effect when the agent isn't already idle/completed.
       if (!agent.isSubagent && (agent.status === 'active' || agent.status === 'waiting')) {
         this.setStatus(agent, 'waiting');
@@ -463,7 +467,7 @@ export class AgentStateManager {
    */
   private applyError(agent: AgentState, event: ParsedEvent): void {
     const t = this.telemetryFor(agent);
-    if (event.toolError === 'user' || (event.toolSuccesses ?? 0) > 0) {
+    if (event.interrupted === true || event.toolError === 'user' || (event.toolSuccesses ?? 0) > 0) {
       resetFailures(t);
       if ((event.toolSuccesses ?? 0) > 0) this.clearError(agent, true);
     } else if (event.toolError !== undefined) {
