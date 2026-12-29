@@ -113,7 +113,7 @@ function matchAgentLabel(parentText: string, targetPrompt: string): string | und
 
 /** What the transcript location and sibling meta.json tell us about a subagent. */
 export interface SubagentInfo {
-  /** Human-readable label (see `resolveSubagentLabel` for the tiers). */
+  /** Human-readable label. */
   label?: string;
   /** Session id of the parent: the spawning subagent when meta.json names one, else the session. */
   parentId?: string;
@@ -181,10 +181,4 @@ export async function resolveSubagentInfo(filePath: string): Promise<SubagentInf
     return { ...base, label: truncate(sentence !== undefined ? `${meta.agentType}: ${sentence}` : meta.agentType) };
   }
   return { ...base, label: sentence };
-}
-
-/** Label-only convenience over `resolveSubagentInfo`. */
-export async function resolveSubagentLabel(filePath: string): Promise<string | undefined> {
-  const info = await resolveSubagentInfo(filePath);
-  return info?.label;
 }

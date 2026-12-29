@@ -116,10 +116,9 @@ describe('completedAt', () => {
     expect(mgr.getAgent('sess-1')!.completedAt).toBe(at);
   });
 
-  test('is set by markCompleted and removed when the agent is active again', () => {
+  test('is removed when the agent is active again', () => {
     const mgr = new AgentStateManager();
-    mgr.processEvent(ev());
-    mgr.markCompleted('sess-1');
+    mgr.processEvent(ev({ timestamp: Date.now() - 60 * MIN }));
     expect(mgr.getAgent('sess-1')!.completedAt).toBeDefined();
     mgr.processEvent(ev({ timestamp: Date.now() + 1 }));
     expect(mgr.getAgent('sess-1')!.status).toBe('active');

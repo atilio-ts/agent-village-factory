@@ -2,7 +2,9 @@ import { describe, test, expect, beforeEach, afterEach } from 'bun:test';
 import { mkdtemp, rm, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { resolveSubagentLabel, resolveSubagentInfo } from './subagent-label';
+import { resolveSubagentInfo } from './subagent-label';
+
+const resolveSubagentLabel = async (path: string) => (await resolveSubagentInfo(path))?.label;
 
 let root: string;
 let projectDir: string;

@@ -17,6 +17,10 @@ function makeEvent(overrides: Partial<ParsedEvent> = {}): ParsedEvent {
   };
 }
 
+function endTurn(mgr: AgentStateManager): void {
+  mgr.processEvent(makeEvent({ isTurnEnd: true, toolCalls: [] }));
+}
+
 describe('AgentStateManager', () => {
   test('creates new agent on first event', () => {
     const mgr = new AgentStateManager();
@@ -597,16 +601,6 @@ describe('AgentStateManager', () => {
     expect(mgr.getAll()).toHaveLength(2);
   });
 
-  test('markCompleted sets status to completed', () => {
-    const mgr = new AgentStateManager();
-    mgr.processEvent(makeEvent());
-    mgr.markCompleted('sess-1');
-
-    const agent = mgr.getAgent('sess-1');
-    expect(agent!.status).toBe('completed');
-    expect(agent!.currentActivity).toBe('idle');
-  });
-
   test('sets idle after inactivity threshold', () => {
     const mgr = new AgentStateManager();
     const oldTimestamp = Date.now() - 120_000; // 2 minutes ago
@@ -858,40 +852,6 @@ describe('AgentStateManager', () => {
     });
   });
 
-  describe('markTurnEnd', () => {
-    test('promotes an active agent to waiting and reports the change', () => {
-      const mgr = new AgentStateManager();
-      mgr.processEvent(makeEvent());
-      expect(mgr.markTurnEnd('sess-1')).toBe(true);
-      const a = mgr.getAgent('sess-1')!;
-      expect(a.status).toBe('waiting');
-      expect(a.currentActivity).toBe('idle');
-      expect(a.busy).toBe(false);
-    });
-
-    test('is a no-op (false) when already waiting', () => {
-      const mgr = new AgentStateManager();
-      mgr.processEvent(makeEvent());
-      mgr.markTurnEnd('sess-1');
-      expect(mgr.markTurnEnd('sess-1')).toBe(false);
-    });
-
-    test('does not resurrect an idle/completed agent', () => {
-      const mgr = new AgentStateManager({ idleThresholdMs: 5 * 60_000, completedThresholdMs: 30 * 60_000 });
-      mgr.processEvent(makeEvent({ timestamp: Date.now() - 10 * 60_000 })); // idle
-      expect(mgr.getAgent('sess-1')!.status).toBe('idle');
-      expect(mgr.markTurnEnd('sess-1')).toBe(false);
-      expect(mgr.getAgent('sess-1')!.status).toBe('idle');
-    });
-
-    test('ignores subagents and unknown ids', () => {
-      const mgr = new AgentStateManager();
-      mgr.processEvent(makeEvent({ sessionId: 'agent-x-43e8a1e24296c9a5' }));
-      expect(mgr.markTurnEnd('agent-x-43e8a1e24296c9a5')).toBe(false);
-      expect(mgr.markTurnEnd('does-not-exist')).toBe(false);
-    });
-  });
-
   describe('interrupted turn', () => {
     const line = (type: string, message: object, at: number) =>
       parseJsonlLine(JSON.stringify({ type, sessionId: 'sess-1', cwd: '/project', timestamp: new Date(at).toISOString(), message }))!;
@@ -935,7 +895,7 @@ describe('AgentStateManager', () => {
     test('refreshAll does not revert a freshly-waiting agent back to active', () => {
       const mgr = new AgentStateManager();
       mgr.processEvent(makeEvent());
-      mgr.markTurnEnd('sess-1');
+      endTurn(mgr);
       expect(mgr.getAgent('sess-1')!.status).toBe('waiting');
       // refreshAll re-derives status from lastEvent age (recent) — must keep waiting.
       mgr.refreshAll();
@@ -945,7 +905,7 @@ describe('AgentStateManager', () => {
     test('a waiting agent without pid data does not age into idle', () => {
       const mgr = new AgentStateManager({ idleThresholdMs: 5 * 60_000, completedThresholdMs: 30 * 60_000 });
       mgr.processEvent(makeEvent());
-      mgr.markTurnEnd('sess-1');
+      endTurn(mgr);
       mgr.getAgent('sess-1')!.lastEvent = Date.now() - 10 * 60_000; // silent 10 min
       mgr.refreshAll();
       expect(mgr.getAgent('sess-1')!.status).toBe('waiting');
@@ -954,7 +914,7 @@ describe('AgentStateManager', () => {
     test('genuine new activity moves a waiting agent back to active', () => {
       const mgr = new AgentStateManager();
       mgr.processEvent(makeEvent());
-      mgr.markTurnEnd('sess-1');
+      endTurn(mgr);
       expect(mgr.getAgent('sess-1')!.status).toBe('waiting');
       mgr.processEvent(makeEvent({ activity: 'editing', file: '/x.ts' }));
       expect(mgr.getAgent('sess-1')!.status).toBe('active');
@@ -989,7 +949,7 @@ describe('AgentStateManager', () => {
     test('a waiting agent ages to completed past the completed threshold (refreshAll)', () => {
       const mgr = new AgentStateManager({ idleThresholdMs: 5 * 60_000, completedThresholdMs: 30 * 60_000 });
       mgr.processEvent(makeEvent());
-      mgr.markTurnEnd('sess-1');
+      endTurn(mgr);
       expect(mgr.getAgent('sess-1')!.status).toBe('waiting');
       mgr.getAgent('sess-1')!.lastEvent = Date.now() - 31 * 60_000; // silent 31 min
       const changed = mgr.refreshAll();
@@ -1000,7 +960,7 @@ describe('AgentStateManager', () => {
     test('waiting agents without a live pid are completed by the sweep and by refreshAll', () => {
       const mgr = new AgentStateManager({ idleThresholdMs: 5 * 60_000, completedThresholdMs: 30 * 60_000 });
       mgr.processEvent(makeEvent());
-      mgr.markTurnEnd('sess-1');
+      endTurn(mgr);
       mgr.getAgent('sess-1')!.lastEvent = Date.now() - 40 * 60_000;
       mgr.checkIdleAgents(5 * 60_000);
       expect(mgr.getAgent('sess-1')!.status).toBe('waiting');
@@ -1014,20 +974,12 @@ describe('AgentStateManager', () => {
       const mgr = new AgentStateManager({ livenessOracle: oracle });
       mgr.processEvent(makeEvent({ sessionId: 'sess-1', timestamp: Date.now() }));
       mgr.processEvent(makeEvent({ sessionId: 'anchor', slug: 'anchor', timestamp: Date.now() }));
-      mgr.markTurnEnd('sess-1');
+      endTurn(mgr);
       expect(mgr.getAgent('sess-1')!.status).toBe('waiting');
 
       live = ['anchor']; // sess-1's process exited while it was waiting
       const changed = mgr.refreshAll();
       expect(changed).toContain('sess-1');
-      expect(mgr.getAgent('sess-1')!.status).toBe('completed');
-    });
-
-    test('completed agent is not revived to waiting by a stray Stop hook', () => {
-      const mgr = new AgentStateManager({ completedThresholdMs: 30 * 60_000 });
-      mgr.processEvent(makeEvent({ timestamp: Date.now() - 60 * 60_000 })); // completed
-      expect(mgr.getAgent('sess-1')!.status).toBe('completed');
-      expect(mgr.markTurnEnd('sess-1')).toBe(false);
       expect(mgr.getAgent('sess-1')!.status).toBe('completed');
     });
   });
@@ -1383,7 +1335,7 @@ describe('hero color by project', () => {
 
   test('a subagent discovered before its parent is recolored when the parent appears', () => {
     const mgr = new AgentStateManager();
-    const child = mgr.processEvent(ev('agent-cccccccccccccccc'), { isSubagent: true, parentId: 'main-9' })!.agent;
+    mgr.processEvent(ev('agent-cccccccccccccccc'), { isSubagent: true, parentId: 'main-9' });
     const r = mgr.processEvent(ev('main-9'))!;
     expect(mgr.getAgent('agent-cccccccccccccccc')!.heroColor).toBe(r.agent.heroColor);
     expect(r.alsoChanged?.map((a) => a.id)).toEqual(['agent-cccccccccccccccc']);
@@ -1481,7 +1433,7 @@ describe('session title and branch', () => {
   test('a title line does not wake a waiting session', () => {
     const mgr = new AgentStateManager();
     mgr.processEvent(makeEvent());
-    mgr.markTurnEnd('sess-1');
+    endTurn(mgr);
     mgr.processEvent(makeEvent({ kind: 'telemetry', title: 'Etapa 5', timestamp: 0, toolCalls: [] }));
     expect(mgr.getAgent('sess-1')!.status).toBe('waiting');
   });
@@ -1545,25 +1497,13 @@ describe('permission prompts (Notification hook)', () => {
     expect(mgr.getAgent('sess-1')!.status).toBe('active');
   });
 
-  test('turn end and completion drop a pending prompt', () => {
-    const mgr = new AgentStateManager();
-    mgr.processEvent(makeEvent());
-    mgr.markPermission('sess-1', 'm', 1);
-    mgr.markTurnEnd('sess-1');
-    expect(mgr.getAgent('sess-1')!.permission).toBeUndefined();
-    mgr.processEvent(makeEvent({ sessionId: 'sess-2' }));
-    mgr.markPermission('sess-2', 'm', 1);
-    mgr.markCompleted('sess-2');
-    expect(mgr.getAgent('sess-2')!.permission).toBeUndefined();
-  });
-
   test('ignores subagents, unknown ids and sessions that are not active', () => {
     const mgr = new AgentStateManager();
     mgr.processEvent(makeEvent({ sessionId: 'agent-x-43e8a1e24296c9a5' }));
     expect(mgr.markPermission('agent-x-43e8a1e24296c9a5', 'm', 1)).toBe(false);
     expect(mgr.markPermission('nope', 'm', 1)).toBe(false);
     mgr.processEvent(makeEvent());
-    mgr.markTurnEnd('sess-1');
+    endTurn(mgr);
     expect(mgr.markPermission('sess-1', 'm', 1)).toBe(false);
   });
 });

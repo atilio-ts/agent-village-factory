@@ -251,8 +251,6 @@ export class AgentStateManager {
 
   processEvent(event: ParsedEvent, meta: SessionMeta = {}): ProcessResult | null {
     const existing = this.agents.get(event.sessionId);
-    const configDir = meta.configDir ?? existing?.configDir ?? '';
-    const child = existing?.isSubagent ?? meta.isSubagent ?? isSubagentSessionId(event.sessionId);
 
     // Resume hints (last-prompt dumps) never create new agents and never advance
     // lifecycle timers — they would otherwise resurrect historical sessions.
@@ -514,28 +512,6 @@ export class AgentStateManager {
 
   getAgent(sessionId: string): AgentState | undefined {
     return this.agents.get(sessionId);
-  }
-
-  markCompleted(sessionId: string): void {
-    const agent = this.agents.get(sessionId);
-    if (agent === undefined) return;
-    this.setStatus(agent, 'completed');
-    agent.currentActivity = 'idle';
-    delete agent.permission;
-  }
-
-  /** Turn end like the JSONL `isTurnEnd` path, for an active main session; true if its visible state changed. */
-  markTurnEnd(sessionId: string): boolean {
-    const agent = this.agents.get(sessionId);
-    if (agent === undefined) return false;
-    if (agent.isSubagent) return false;
-    agent.busy = false;
-    delete agent.permission;
-    if (agent.status !== 'active' && agent.status !== 'waiting') return false;
-    const changed = agent.status !== 'waiting' || agent.currentActivity !== 'idle';
-    this.setStatus(agent, 'waiting');
-    agent.currentActivity = 'idle';
-    return changed;
   }
 
   /** A permission prompt reported by the Notification hook; the next transcript line clears it. */
