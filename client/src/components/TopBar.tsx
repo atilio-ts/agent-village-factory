@@ -27,6 +27,14 @@ export function TopBar({ agents, connected }: TopBarProps) {
       {waiting > 0 && <span className="topbar-waiting">{waiting} waiting</span>}
       <button
         className="topbar-btn"
+        onClick={() => eventBridge.emit('camera:reset')}
+        title="Center the village"
+        aria-label="Center the village"
+      >
+        {'🏰'}
+      </button>
+      <button
+        className="topbar-btn"
         onClick={() => eventBridge.emit('settings:open')}
         title="Settings"
         aria-label="Settings"

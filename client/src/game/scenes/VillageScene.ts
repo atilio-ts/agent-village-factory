@@ -29,6 +29,7 @@ export class VillageScene extends Phaser.Scene {
   private doves = new Map<string, Phaser.GameObjects.Sprite>();
   private onAgentsUpdated: ((agents: unknown) => void) | null = null;
   private onCameraFollow: ((agentId: unknown) => void) | null = null;
+  private onCameraReset: (() => void) | null = null;
   private onSelectionChanged: ((agentId: unknown) => void) | null = null;
   private onBackgroundPointerUp: ((pointer: Phaser.Input.Pointer, hits: Phaser.GameObjects.GameObject[]) => void) | null = null;
 
@@ -89,8 +90,7 @@ export class VillageScene extends Phaser.Scene {
     // map inside it. Anchoring on the world center (rather than a hardcoded
     // point near the gate) keeps the map visually centred regardless of the
     // fitted zoom level.
-    this.fitCamera();
-    this.cameras.main.centerToBounds();
+    this.resetView();
 
     // Re-fit when the browser/window resizes. Re-centering on bounds after
     // the zoom change keeps the map anchored in the middle of the new
@@ -99,8 +99,7 @@ export class VillageScene extends Phaser.Scene {
       this.wakeLoop();
       this.canvasBox = null;
       this.cameras.main.setViewport(0, 0, gameSize.width, gameSize.height);
-      this.fitCamera();
-      this.cameras.main.centerToBounds();
+      this.resetView();
     });
 
     // Drag to pan (mouse + touch, with threshold to avoid interfering with building clicks)
@@ -223,6 +222,13 @@ export class VillageScene extends Phaser.Scene {
     };
     eventBridge.on('camera:follow', this.onCameraFollow);
 
+    this.onCameraReset = () => {
+      this.wakeLoop();
+      try { if (!this.sys.isActive()) return; } catch { return; }
+      this.resetView();
+    };
+    eventBridge.on('camera:reset', this.onCameraReset);
+
     // Apply outline/tint to the selected hero whenever selection changes.
     this.onSelectionChanged = (agentId: unknown) => {
       this.wakeLoop();
@@ -249,6 +255,10 @@ export class VillageScene extends Phaser.Scene {
       if (this.onCameraFollow !== null) {
         eventBridge.off('camera:follow', this.onCameraFollow);
         this.onCameraFollow = null;
+      }
+      if (this.onCameraReset !== null) {
+        eventBridge.off('camera:reset', this.onCameraReset);
+        this.onCameraReset = null;
       }
       if (this.onSelectionChanged !== null) {
         eventBridge.off('selection:changed', this.onSelectionChanged);
@@ -331,6 +341,13 @@ export class VillageScene extends Phaser.Scene {
     // Without the reset the first step after a long sleep gets a huge delta.
     loop.resetDelta();
     loop.wake();
+  }
+
+  /** Back to the opening view, dropping a pan still on its way to a hero. */
+  private resetView(): void {
+    this.cameras.main.panEffect.reset();
+    this.fitCamera();
+    this.cameras.main.centerToBounds();
   }
 
   /** Show the whole village, or on a tall phone screen the woods filling its height. */
