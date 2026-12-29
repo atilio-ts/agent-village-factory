@@ -2,6 +2,8 @@
 
 A 16 px pixel-art medieval village that shows your Claude Code sessions as they work. You are the king, every session is a villager dressed in its project's color, and the subagents it launches are villagers at their trade. Use Claude Code as usual, in a terminal, app or IDE: the village reads the local session logs and follows along.
 
+![The village with a few sessions at work](docs/media/village.png)
+
 This first version only watches. The plan is to grow it into a software factory where the village itself launches agents.
 
 ## What you see
@@ -51,7 +53,7 @@ While it works, a character does its trade: the alchemist stirs a cauldron, the 
 **Interface**
 
 - Hover a character for a tooltip with its name, role, task, tool, skill and context; click it to keep the tooltip and open the detail panel (status, model, current file or command, tokens, context, delegation, parent, project, last message, files modified and errors).
-- The top bar shows the connection, live sessions and how many are waiting.
+- The top bar shows the connection, live sessions and how many are waiting. Its castle button brings the camera back to the opening view.
 - The party list, folded into a small button at the top left, lists the sessions with their subagents. Two sessions of one project are told apart by the session title, else the git branch, else `#` and part of the session id.
 - The `>_` button opens a one-line-per-event console of tool calls, waits, permission prompts, errors and finished agents. With a character selected it only shows that one.
 - Settings: desktop notifications, in-app toasts, alerts when a session needs you (input or permission) or fails, sound and volume, and the context bars.
