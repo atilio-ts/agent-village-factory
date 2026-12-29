@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { KING_SPOT, SCARECROWS, TRAINING_SPOTS, VILLAGE_GATE, getBuildingDoor, getBuildingSlots, trainingAt, type BuildingId } from './building-layout';
+import { KING_SPOT, MAX_VISIBLE_PER_BUILDING, SCARECROWS, TRAINING_SPOTS, VILLAGE_GATE, getBuildingDoor, getBuildingSlots, trainingAt, type BuildingId } from './building-layout';
 import { findRoadPath } from './road-network';
 import layout from './village-layout.json';
 
@@ -7,7 +7,7 @@ describe('building spots', () => {
   const ids = Object.keys(layout.buildings).filter((id) => id !== 'tavern') as BuildingId[];
 
   test('every building but the tavern has room for a crowd', () => {
-    for (const id of ids) expect(getBuildingSlots(id).length).toBeGreaterThanOrEqual(8);
+    for (const id of ids) expect(getBuildingSlots(id).length).toBeGreaterThanOrEqual(MAX_VISIBLE_PER_BUILDING);
   });
 
   test('spots never overlap each other or the king', () => {
