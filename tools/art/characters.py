@@ -15,6 +15,8 @@ WIDE_FRAME = {'knight': (80, 88)}  # room for the thrust and the raised sword
 PITCH = {'carpenter': 3.55, 'blacksmith': 3.45, 'alchemist': 3.62, 'mage': 3.15, 'sage': 3.45, 'knight': 3.25, 'writer': 3.5,
          'peasant': 3.6, 'peasant-work': 3.45, 'stir': 6, 'king': 6.95, 'scarecrow': 10.5, 'objects': 4.5, 'markers': 17.56,
          'critters-side': 4.87, 'critters-front': 4.15, 'critters-back': 5.21}
+PITCH.update({name + '-woman': PITCH[name] for name in ('carpenter', 'blacksmith', 'alchemist', 'mage', 'sage', 'writer', 'peasant-work', 'stir')})
+PITCH['peasant-woman'] = 3.46  # two thirds of the 5.19 her sheet is drawn at
 ROLES = ['carpenter', 'blacksmith', 'alchemist', 'mage', 'sage', 'knight', 'writer', 'peasant']
 ACTION = {'carpenter': 'saw', 'blacksmith': 'hammer', 'mage': 'cast', 'sage': 'gaze', 'knight': 'slash-right',
           'writer': 'write'}
@@ -22,7 +24,7 @@ STIRRERS = ('alchemist', 'peasant')  # rows of the cauldron sheet
 MAGENTA = (255, 0, 255)
 PALETTE = 96
 UNTINTED = ('king', 'scarecrow')  # their own purple and brown look like an outline mixed with the background
-POTION_SHEETS = ('stir',)  # its bright purple is potion, never outline mixed with the background
+POTION_SHEETS = ('stir', 'stir-woman')  # its bright purple is potion, never outline mixed with the background
 
 _sheets = {}
 
@@ -82,7 +84,7 @@ def sheet(name):
         if name not in POTION_SHEETS:
             near_bg = ink(im).filter(ImageFilter.MinFilter(5))
             im.putdata([MAGENTA if not inside and is_fringe(p, least) else p for p, inside in zip(im.getdata(), near_bg.getdata())])
-        if name == 'writer':
+        if name in ('writer', 'writer-woman'):
             # the white feathers have a thin grey outline that takes the pink of the background
             near_bg = ink(im).filter(ImageFilter.MinFilter(7))
             im.putdata([(p[1],) * 3 if not inside and p != MAGENTA and p[1] < 0.8 * min(p[0], p[2]) and min(p) > 40 else p
@@ -484,7 +486,7 @@ WAIST = {'peasant': 16, 'carpenter': 12, 'blacksmith': 14, 'alchemist': 12, 'mag
 SWINGS = ('peasant', 'carpenter', 'blacksmith', 'alchemist', 'writer')
 
 
-def walk(role, s):
+def walk(role, s, swing=swing):
     """Rebuilds the walk from the sheet's poses: each arm swings against its leg and the body dips on every step."""
     w, h = frame(role)
     waist = h - WAIST[role]
@@ -599,27 +601,29 @@ def steady(role, s):
     return s
 
 
-def person(role):
-    """Every strip of a role: the walk in four directions, its trade and reading the notice board."""
-    size = frame(role)
-    front, side, back, trade, board = cells(role, 4, 5, empty=[(4, 2), (4, 3)])
+def poses(role, body=''):
+    """Every strip of a role as its sheets draw it, with the tools steady and moving; `body` ends the name of the sheets."""
+    size, name = frame(role), role + body
+    front, side, back, trade, board = cells(name, 4, 5, empty=[(4, 2), (4, 3)])
     seen = role != 'knight'  # his visor hides the eyes
-    p = pixel_size(isolate(role, front[1]).crop(front[1]), PITCH[role], seen)
-    out = {'down': strip(role, front, front[1], p, size, seen), 'right': strip(role, side, side[1], p, size, seen), 'up': strip(role, back, back[1], p, size)}
+    p = pixel_size(isolate(name, front[1]).crop(front[1]), PITCH[name], seen)
+    out = {'down': strip(name, front, front[1], p, size, seen), 'right': strip(name, side, side[1], p, size, seen), 'up': strip(name, back, back[1], p, size)}
     if role in ACTION:
-        out[ACTION[role]] = strip(role, trade, front[1], p, size, seen)
-    read, reach = strip(role, board[:2], back[1], p, size)
+        out[ACTION[role]] = strip(name, trade, front[1], p, size, seen)
+    read, reach = strip(name, board[:2], back[1], p, size)
     out['pin'] = [read, read, reach, reach]
     if role == 'knight':
         out['slash-left'] = flip(out['slash-right'])
     if role == 'peasant':
-        rows = cells('peasant-work', 4, 5)
-        for name, row in (('saw', 0), ('hammer', 1), ('write', 3), ('cast', 4)):
+        work = 'peasant-work' + body
+        rows = cells(work, 4, 5)
+        for action, row in (('saw', 0), ('hammer', 1), ('write', 3), ('cast', 4)):
             # in the third row nothing is raised next to his face, so it gives the middle to the others
-            out[name] = strip('peasant-work', rows[row], rows[2][0], (PITCH['peasant-work'],) * 2, size, True)
+            out[action] = strip(work, rows[row], rows[2][0], (PITCH[work],) * 2, size, True)
     if role in STIRRERS:
-        pots = cells('stir', 4, 2)[STIRRERS.index(role)]
-        out['stir'] = strip('stir', pots, pots[1], (PITCH['stir'],) * 2, size, True)
+        stir = 'stir' + body
+        pots = cells(stir, 4, 2)[STIRRERS.index(role)]
+        out['stir'] = strip(stir, pots, pots[1], (PITCH[stir],) * 2, size, True)
     out = steady(role, out)
     if 'saw' in out:
         out['saw'] = sawing(out['saw'])
@@ -628,7 +632,12 @@ def person(role):
     if role == 'peasant':
         out['write'] = writing(out['write'])
         out['cast'] = [*out['cast'][:3], out['cast'][1]]  # the sheet passes the staff to his other hand on the last frame
-    out = walk(role, out)
+    return out
+
+
+def person(role):
+    """The walk in four directions, its trade and reading the notice board."""
+    out = walk(role, poses(role))
     out = {name: grounded(frames) for name, frames in out.items()}
     out['left'] = flip(out['right'])
     return out
@@ -917,12 +926,11 @@ def paste_strip(out, frames, x, y):
         out.paste(f, (x + k * f.width, y))
 
 
-def role_sheet(role):
+def role_sheet(role, strips):
     """One block per color: the workers' trims first, then the sessions' full outfits, in RAMP order."""
     w, h = frame(role)
     spots = {**WALK_CELLS, **ACTION_CELLS[role]}
     rows = max(row for row, _ in spots.values()) + 1
-    strips = person(role)
     out = Image.new('RGBA', (SHEET_COLS * w, 2 * len(RAMP) * rows * h))
     for block, (outfit, color) in enumerate((o, c) for o in ('trim', 'full') for c in RAMP):
         for name, (row, col) in spots.items():

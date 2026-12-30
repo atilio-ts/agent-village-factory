@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { AgentActivity } from '../../types/agent';
-import { DONE_HIDE_THRESHOLD_MS, PROFESSION_BUILDING, actionFor, destinationFor, facesAway, hideAt, lookForAgent } from './roles';
+import { DONE_HIDE_THRESHOLD_MS, PROFESSION_BUILDING, actionFor, bodyFor, destinationFor, facesAway, hideAt, lookForAgent, lookKey } from './roles';
 
 const session = { id: 's1', isSubagent: false, heroColor: 'teal' as const };
 const agentSession = (agentSetting: string) => ({ ...session, agentSetting });
@@ -9,11 +9,11 @@ const sub = (subagentType: string | undefined, depth = 1) =>
 
 describe('lookForAgent', () => {
   test('a session without an agent is a peasant in the full project color', () => {
-    expect(lookForAgent(session)).toEqual({ kind: 'person', role: 'peasant', color: 'teal', outfit: 'full' });
+    expect(lookForAgent(session)).toEqual({ kind: 'person', role: 'peasant', body: bodyFor('s1', 'peasant'), color: 'teal', outfit: 'full' });
   });
 
   test('a session started with --agent takes that profession', () => {
-    expect(lookForAgent(agentSession('tester'))).toEqual({ kind: 'person', role: 'alchemist', color: 'teal', outfit: 'full' });
+    expect(lookForAgent(agentSession('tester'))).toEqual({ kind: 'person', role: 'alchemist', body: bodyFor('s1', 'alchemist'), color: 'teal', outfit: 'full' });
     expect(lookForAgent(agentSession('reviewer'))).toMatchObject({ role: 'mage', outfit: 'full' });
     expect(lookForAgent(agentSession('coderabbit:code-reviewer'))).toMatchObject({ role: 'mage', outfit: 'full' });
   });
@@ -25,7 +25,7 @@ describe('lookForAgent', () => {
   });
 
   test('a depth-1 subagent with a known role is a worker with a trim of the color', () => {
-    expect(lookForAgent(sub('tester'))).toEqual({ kind: 'person', role: 'alchemist', color: 'red', outfit: 'trim' });
+    expect(lookForAgent(sub('tester'))).toEqual({ kind: 'person', role: 'alchemist', body: bodyFor('agent-x', 'alchemist'), color: 'red', outfit: 'trim' });
   });
 
   test('every agent type takes the profession of its table row', () => {
@@ -65,7 +65,7 @@ describe('lookForAgent', () => {
   });
 
   test('a depth-1 subagent with an unknown custom role is a peasant', () => {
-    expect(lookForAgent(sub('my-custom-agent'))).toEqual({ kind: 'person', role: 'peasant', color: 'red', outfit: 'trim' });
+    expect(lookForAgent(sub('my-custom-agent'))).toEqual({ kind: 'person', role: 'peasant', body: bodyFor('agent-x', 'peasant'), color: 'red', outfit: 'trim' });
   });
 
   test('generic and untyped subagents are critters', () => {
@@ -75,7 +75,7 @@ describe('lookForAgent', () => {
   });
 
   test('agent types named like built-in object properties fall back to the defaults', () => {
-    expect(lookForAgent(sub('constructor'))).toEqual({ kind: 'person', role: 'peasant', color: 'red', outfit: 'trim' });
+    expect(lookForAgent(sub('constructor'))).toEqual({ kind: 'person', role: 'peasant', body: bodyFor('agent-x', 'peasant'), color: 'red', outfit: 'trim' });
     expect(lookForAgent(sub('toString', 2))).toEqual({ kind: 'critter', critter: 'chicken' });
   });
 
@@ -213,5 +213,32 @@ describe('hideAt', () => {
 
   test('idle, waiting and active agents are never hidden by time', () => {
     for (const status of ['idle', 'waiting', 'active'] as const) expect(hideAt({ ...base, status })).toBeNull();
+  });
+});
+
+describe('bodyFor', () => {
+  const ids = Array.from({ length: 1000 }, (_, i) => `agent-${(i * 2654435761 % 2 ** 32).toString(16)}`);
+
+  test('half the villagers are women', () => {
+    const women = ids.filter((id) => bodyFor(id, 'peasant') === 'woman').length;
+    expect(women).toBeGreaterThan(450);
+    expect(women).toBeLessThan(550);
+  });
+
+  test('the draw comes from the id alone', () => {
+    expect([bodyFor('a1', 'mage'), bodyFor('a2', 'mage')]).toEqual(['man', 'woman']);
+    for (const id of ids.slice(0, 20)) {
+      expect(bodyFor(id, 'writer')).toBe(bodyFor(id, 'mage'));
+      expect(lookForAgent({ ...session, id })).toMatchObject({ body: bodyFor(id, 'peasant') });
+    }
+  });
+
+  test('knights share one sheet, so they have a single body', () => {
+    expect(new Set(ids.map((id) => bodyFor(id, 'knight')))).toEqual(new Set(['man']));
+  });
+
+  test('a man and a woman of the same trade and color never share animations', () => {
+    const look = { kind: 'person', role: 'mage', color: 'blue', outfit: 'full' } as const;
+    expect(lookKey({ ...look, body: 'man' })).not.toBe(lookKey({ ...look, body: 'woman' }));
   });
 });

@@ -6,6 +6,7 @@ import {
   AURA, CRITTER_FRAME, CRITTER_SHEET, DOVE_SHEET, KING_SHEET, PROFESSIONS, SCARECROW_SHEET, STATIC_IMAGES, charSheetPath, charTextureKey, personFrame,
 } from '../themes/village16';
 import { FRONT_PIECES } from '../data/building-layout';
+import { bodiesOf } from '../data/roles';
 import { groupMissingByCategory } from '../data/asset-diagnostics';
 import { sceneRenderScale } from '../dpr';
 
@@ -45,7 +46,7 @@ export class BootScene extends Phaser.Scene {
     };
     for (const role of PROFESSIONS) {
       const { width, height } = personFrame(role);
-      sheet(charTextureKey(role), charSheetPath(role), width, height);
+      for (const body of bodiesOf(role)) sheet(charTextureKey({ role, body }), charSheetPath({ role, body }), width, height);
     }
     sheet(CRITTER_SHEET.key, CRITTER_SHEET.path, CRITTER_FRAME.width, CRITTER_FRAME.height);
     for (const s of [AURA, DOVE_SHEET, KING_SHEET, SCARECROW_SHEET]) sheet(s.key, s.path, s.frameWidth, s.frameHeight);

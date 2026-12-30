@@ -21,6 +21,7 @@ import {
   charSheetPath, personFrame, rowsPerColor,
 } from '../client/src/game/themes/village16';
 import { FRONT_PIECES } from '../client/src/game/data/building-layout';
+import { bodiesOf } from '../client/src/game/data/roles';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = resolve(__dirname, '..', 'client', 'public');
@@ -47,7 +48,7 @@ function collectExpected(): Expected[] {
   for (const role of PROFESSIONS) {
     const frame = personFrame(role);
     const size = { width: SHEET_COLS * frame.width, height: COLOR_BLOCKS * rowsPerColor(role) * frame.height };
-    out.push({ path: charSheetPath(role), source: `char:${role}`, size });
+    for (const body of bodiesOf(role)) out.push({ path: charSheetPath({ role, body }), source: `char:${role}:${body}`, size });
   }
   out.push({
     path: CRITTER_SHEET.path,

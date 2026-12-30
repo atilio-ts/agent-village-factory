@@ -7,7 +7,8 @@ export type HeroAction = 'hammer' | 'saw' | 'stir' | 'cast' | 'gaze' | 'slash' |
 
 /** Sessions wear the whole outfit in the project color; workers only a trim. */
 export type Outfit = 'full' | 'trim';
-export interface PersonLook { kind: 'person'; role: Profession; color: HeroColor; outfit: Outfit }
+export type Body = 'man' | 'woman';
+export interface PersonLook { kind: 'person'; role: Profession; body: Body; color: HeroColor; outfit: Outfit }
 export type HeroLook = PersonLook | { kind: 'critter'; critter: Critter };
 
 const PROFESSION_BY_TYPE: Record<string, Profession> = {
@@ -80,19 +81,33 @@ const professionFor = (type: string): Profession | undefined => {
   return hasOwn(PROFESSION_BY_TYPE, bare) ? PROFESSION_BY_TYPE[bare] : undefined;
 };
 
+/** Trades with a single sheet: the knight's closed helmet fits both. */
+const SINGLE_BODY: readonly Profession[] = ['knight'];
+export const bodiesOf = (role: Profession): readonly Body[] => (SINGLE_BODY.includes(role) ? ['man'] : ['man', 'woman']);
+
+/** An even draw from the id, so a villager looks the same after a reload and in every panel. */
+export function bodyFor(id: string, role: Profession): Body {
+  const bodies = bodiesOf(role);
+  const sum = [...id].reduce((total, char) => total + char.charCodeAt(0), 0);
+  return bodies[sum % bodies.length]!;
+}
+
+const personLook = (id: string, role: Profession, color: HeroColor, outfit: Outfit): PersonLook =>
+  ({ kind: 'person', role, body: bodyFor(id, role), color, outfit });
+
 /** Villager by the session's agent, worker for a depth-1 subagent with its own role, critter otherwise. */
 export function lookForAgent(
   agent: Pick<AgentState, 'id' | 'isSubagent' | 'depth' | 'subagentType' | 'heroColor' | 'agentSetting'>,
 ): HeroLook {
   if (!isSubagentAgent(agent)) {
-    return { kind: 'person', role: professionFor(agent.agentSetting ?? '') ?? 'peasant', color: agent.heroColor, outfit: 'full' };
+    return personLook(agent.id, professionFor(agent.agentSetting ?? '') ?? 'peasant', agent.heroColor, 'full');
   }
   const type = bareType(agent.subagentType ?? '');
   const critter = hasOwn(CRITTER_BY_TYPE, type) ? CRITTER_BY_TYPE[type] : undefined;
   if ((agent.depth ?? 1) >= 2 || type === '' || critter !== undefined) {
     return { kind: 'critter', critter: critter ?? 'chicken' };
   }
-  return { kind: 'person', role: professionFor(type) ?? 'peasant', color: agent.heroColor, outfit: 'trim' };
+  return personLook(agent.id, professionFor(type) ?? 'peasant', agent.heroColor, 'trim');
 }
 
 export interface Destination {
@@ -137,7 +152,7 @@ export function destinationFor(
 }
 
 export function lookKey(look: HeroLook): string {
-  return look.kind === 'critter' ? `critter-${look.critter}` : `${look.role}-${look.color}-${look.outfit}`;
+  return look.kind === 'critter' ? `critter-${look.critter}` : `${look.role}-${look.body}-${look.color}-${look.outfit}`;
 }
 
 /** What a hero does in front of its building while it works; null stands still. */

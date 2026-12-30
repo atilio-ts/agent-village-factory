@@ -30,7 +30,7 @@ export function avatarCrop(agent: AgentState): { url: string; cell: number; shee
   const { width, height } = personFrame(look.role);
   const blockH = rowsPerColor(look.role) * height;
   return {
-    url: `/${charSheetPath(look.role)}`,
+    url: `/${charSheetPath(look)}`,
     cell: FACE,
     sheetW: SHEET_COLS * width,
     sheetH: COLOR_BLOCKS * blockH,

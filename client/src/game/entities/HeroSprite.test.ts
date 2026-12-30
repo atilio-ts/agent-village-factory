@@ -31,8 +31,8 @@ function fakeScene(): Phaser.Scene {
   } as unknown as Phaser.Scene;
 }
 
-const villager: HeroLook = { kind: 'person', role: 'peasant', color: 'blue', outfit: 'full' };
-const smith: HeroLook = { kind: 'person', role: 'blacksmith', color: 'blue', outfit: 'trim' };
+const villager: HeroLook = { kind: 'person', role: 'peasant', body: 'man', color: 'blue', outfit: 'full' };
+const smith: HeroLook = { kind: 'person', role: 'blacksmith', body: 'woman', color: 'blue', outfit: 'trim' };
 
 function hero(look: HeroLook, status: 'active' | 'idle', activity: 'thinking' | 'bash' | 'idle'): HeroSprite {
   const h = new HeroSprite(fakeScene(), 'a', look, 0, 0);
@@ -152,7 +152,7 @@ describe('HeroSprite.isBusy', () => {
 });
 
 describe('HeroSprite training', () => {
-  const knight: HeroLook = { kind: 'person', role: 'knight', color: 'blue', outfit: 'trim' };
+  const knight: HeroLook = { kind: 'person', role: 'knight', body: 'man', color: 'blue', outfit: 'trim' };
   const fakeScarecrow = () => {
     const hitters = new Set<string>();
     return { hit: (id: string, on: boolean) => { if (on) hitters.add(id); else hitters.delete(id); }, hitters };

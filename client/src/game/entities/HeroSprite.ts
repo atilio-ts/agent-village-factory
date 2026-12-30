@@ -52,7 +52,7 @@ function ensureAnims(scene: Phaser.Scene, look: HeroLook): void {
     }
     return;
   }
-  const key = charTextureKey(look.role);
+  const key = charTextureKey(look);
   const strip = (name: string, cell: Cell, frameRate: number, steps: readonly number[] = [...Array(STRIP_FRAMES).keys()]) => {
     const frames = scene.anims.generateFrameNumbers(key, { frames: steps.map((step) => charFrame(look, cell, step)) });
     scene.anims.create({ key: `${base}-${name}`, frames, frameRate, repeat: -1 });
@@ -105,7 +105,7 @@ export class HeroSprite {
     ensureAnims(scene, look);
     this.sprite = look.kind === 'critter'
       ? scene.add.sprite(x, y, CRITTER_SHEET.key, critterFrame(look.critter))
-      : scene.add.sprite(x, y, charTextureKey(look.role), charFrame(look, WALK_CELL.down, STAND_FRAME));
+      : scene.add.sprite(x, y, charTextureKey(look), charFrame(look, WALK_CELL.down, STAND_FRAME));
     // Feet on (x, y), so slots, doors and depth sorting all use the ground point.
     this.sprite.setOrigin(0.5, 1).setScale(SPRITE_SCALE);
     snapToPixels(this.sprite).setData('isHero', true);
@@ -116,7 +116,7 @@ export class HeroSprite {
   get y(): number { return this._y; }
 
   private get headY(): number {
-    const height = this.look.kind === 'critter' ? CRITTER_HEIGHT : PERSON_HEIGHT[this.look.role];
+    const height = this.look.kind === 'critter' ? CRITTER_HEIGHT : PERSON_HEIGHT[this.look.role][this.look.body];
     return this._y - height * SPRITE_SCALE;
   }
 

@@ -1,6 +1,6 @@
 import type * as Phaser from 'phaser';
 import { HERO_COLORS } from '../../types/agent';
-import type { Critter, HeroAction, PersonLook, Profession } from '../data/roles';
+import type { Body, Critter, HeroAction, PersonLook, Profession } from '../data/roles';
 
 /** Written by tools/art/build_theme.py. Every sprite is cut on the pixel grid of its sheet and drawn at SPRITE_SCALE. */
 export const BASE = 'assets/themes/village16';
@@ -25,8 +25,15 @@ export const CRITTER_FRAME: FrameSize = { width: 56, height: 48 };
 export const personFrame = (role: Profession): FrameSize =>
   role === 'knight' ? { width: 80, height: 88 } : { width: 64, height: 80 };
 /** Top of the head, hat included, in sheet pixels above the feet. */
-export const PERSON_HEIGHT: Record<Profession, number> = {
-  carpenter: 63, blacksmith: 67, alchemist: 65, mage: 75, sage: 67, knight: 73, writer: 69, peasant: 65,
+export const PERSON_HEIGHT: Record<Profession, Record<Body, number>> = {
+  carpenter: { man: 63, woman: 66 },
+  blacksmith: { man: 67, woman: 66 },
+  alchemist: { man: 65, woman: 61 },
+  mage: { man: 75, woman: 75 },
+  sage: { man: 67, woman: 67 },
+  knight: { man: 73, woman: 73 },
+  writer: { man: 69, woman: 68 },
+  peasant: { man: 65, woman: 65 },
 };
 export const CRITTER_HEIGHT = 46;
 
@@ -63,8 +70,10 @@ export const ACTION_CELLS: Record<Profession, Partial<Record<ActionAnim, Cell>>>
   peasant: { saw: [2, 0], pin: [2, 4], hammer: [3, 0], stir: [3, 4], write: [4, 0], cast: [4, 4] },
 };
 
-export const charTextureKey = (role: Profession): string => `char-${role}`;
-export const charSheetPath = (role: Profession): string => `${BASE}/chars/${role}.png`;
+type Person = Pick<PersonLook, 'role' | 'body'>;
+const sheetName = ({ role, body }: Person): string => (body === 'woman' ? `${role}-woman` : role);
+export const charTextureKey = (person: Person): string => `char-${sheetName(person)}`;
+export const charSheetPath = (person: Person): string => `${BASE}/chars/${sheetName(person)}.png`;
 
 export const rowsPerColor = (role: Profession): number =>
   Math.max(...Object.values(ACTION_CELLS[role]).map(([row]) => row)) + 1;

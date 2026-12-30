@@ -46,7 +46,7 @@ describe('sheet cells', () => {
     for (const role of PROFESSIONS) {
       for (const outfit of ['full', 'trim'] as const) {
         for (const activity of activities) {
-          const action = actionFor({ kind: 'person', role, color: 'blue', outfit }, activity);
+          const action = actionFor({ kind: 'person', role, body: 'man', color: 'blue', outfit }, activity);
           if (action === null) continue;
           const strips = action === 'slash' ? ['slash-right', 'slash-left'] : [action];
           for (const strip of strips) expect(Object.keys(ACTION_CELLS[role]), `${role} ${activity}`).toContain(strip);
@@ -103,7 +103,8 @@ describe('avatarCrop', () => {
 
   test('a session shows the face of its full-outfit block', () => {
     expect(avatarCrop(agent({}))).toMatchObject({ sheetW: 512, sheetH: COLOR_BLOCKS * 400, x: 12, y: (8 + 2) * 400 + 13 });
-    expect(avatarCrop(agent({ agentSetting: 'tester' })).url).toEndWith('/chars/alchemist.png');
+    expect(avatarCrop(agent({ agentSetting: 'tester' })).url).toEndWith('/chars/alchemist-woman.png');
+    expect(avatarCrop(agent({ id: 't', agentSetting: 'tester' })).url).toEndWith('/chars/alchemist.png');
   });
 
   test('a worker shows the face of its trim block', () => {

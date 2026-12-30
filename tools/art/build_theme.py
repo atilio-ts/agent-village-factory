@@ -1,5 +1,5 @@
 """Builds the village16 theme into client/public/assets/themes/village16/: the village map (village_map.py), the
-characters and objects (characters.py), both cut from the generated sheets, and the aura, drawn here."""
+characters and objects (characters.py, and women.py for the women), both cut from the generated sheets, and the aura, drawn here."""
 import json
 import os
 
@@ -7,6 +7,7 @@ from PIL import Image, ImageDraw
 
 import characters
 import village_map
+import women
 
 ART = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(ART + '/../..')
@@ -45,7 +46,9 @@ def main():
     for name, piece in village['front'].items():
         images['front/' + name] = piece['image']
     for role in characters.ROLES:
-        images['chars/' + role] = characters.role_sheet(role)
+        images['chars/' + role] = characters.role_sheet(role, characters.person(role))
+    for role in women.ROLES:
+        images[f'chars/{role}-woman'] = characters.role_sheet(role, women.person(role))
     for name, image in images.items():
         image.save(f'{OUT}/{name}.png', optimize=name != 'village')
     with open(ROOT + '/client/src/game/data/village-layout.json', 'w') as fh:

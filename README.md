@@ -11,7 +11,7 @@ Version 1.0 only watches. The plan is to grow it into a software factory where t
 **Characters**
 
 - **King**: you. One, standing at the castle with his scepter; he breathes while the village is awake and freezes when it sleeps.
-- **Session**: every main Claude Code session, a villager whose whole outfit is its project's color. Sessions of the same project (same working directory) share a color; a new project picks one no other project uses, until the eight colors run out and they repeat. A session started with `claude --agent <name>` takes the trade of that agent from the table below (a peasant otherwise), but still walks to the building of the tool it uses.
+- **Session**: every main Claude Code session, a villager whose whole outfit is its project's color. Sessions of the same project (same working directory) share a color; a new project picks one no other project uses, until the eight colors run out and they repeat. A session started with `claude --agent <name>` takes the trade of that agent from the table below (a peasant otherwise), but still walks to the building of the tool it uses. Villagers and workers are men and women, half and half, each drawn from its own id, so it always looks the same.
 - **Worker**: a first-level subagent with its own role. It wears only a trim of its session's color and stays at its trade, which comes from the subagent type:
 
   | Trade | Subagent types | Works at |
