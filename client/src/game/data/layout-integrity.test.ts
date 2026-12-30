@@ -22,7 +22,8 @@ const USED = new Set<string>([
   'tavern',
   'plaza',
 ]);
-const MAX_SLOT_TO_WAYPOINT = 80;
+const MAX_SLOT_TO_WAYPOINT = 90;
+const MIN_SLOT_TO_ROAD = 10;
 
 function ownWaypoint(buildingId: string) {
   const id = buildingId === 'plaza' ? 'plaza_s' : buildingId;
@@ -103,6 +104,20 @@ describe('village layout', () => {
       expect(slots.length, id).toBe(expected);
     }
     expect(TRAINING_SPOTS.length).toBe(4);
+  });
+
+  test('no road runs over a spot, so walkers pass beside those standing there', () => {
+    for (const [id, { slots }] of Object.entries(layout.buildings)) {
+      for (const s of slots) {
+        for (const [a, b] of layout.edges as [number, number][]) {
+          const pa = layout.waypoints[a]!;
+          const pb = layout.waypoints[b]!;
+          const dx = s.x - Math.max(Math.min(pa.x, pb.x), Math.min(Math.max(pa.x, pb.x), s.x));
+          const dy = s.y - Math.max(Math.min(pa.y, pb.y), Math.min(Math.max(pa.y, pb.y), s.y));
+          expect(Math.hypot(dx, dy), `${id} ${s.x},${s.y} on road ${a}-${b}`).toBeGreaterThanOrEqual(MIN_SLOT_TO_ROAD);
+        }
+      }
+    }
   });
 
   test('smiths stand in one row with room for the anvils', () => {

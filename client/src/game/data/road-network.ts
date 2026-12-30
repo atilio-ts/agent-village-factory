@@ -135,13 +135,20 @@ export function findRoadPath(from: Point, to: Point): Point[] {
   const end = nearestWaypoint(to);
   // Two nearby spots around the same waypoint (slots in front of one building): step straight across.
   if (start === end && dist(from, to) <= SHORTCUT_MAX) return [from, ...interpolateSegment(from, to)];
-  // Leave by the road nearest to where the hero stands, on its way to whichever end is the better way round.
-  const road = nearestOnRoad(from);
-  const via = (idx: number) => shortestPath(idx, end);
-  const length = (idx: number) => via(idx).reduce((sum, w, i, ids) => sum + (i === 0 ? 0 : dist(activeWaypoints[ids[i - 1]!]!, activeWaypoints[w]!)), dist(road.at, activeWaypoints[idx]!));
-  const first = length(road.a) <= length(road.b) ? road.a : road.b;
+  // Leave and arrive by the road beside each spot, stepping straight across, so nobody cuts over the neighbours.
+  const leave = nearestOnRoad(from);
+  const arrive = nearestOnRoad(to);
+  let onRoad: Point[] = [];
+  let shortest = Infinity;
+  for (const a of [leave.a, leave.b]) {
+    for (const b of [arrive.a, arrive.b]) {
+      const pts = [leave.at, ...shortestPath(a, b).map((idx) => activeWaypoints[idx]!), arrive.at];
+      const length = pts.slice(1).reduce((sum, p, i) => sum + dist(pts[i]!, p), 0);
+      if (length < shortest) { onRoad = pts; shortest = length; }
+    }
+  }
   const coarse: Point[] = [from];
-  for (const wp of [road.at, ...via(first).map((idx) => activeWaypoints[idx]!)]) {
+  for (const wp of onRoad) {
     if (dist(coarse[coarse.length - 1]!, wp) > SAME_PLACE) coarse.push(wp);
   }
   // The walk ends on the exact spot, even when a waypoint is a few pixels from it.
