@@ -22,9 +22,9 @@ describe('access rules', () => {
     })).toEqual([{ address: '192.168.1.42', cidr: '192.168.1.42/24' }]);
   });
 
-  test('LAN access is on unless turned off', () => {
-    for (const on of [undefined, '', '1', 'true']) expect(isLanEnabled(on)).toBe(true);
-    for (const off of ['0', 'false', 'NO', ' off ']) expect(isLanEnabled(off)).toBe(false);
+  test('LAN access is off unless turned on', () => {
+    for (const on of ['1', 'true', 'YES', ' on ']) expect(isLanEnabled(on)).toBe(true);
+    for (const off of [undefined, '', '0', 'false', 'maybe']) expect(isLanEnabled(off)).toBe(false);
   });
 
   test('the network URLs keep the port of the client', () => {

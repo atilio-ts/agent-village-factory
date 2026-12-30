@@ -16,9 +16,9 @@ export function listLanAddresses(interfaces: Interfaces = networkInterfaces()): 
     .map((e) => ({ address: e.address, cidr: e.cidr ?? `${e.address}/32` }));
 }
 
-/** On unless turned off explicitly. */
+/** Off unless turned on explicitly. */
 export function isLanEnabled(value: string | undefined): boolean {
-  return !/^(0|false|no|off)$/i.test(value?.trim() ?? '');
+  return /^(1|true|yes|on)$/i.test(value?.trim() ?? '');
 }
 
 const LOOPBACK = ['localhost', '127.0.0.1', '[::1]'];

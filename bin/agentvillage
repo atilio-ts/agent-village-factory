@@ -140,6 +140,30 @@ prompt_yn() {
   [[ "$ans" =~ ^[Yy]$ ]]
 }
 
+# Asks once per start, unless the shell or a .env file decides; no answer keeps it closed.
+choose_lan() {
+  [[ -n "${AGENT_QUEST_LAN:-}" ]] && return 0
+  export AGENT_QUEST_LAN=0
+  local values
+  values="$(cat "$REPO_ROOT"/{server,client}/.env{,.development,.local,.development.local} 2>/dev/null \
+    | sed -nE 's/^[[:space:]]*(export[[:space:]]+)?AGENT_QUEST_LAN=//p' | sed 's/#.*//' | tr -d "\"' \r\t" | sed '/^$/d' || true)"
+  if [[ -n "$values" ]]; then
+    # Files that disagree keep it closed.
+    grep -qviE '^(1|true|yes|on)$' <<< "$values" || AGENT_QUEST_LAN=1
+    return 0
+  fi
+  local ans=""
+  if [[ -t 0 ]]; then
+    read -r -t 5 -p "Open the village to your local network (phone, tablet)? Anyone on it can watch. [y/N, 5 s] " ans || { ans=""; echo; }
+  fi
+  if [[ "$ans" =~ ^[Yy]([Ee][Ss])?$ ]]; then
+    AGENT_QUEST_LAN=1
+    info "Open to your local network."
+  else
+    info "Only this machine can open the village."
+  fi
+}
+
 # ------------------------------------------------------------------ banner
 # ASCII-art title shown by `agentvillage start` and `bun start`. Picks the widest layout that fits
 # the terminal (one line ≥ 103 cols, two lines ≥ 57 cols, plain text otherwise).
@@ -233,11 +257,20 @@ cmd_start() {
   check_ports
   check_claude_dirs
   ensure_deps
+  choose_lan
   open_browser_later
   info "Starting Agent Village Factory (Ctrl+C to stop) ..."
   cd "$REPO_ROOT"
   # Banner already shown above; `bun start` would print it again.
   AGENTVILLAGE_NO_BANNER=1 exec bun start
+}
+
+# What `bun start` runs, with node_modules/.bin already on the PATH.
+cmd_serve() {
+  print_banner
+  choose_lan
+  cd "$REPO_ROOT"
+  exec concurrently -n server,client -c blue,green --kill-others-on-fail "bun run dev:server" "bun run dev:client"
 }
 
 cmd_update() {
@@ -308,7 +341,7 @@ cmd_update() {
 # ------------------------------------------------------------------ dispatch
 case "${1:-start}" in
   start)                cmd_start ;;
-  banner)               print_banner ;;  # used by `bun start`
+  serve)                cmd_serve ;;  # used by `bun start`
   update)               cmd_update ;;
   --help|-h|help)       cmd_help ;;
   --version|-v|version) cmd_version ;;

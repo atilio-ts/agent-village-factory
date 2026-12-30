@@ -125,7 +125,7 @@ cp client/.env.example client/.env
 | `PORT` | server | `4444` | HTTP and WebSocket port |
 | `CLIENT_URL` | server | `http://localhost:4445` | URL of the client; only pages on its port may connect |
 | `AGENT_QUEST_CLAUDE_CONTEXT_WINDOW` | server | unset | Context window size in tokens for every session |
-| `AGENT_QUEST_LAN` | server and client | on | Serve to other devices on the same network; `0` turns it off |
+| `AGENT_QUEST_LAN` | shell, server or client | asked at startup | Serve to other devices on the same network: `1` yes, `0` no |
 | `CLIENT_PORT` | client | `4445` | Vite dev server port |
 | `VITE_WS_URL` | client | `ws://<host>:4444/ws` | Server WebSocket URL |
 | `AGENTVILLAGE_NO_BANNER` | shell | unset | Skip the ASCII banner of `bun start` and `agentvillage` |
@@ -136,7 +136,7 @@ The environment variables keep the `AGENT_QUEST_` prefix of the project this one
 
 **Context window.** Claude Code never writes the window size to its logs, so the server reads the `model` set in your `settings.json` (a `[1m]` suffix means the 1M window), switches to 1M once a session passes 200k tokens, and otherwise assumes 200k. `AGENT_QUEST_CLAUDE_CONTEXT_WINDOW` overrides all of that. Token figures marked `~` in the detail panel are estimates (characters ÷ 4).
 
-**LAN access.** The village is open to your network, so a phone or tablet can work as a second monitor: the server prints its URL at startup (`From your phone, on the same Wi-Fi: http://192.168.x.x:4445`). Use that URL rather than the computer's name (`my-mac.local` is refused). The first time, macOS may ask to allow incoming connections. There is no password: anyone on that network can see your agents' tool calls, file paths and messages. On a network you don't trust, start it with `AGENT_QUEST_LAN=0 bun start`, or set that in both `.env` files. Everything else is refused: web pages from other sites, and devices that reach this machine another way, such as a VPN.
+**LAN access.** `bun start` and `agentvillage` ask whether to open the village to your network, so a phone or tablet can work as a second monitor; Enter, or no answer in 5 seconds, keeps it on this machine. If you say yes, the server prints its URL at startup (`From your phone, on the same Wi-Fi: http://192.168.x.x:4445`). Use that URL rather than the computer's name (`my-mac.local` is refused). The first time, macOS may ask to allow incoming connections. There is no password: anyone on that network can see your agents' tool calls, file paths and messages. On a network you don't trust, answer no. To skip the question, start it with `AGENT_QUEST_LAN=0 bun start` (or `1`), or set that in either `.env` file; if they disagree, it stays closed. Without a terminal to ask in, it stays closed. `bun run dev:server` and `bun run dev:client` don't ask and stay closed unless the variable is `1`, `true`, `yes` or `on`; there, set it in both files. Everything else is refused: web pages from other sites, and devices that reach this machine another way, such as a VPN.
 
 ## Development
 

@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { existsSync } from 'node:fs';
+import { isLanEnabled } from '../server/src/access';
 
 /**
  * By default Vite's dev server falls back to serving index.html for any
@@ -44,14 +45,9 @@ function strictAssets404() {
   };
 }
 
-/** On unless turned off explicitly; same rule as the server. */
-function isLanEnabled(env: Record<string, string>): boolean {
-  return !/^(0|false|no|off)$/i.test((env.AGENT_QUEST_LAN ?? '').trim());
-}
-
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', '');
-  const lan = isLanEnabled(env);
+  const lan = isLanEnabled(env.AGENT_QUEST_LAN);
   return {
     plugins: [react(), strictAssets404()],
     server: {
