@@ -19,14 +19,22 @@ describe('resolveContextWindow', () => {
 
   test.each([
     'claude-opus-5-6', 'claude-opus-4-7', 'claude-opus-4-8', 'claude-sonnet-5', 'claude-fable-5-1', 'claude-haiku-5-5', 'opus',
+    'us.anthropic.claude-opus-4-8', 'claude-opus-4-7@20260101',
   ])('%s has the 1M window without a suffix', (model) => {
     expect(resolveContextWindow({ used: 1, model })).toEqual({ window: LARGE_CLAUDE_CONTEXT_WINDOW, source: 'default' });
   });
 
   test.each([
     'claude-opus-4-6', 'claude-sonnet-4-6', 'claude-haiku-4-5-20251001', 'claude-opus-4-20250514', 'claude-sonnet-4@20250514', 'claude-3-7-sonnet-20250219',
+    'anthropic.claude-opus-4-6-v1:0',
   ])('%s keeps the 200k window', (model) => {
     expect(resolveContextWindow({ used: 1, model })).toEqual({ window: DEFAULT_CLAUDE_CONTEXT_WINDOW, source: 'default' });
+  });
+
+  test('an alias takes the version of the configured model of its family', () => {
+    expect(resolveContextWindow({ used: 1, model: 'sonnet', configuredModel: 'claude-sonnet-4-6' }).window).toBe(DEFAULT_CLAUDE_CONTEXT_WINDOW);
+    expect(resolveContextWindow({ used: 1, model: 'sonnet', configuredModel: 'claude-sonnet-5' }).window).toBe(LARGE_CLAUDE_CONTEXT_WINDOW);
+    expect(resolveContextWindow({ used: 1, model: 'sonnet', configuredModel: 'claude-opus-4-6' }).window).toBe(LARGE_CLAUDE_CONTEXT_WINDOW);
   });
 
   test('the env override wins over everything and ignores garbage', () => {

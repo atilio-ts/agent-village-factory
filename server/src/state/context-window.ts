@@ -60,6 +60,11 @@ function sameModelFamily(configured: string, model: string | undefined): boolean
   return base === m || m.includes(base) || base.includes(m);
 }
 
+/** An alias (`opus`) names no version: the configured model of its family does. */
+function versionedModel(model: string, configured: string | undefined): string {
+  return configured !== undefined && !/\d/.test(model) && sameModelFamily(configured, model) ? configured : model;
+}
+
 export function resolveContextWindow(input: ResolveContextWindowInput): ResolvedContextWindow {
   const override = input.envOverride !== undefined ? Number.parseInt(input.envOverride, 10) : Number.NaN;
   if (Number.isFinite(override) && override > 0) return { window: override, source: 'configured' };
@@ -70,7 +75,7 @@ export function resolveContextWindow(input: ResolveContextWindowInput): Resolved
   if (input.configuredModel !== undefined && hasLargeSuffix(input.configuredModel) && sameModelFamily(input.configuredModel, input.model)) {
     return { window: LARGE_CLAUDE_CONTEXT_WINDOW, source: 'configured' };
   }
-  if (input.model !== undefined && input.model.length > 0 && !SMALL_WINDOW_MODEL.test(input.model)) {
+  if (input.model !== undefined && input.model.length > 0 && !SMALL_WINDOW_MODEL.test(versionedModel(input.model, input.configuredModel))) {
     return { window: LARGE_CLAUDE_CONTEXT_WINDOW, source: 'default' };
   }
   if (input.current?.windowSource === 'inferred' || input.used > DEFAULT_CLAUDE_CONTEXT_WINDOW) {
