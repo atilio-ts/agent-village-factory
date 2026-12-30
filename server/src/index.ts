@@ -240,6 +240,7 @@ const server = Bun.serve({
     return app.fetch(req);
   },
   websocket: {
+    data: {} as WsClient['data'],
     open(ws: WsClient) {
       wsServer.handleOpen(ws);
       wsServer.sendSnapshot(ws, stateManager.getAll(), allConfigDirs());

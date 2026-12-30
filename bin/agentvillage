@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # agentvillage — local dashboard for Claude Code agents
-# macOS-first; relies on bash 3.2+, git, bun >= 1.1.
+# macOS-first; relies on bash 3.2+, git, bun >= 1.2.15.
 set -euo pipefail
 
 # ------------------------------------------------------------------ self-locate
@@ -65,8 +65,8 @@ check_bun_runtime() {
   fi
   local v
   v="$(bun --version 2>/dev/null)" || { err "bun --version failed."; exit 1; }
-  if ! semver_ge "$v" "1.1.0"; then
-    err "Bun v$v is too old (need >= 1.1.0). Upgrade with: bun upgrade"
+  if ! semver_ge "$v" "1.2.15"; then
+    err "Bun v$v is too old (need >= 1.2.15). Upgrade with: bun upgrade"
     exit 1
   fi
 }

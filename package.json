@@ -4,7 +4,7 @@
   "private": true,
   "workspaces": ["server", "client"],
   "engines": {
-    "bun": ">=1.1.0"
+    "bun": ">=1.2.15"
   },
   "scripts": {
     "dev:server": "cd server && bun run dev",

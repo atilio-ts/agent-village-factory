@@ -60,7 +60,7 @@ While it works, a character does its trade: the alchemist stirs a cauldron, the 
 
 ## Requirements
 
-- [Bun](https://bun.sh) 1.1 or later.
+- [Bun](https://bun.sh) 1.2.15 or later.
 - Claude Code with its local session logs in `~/.claude*`. Without them the app still starts, but the village stays empty and a banner says so.
 - Tested on macOS. Linux should work; on Windows use WSL2.
 
@@ -145,7 +145,7 @@ bun start                  # server (:4444) and client (:4445)
 bun run dev:server         # server only
 bun run dev:client         # client only
 bun run check:assets       # every sprite the theme uses is on disk
-cd server && bun test
+cd server && bun test && bun run typecheck
 cd client && bun test && bun run build
 ```
 
