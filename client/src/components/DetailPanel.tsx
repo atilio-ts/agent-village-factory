@@ -214,7 +214,7 @@ export function DetailPanel({ agent, agents, onClose, onSelectAgent }: DetailPan
           <div className="detail-section">
             <div className="detail-section-title">Last Message</div>
             <div ref={lastMessageRef} className="detail-last-message collapsed">
-              <ReactMarkdown>{lastMessage}</ReactMarkdown>
+              <MessageMarkdown text={lastMessage} />
             </div>
             {messageOverflows && (
               <button
@@ -262,6 +262,11 @@ export function DetailPanel({ agent, agents, onClose, onSelectAgent }: DetailPan
   );
 }
 
+/** No images: loading a remote one would tell its site what the session wrote in the URL. */
+function MessageMarkdown({ text }: { text: string }) {
+  return <ReactMarkdown disallowedElements={['img']}>{text}</ReactMarkdown>;
+}
+
 interface LastMessageModalProps {
   agentName: string;
   message: string;
@@ -289,7 +294,7 @@ function LastMessageModal({ agentName, message, onClose }: LastMessageModalProps
           <span className="lastmsg-header-name">{agentName}</span>
         </div>
         <div className="lastmsg-body">
-          <ReactMarkdown>{message}</ReactMarkdown>
+          <MessageMarkdown text={message} />
         </div>
       </div>
     </div>

@@ -2,10 +2,12 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { listLanAddresses } from './access';
 
 /** Runs the real entry point on a free port, with an empty home so it never reads the user's sessions. */
 const SESSION = '11111111-2222-4333-8444-555555555555';
 const ORIGIN = 'http://localhost:4445';
+const LAN_ADDRESS = listLanAddresses()[0]?.address;
 let home: string;
 let port: number;
 let server: Bun.Subprocess<'ignore', 'pipe', 'inherit'>;
@@ -31,7 +33,7 @@ beforeAll(async () => {
     message: { role: 'user', content: 'hello village' },
   })}\n`);
   server = Bun.spawn([process.execPath, 'run', join(import.meta.dir, 'index.ts')], {
-    env: { ...process.env, HOME: home, PORT: '0', CLIENT_URL: ORIGIN, AGENT_QUEST_LAN: '0' },
+    env: { ...process.env, HOME: home, PORT: '0', CLIENT_URL: ORIGIN, AGENT_QUEST_LAN: '1' },
     stdin: 'ignore',
     stdout: 'pipe',
     stderr: 'inherit',
@@ -77,5 +79,20 @@ describe('server', () => {
     expect((await post(prompt, 'text/plain')).status).toBe(415);
     const agents = await fetch(`http://localhost:${port}/api/agents`).then((r) => r.json()) as Array<{ permission?: unknown }>;
     expect(agents[0]?.permission).toBeDefined();
+  });
+
+  test('the notification hook refuses a large body, with or without its length', async () => {
+    const large = 'x'.repeat(200_000);
+    for (const body of [large, new Blob([large]).stream()]) {
+      const res = await fetch(`http://localhost:${port}/api/hooks/notification`, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+      expect(res.status).toBe(413);
+    }
+  });
+
+  test.skipIf(LAN_ADDRESS === undefined)('a network address can watch but not send notifications', async () => {
+    const base = `http://${LAN_ADDRESS}:${port}/api`;
+    expect((await fetch(`${base}/health`)).status).toBe(200);
+    const res = await fetch(`${base}/hooks/notification`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+    expect(res.status).toBe(403);
   });
 });

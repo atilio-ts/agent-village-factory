@@ -51,7 +51,7 @@ export function isAllowedOrigin(origin: string, rules: AccessRules): boolean {
 }
 
 /** This machine or a device on the same network; anything else, such as a VPN peer, is refused. */
-export function isAllowedPeer(peer: string, { lan }: AccessRules): boolean {
+export function isAllowedPeer(peer: string, { lan }: Pick<AccessRules, 'lan'>): boolean {
   const address = peer.replace(/^::ffff:/i, '');
   if (address === '::1' || address.startsWith('127.')) return true;
   if (address.includes(':')) return false;

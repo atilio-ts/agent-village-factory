@@ -53,6 +53,12 @@ describe('DetailPanel', () => {
     expect(html).toContain('bun test');
   });
 
+  test('never loads an image from the last message', () => {
+    const html = render(agent({ lastMessage: 'see **this** ![x](https://example.com/p.png?d=1)' }));
+    expect(html).toContain('<strong>this</strong>');
+    expect(html).not.toContain('example.com');
+  });
+
   test('drops the session duration, tool calls and the subagent badge', () => {
     const html = render(agent({ isSubagent: true, subagentType: 'tester', parentId: 's0' }));
     expect(html).not.toContain('Tool Calls');

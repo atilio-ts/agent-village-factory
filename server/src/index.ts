@@ -9,7 +9,7 @@ import { ClaudeProvider } from './providers/claude-provider';
 import type { ProviderHandlers, SessionStartPayload, SessionEventsPayload } from './providers/types';
 import { MAX_NOTIFICATION_BYTES, parseNotification } from './hooks/notification';
 import {
-  isAllowedOrigin, isAllowedRequest, isLanEnabled, isMisconfiguredClient, lanClientUrls, listLanAddresses, type AccessRules,
+  isAllowedOrigin, isAllowedPeer, isAllowedRequest, isLanEnabled, isMisconfiguredClient, lanClientUrls, listLanAddresses, type AccessRules,
 } from './access';
 import { feedRows } from './feed';
 
@@ -29,7 +29,7 @@ const SUBAGENT_IDLE_THRESHOLD_MS = 120_000;                // 2 min silent, post
 const SUBAGENT_COMPLETED_THRESHOLD_MS = 5 * 60_000;        // 5 min idle → completed
 const SUBAGENT_BUSY_COMPLETED_THRESHOLD_MS = 15 * 60_000;  // 15 min busy silent → presumed crashed
 
-const app = new Hono();
+const app = new Hono<{ Bindings: { peer: string } }>();
 const sessionRegistry = new SessionRegistry({ configDirs: [] });
 const stateManager = new AgentStateManager({
   idleThresholdMs: IDLE_THRESHOLD_MS,
@@ -74,11 +74,11 @@ app.get('/api/agents', (c) => c.json(stateManager.getAll()));
 
 // Claude Code's Notification hook (installed by hand, see README); only permission prompts matter here.
 app.post('/api/hooks/notification', async (c) => {
+  // The hook runs on this machine; another device could only fake a prompt.
+  if (!isAllowedPeer(c.env.peer, { lan: [] })) return c.json({ error: 'only from this machine' }, 403);
   // Requiring JSON makes a browser preflight the request, so a web page cannot post here unnoticed.
   if (!(c.req.header('content-type') ?? '').includes('application/json')) return c.json({ error: 'expected application/json' }, 415);
-  if (Number(c.req.header('content-length') ?? 0) > MAX_NOTIFICATION_BYTES) return c.json({ error: 'payload too large' }, 413);
   const raw = await c.req.text();
-  if (raw.length > MAX_NOTIFICATION_BYTES) return c.json({ error: 'payload too large' }, 413);
   let body: unknown = null;
   try { body = JSON.parse(raw); } catch { /* reported as invalid below */ }
   const result = parseNotification(body);
@@ -225,8 +225,10 @@ setInterval(() => {
 const server = Bun.serve({
   port: PORT,
   hostname: LAN_ENABLED ? undefined : 'localhost',
+  maxRequestBodySize: MAX_NOTIFICATION_BYTES, // the hook is the only request with a body
   fetch(req, server) {
-    if (!isAllowedRequest(req, server.requestIP(req)?.address ?? '', accessRules())) return refuse(req);
+    const peer = server.requestIP(req)?.address ?? '';
+    if (!isAllowedRequest(req, peer, accessRules())) return refuse(req);
 
     // WebSocket upgrade
     if (new URL(req.url).pathname === '/ws') {
@@ -237,7 +239,7 @@ const server = Bun.serve({
     }
 
     // Hono handles HTTP
-    return app.fetch(req);
+    return app.fetch(req, { peer });
   },
   websocket: {
     data: {} as WsClient['data'],

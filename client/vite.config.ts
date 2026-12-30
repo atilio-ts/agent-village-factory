@@ -1,7 +1,7 @@
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { existsSync } from 'node:fs';
-import { isLanEnabled } from '../server/src/access';
+import { isAllowedPeer, isLanEnabled, listLanAddresses } from '../server/src/access';
 
 /**
  * By default Vite's dev server falls back to serving index.html for any
@@ -45,16 +45,30 @@ function strictAssets404() {
   };
 }
 
+/** Drops connections from outside this machine and its LAN, such as a VPN; same rule as the server. */
+function lanOnly(): Plugin {
+  return {
+    name: 'lan-only',
+    configureServer(server) {
+      server.httpServer?.on('connection', (socket) => {
+        if (!isAllowedPeer(socket.remoteAddress ?? '', { lan: listLanAddresses() })) socket.destroy();
+      });
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', '');
   const lan = isLanEnabled(env.AGENT_QUEST_LAN);
   return {
-    plugins: [react(), strictAssets404()],
+    plugins: [react(), strictAssets404(), lanOnly()],
     server: {
       // `host: true` lets other devices on the LAN open the village.
       host: lan ? true : 'localhost',
       port: Number(env.CLIENT_PORT) || 4445,
       strictPort: true,
+      // Without this Vite serves the whole repo, files outside git included.
+      fs: { allow: ['.', '../node_modules'] },
     },
   };
 });
