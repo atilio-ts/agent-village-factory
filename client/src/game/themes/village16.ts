@@ -17,7 +17,9 @@ export function snapToPixels<T extends Phaser.GameObjects.GameObject>(object: T,
   object.willRoundVertices = (camera) => landsOnPixels(camera.zoom, spriteScale);
   return object;
 }
-export const SHEET_COLS = 8;
+/** Columns of one color block; the full outfits stand to the right of the trims, or the tallest sheets would pass the 4096 px many phones allow. */
+export const BLOCK_COLS = 8;
+export const SHEET_COLS = BLOCK_COLS * 2;
 
 interface FrameSize { width: number; height: number }
 export const CRITTER_FRAME: FrameSize = { width: 56, height: 48 };
@@ -93,14 +95,14 @@ export const charSheetPath = (person: Person): string => `${BASE}/chars/${sheetN
 export const rowsPerColor = (role: Profession): number =>
   Math.max(...Object.values(ACTION_CELLS[role]).map(([row]) => row)) + 1;
 
-/** Trims first, then the full outfits, each in HERO_COLORS order. */
-export const COLOR_BLOCKS = HERO_COLORS.length * 2;
-export function colorBlock(look: Pick<PersonLook, 'color' | 'outfit'>): number {
-  return HERO_COLORS.indexOf(look.color) + (look.outfit === 'full' ? HERO_COLORS.length : 0);
+/** First cell of a color block: one block per color going down, in HERO_COLORS order. */
+export function colorBlock(look: Pick<PersonLook, 'role' | 'color' | 'outfit'>): Cell {
+  return [HERO_COLORS.indexOf(look.color) * rowsPerColor(look.role), look.outfit === 'full' ? BLOCK_COLS : 0];
 }
 
 export function charFrame(look: Pick<PersonLook, 'role' | 'color' | 'outfit'>, [row, col]: Cell, step = 0): number {
-  return (colorBlock(look) * rowsPerColor(look.role) + row) * SHEET_COLS + col + step;
+  const [blockRow, blockCol] = colorBlock(look);
+  return (blockRow + row) * SHEET_COLS + blockCol + col + step;
 }
 
 export function critterFrame(critter: Critter, dir: Direction = 'down', step = 0): number {

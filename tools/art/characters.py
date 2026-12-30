@@ -904,7 +904,7 @@ def contour(img, px):
                 px[x, y] = INK
 
 
-SHEET_COLS = 8
+BLOCK_COLS = 8
 # Row and column of each strip in a color block; must match WALK_CELL and ACTION_CELLS in client/src/game/themes/village16.ts.
 WALK_CELLS = {'down': (0, 0), 'right': (0, 4), 'up': (1, 0), 'left': (1, 4)}
 ACTION_CELLS = {
@@ -932,14 +932,15 @@ def paste_strip(out, frames, x, y):
 
 
 def role_sheet(role, strips):
-    """One block per color: the workers' trims first, then the sessions' full outfits, in RAMP order."""
+    """One block per color going down, in RAMP order: the workers' trims on the left, the sessions' full outfits on the right."""
     w, h = frame(role)
     spots = {**WALK_CELLS, **ACTION_CELLS[role]}
     rows = max(row for row, _ in spots.values()) + 1
-    out = Image.new('RGBA', (SHEET_COLS * w, 2 * len(RAMP) * rows * h))
-    for block, (outfit, color) in enumerate((o, c) for o in ('trim', 'full') for c in RAMP):
-        for name, (row, col) in spots.items():
-            paste_strip(out, [dye(f, outfit, color, role) for f in strips[name]], col * w, (block * rows + row) * h)
+    out = Image.new('RGBA', (2 * BLOCK_COLS * w, len(RAMP) * rows * h))
+    for side, outfit in enumerate(('trim', 'full')):
+        for block, color in enumerate(RAMP):
+            for name, (row, col) in spots.items():
+                paste_strip(out, [dye(f, outfit, color, role) for f in strips[name]], (side * BLOCK_COLS + col) * w, (block * rows + row) * h)
     return out
 
 

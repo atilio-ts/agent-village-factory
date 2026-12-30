@@ -1,8 +1,8 @@
 import { lookForAgent } from '../game/data/roles';
 import {
-  COLOR_BLOCKS, CRITTERS, CRITTER_FRAME, CRITTER_SHEET, DIRECTIONS, SHEET_COLS, STRIP_FRAMES, charSheetPath, colorBlock, personFrame, pixelSize, rowsPerColor,
+  CRITTERS, CRITTER_FRAME, CRITTER_SHEET, DIRECTIONS, SHEET_COLS, STRIP_FRAMES, charSheetPath, colorBlock, personFrame, pixelSize, rowsPerColor,
 } from '../game/themes/village16';
-import type { AgentState } from '../types/agent';
+import { HERO_COLORS, type AgentState } from '../types/agent';
 
 interface HeroAvatarProps {
   agent: AgentState;
@@ -29,14 +29,14 @@ export function avatarCrop(agent: AgentState): { url: string; cell: number; shee
   }
   const { width, height } = personFrame(look.role);
   const face = Math.round(FACE / pixelSize(look.role));
-  const blockH = rowsPerColor(look.role) * height;
+  const [row, col] = colorBlock(look);
   return {
     url: `/${charSheetPath(look)}`,
     cell: face,
     sheetW: SHEET_COLS * width,
-    sheetH: COLOR_BLOCKS * blockH,
-    x: Math.floor((width - face) / 2),
-    y: colorBlock(look) * blockH + height - Math.round(FACE_ABOVE_FEET / pixelSize(look.role)),
+    sheetH: HERO_COLORS.length * rowsPerColor(look.role) * height,
+    x: col * width + Math.floor((width - face) / 2),
+    y: row * height + height - Math.round(FACE_ABOVE_FEET / pixelSize(look.role)),
   };
 }
 

@@ -22,9 +22,9 @@ Under `client/public/assets/themes/village16/`:
 
 ## Character sheets
 
-- Frames are 64×80 (80×88 for the knight, who needs room for the thrust and the raised sword, and 42×52 for the baker, merchant, gravedigger and farmer), 8 per row, feet on the last row. The top row and both side columns of every cell stay empty, in every sheet: the client skips the top row and the build stops if a drawing touches them.
-- Each color in `HERO_COLORS` gets a block of 3 rows (4 for the knight, 5 for the peasant). The worker blocks come first (linen clothes, only the detail in the color; the alchemist's potion too), then the session blocks (all the clothes in the color, the detail darker): 16 blocks in all.
-- Every strip is 4 frames long and starts at column 0 or 4. They play in order, except the ones listed in `ACTION_STEPS` (`village16.ts`), such as stir. The second walk frame is also the one for standing still.
+- Frames are 64×80 (80×88 for the knight, who needs room for the thrust and the raised sword, and 42×52 for the baker, merchant, gravedigger and farmer), 16 per row, feet on the last row. The top row and both side columns of every cell stay empty, in every sheet: the client skips the top row and the build stops if a drawing touches them.
+- Each color in `HERO_COLORS` gets a block of 3 rows (4 for the knight, 5 for the peasant). The worker blocks are on the left, columns 0 to 7 (linen clothes, only the detail in the color; the alchemist's potion too), and the session blocks on the right, columns 8 to 15 (all the clothes in the color, the detail darker): 8 blocks on each side. Keep every sheet within 4096 px a side: many phones draw a larger texture as a black box.
+- Every strip is 4 frames long and starts at column 0 or 4 of its block. They play in order, except the ones listed in `ACTION_STEPS` (`village16.ts`), such as stir. The second walk frame is also the one for standing still.
 
 | Row | Columns 0–3 | Columns 4–7 |
 |---|---|---|

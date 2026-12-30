@@ -3,23 +3,23 @@ import { readFileSync } from 'node:fs';
 import type * as Phaser from 'phaser';
 import { HERO_COLORS } from '../../types/agent';
 import {
-  ACTION_CELLS, ACTION_STEPS, COLOR_BLOCKS, PROFESSIONS, SHEET_COLS, STRIP_FRAMES, WALK_CELL, charFrame, critterFrame, landsOnPixels, personScale, rowsPerColor, snapToPixels, type Cell,
+  ACTION_CELLS, ACTION_STEPS, BLOCK_COLS, PROFESSIONS, SHEET_COLS, STRIP_FRAMES, WALK_CELL, charFrame, charSheetPath, critterFrame, landsOnPixels, personFrame, personScale, rowsPerColor, snapToPixels, type Cell,
 } from './village16';
 import { avatarCrop } from '../../components/HeroAvatar';
-import { actionFor } from '../data/roles';
+import { actionFor, bodiesOf } from '../data/roles';
 import type { AgentActivity, AgentState, HeroColor } from '../../types/agent';
 
 describe('charFrame', () => {
   const trim = (color: HeroColor) => ({ role: 'writer', color, outfit: 'trim' }) as const;
 
-  test('walks the color blocks of an 8-column sheet', () => {
+  test('walks the color blocks of a sheet', () => {
     expect(charFrame(trim('blue'), WALK_CELL.down)).toBe(0);
     expect(charFrame(trim('yellow'), WALK_CELL.right, 1)).toBe(3 * SHEET_COLS + 5);
     expect(charFrame(trim('green'), [2, 4], 3)).toBe((7 * 3 + 2) * SHEET_COLS + 7);
   });
 
-  test('full-outfit blocks follow the trim blocks', () => {
-    expect(charFrame({ ...trim('blue'), outfit: 'full' }, [0, 0])).toBe(8 * 3 * SHEET_COLS);
+  test('full-outfit blocks stand to the right of the trim blocks', () => {
+    expect(charFrame({ ...trim('blue'), outfit: 'full' }, [0, 0])).toBe(BLOCK_COLS);
   });
 
   test('a role with more trades has taller blocks', () => {
@@ -33,7 +33,19 @@ describe('sheet cells', () => {
     for (const role of PROFESSIONS) {
       const cells = [...Object.values(WALK_CELL), ...Object.values(ACTION_CELLS[role])];
       expect(new Set(cells.map(String)).size, role).toBe(cells.length);
-      for (const [, col] of cells) expect([0, SHEET_COLS - STRIP_FRAMES], role).toContain(col);
+      for (const [, col] of cells) expect([0, BLOCK_COLS - STRIP_FRAMES], role).toContain(col);
+    }
+  });
+
+  test('every sheet has the size the client cuts and fits the textures of a phone', () => {
+    for (const role of PROFESSIONS) {
+      const { width, height } = personFrame(role);
+      for (const body of bodiesOf(role)) {
+        const png = readFileSync(new URL(`../../../public/${charSheetPath({ role, body })}`, import.meta.url));
+        const size = [png.readUInt32BE(16), png.readUInt32BE(20)];
+        expect(size, `${role} ${body}`).toEqual([SHEET_COLS * width, HERO_COLORS.length * rowsPerColor(role) * height]);
+        expect(Math.max(...size), `${role} ${body}`).toBeLessThanOrEqual(4096);
+      }
     }
   });
 
@@ -106,19 +118,19 @@ describe('avatarCrop', () => {
   } as AgentState);
 
   test('a session shows the face of its full-outfit block', () => {
-    expect(avatarCrop(agent({}))).toMatchObject({ sheetW: 512, sheetH: COLOR_BLOCKS * 400, x: 12, y: (8 + 2) * 400 + 13 });
+    expect(avatarCrop(agent({}))).toMatchObject({ sheetW: 1024, sheetH: 8 * 400, x: 512 + 12, y: 2 * 400 + 13 });
     expect(avatarCrop(agent({ agentSetting: 'tester' })).url).toEndWith('/chars/alchemist-woman.png');
     expect(avatarCrop(agent({ id: 't', agentSetting: 'tester' })).url).toEndWith('/chars/alchemist.png');
   });
 
   test('a worker shows the face of its trim block', () => {
     expect(avatarCrop(agent({ id: 'agent-1', isSubagent: true, depth: 1, subagentType: 'reviewer' })))
-      .toMatchObject({ sheetH: COLOR_BLOCKS * 240, y: 2 * 240 + 13 });
+      .toMatchObject({ sheetH: 8 * 240, y: 2 * 240 + 13 });
   });
 
   test('a trade drawn with larger pixels shows as much of the face', () => {
     expect(avatarCrop(agent({ id: 'agent-1', isSubagent: true, depth: 1, subagentType: 'contract-syncer' })))
-      .toMatchObject({ cell: 27, sheetW: 336, sheetH: COLOR_BLOCKS * 156, x: 7, y: 2 * 156 + 7 });
+      .toMatchObject({ cell: 27, sheetW: 672, sheetH: 8 * 156, x: 7, y: 2 * 156 + 7 });
   });
 
   test('a critter shows its front view', () => {
