@@ -50,6 +50,16 @@ export function TopBar({ agents, connected }: TopBarProps) {
           {'🖥️'}
         </button>
       )}
+      {document.pictureInPictureEnabled && (
+        <button
+          className="topbar-btn"
+          onClick={() => eventBridge.emit('floating:toggle')}
+          title="Toggle floating window"
+          aria-label="Toggle floating window"
+        >
+          {'🪟'}
+        </button>
+      )}
       <button
         className="topbar-btn"
         onClick={() => eventBridge.emit('settings:open')}

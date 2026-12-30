@@ -57,7 +57,7 @@ While it works, a character does its trade: the alchemist stirs a cauldron, the 
 **Interface**
 
 - Hover a character for a tooltip with its name, role, task, tool, skill and context; click it to keep the tooltip and open the detail panel (status, model, current file or command, tokens, context, delegation, parent, project, last message, files modified and errors).
-- The top bar shows the connection, live sessions and how many are waiting. Its castle button brings the camera back to the opening view. Its window button moves the village to a small resizable window that stays on top of every other app (desktop Chrome or Edge 116+, Firefox 151+, on `localhost` or HTTPS); close it, or press the button again, to bring the village back.
+- The top bar shows the connection, live sessions and how many are waiting. Its castle button brings the camera back to the opening view. Its window button shows the village in a small resizable picture-in-picture video that stays on top of other windows, to watch only: click, zoom and drag stay in the page, and the video follows them. Press the button again or close the video to end it. On macOS, Firefox does not draw it over full-screen apps.
 - The party list, folded into a small button at the top left, lists the sessions with their subagents. Two sessions of one project are told apart by the session title, else the git branch, else `#` and part of the session id.
 - The `>_` button opens a one-line-per-event console of tool calls, waits, permission prompts, errors and finished agents. With a character selected it only shows that one.
 - Settings: desktop notifications, in-app toasts, alerts when a session needs you (input or permission) or fails, sound and volume, and the context bars.

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import * as Phaser from 'phaser';
 import { gameConfig } from './config';
 import { applyDprSize, getRenderScale } from './dpr';
+import { enableFloatingWindow } from './floatingWindow';
 import { setStartupStatus } from './startupLoader';
 
 /** Create the game inside the container; the returned function tears it down. */
@@ -40,7 +41,10 @@ function startGame(container: HTMLDivElement): () => void {
   };
   watchDpr();
 
+  const disableFloatingWindow = enableFloatingWindow(game);
+
   return () => {
+    disableFloatingWindow();
     resizeObserver.disconnect();
     dprQuery?.removeEventListener('change', onDprChange);
     game.destroy(true);
