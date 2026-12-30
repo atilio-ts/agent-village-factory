@@ -48,7 +48,7 @@ export function tooltipContent(agent: AgentState, agents: readonly AgentState[] 
   const state = agent.status === 'active' ? agent.currentActivity : agent.status;
   const pct = contextPct(agent.context);
   const t = agent.tokenUsage;
-  const tokens = t.input + t.output + t.cacheRead + t.cacheWrite;
+  const tokens = agent.context?.used ?? t.input + t.output + t.cacheRead + t.cacheWrite;
   const role = agentRole(agent);
   const line = agent.status === 'active' && agent.permission !== undefined ? `needs permission · ${clip(agent.permission.message, TOOL_MAX)}`
     : detail !== undefined && agent.status === 'active' ? `${state} · ${detail}` : state;

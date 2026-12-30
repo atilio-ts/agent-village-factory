@@ -17,6 +17,18 @@ describe('resolveContextWindow', () => {
     expect(resolveContextWindow({ used: 1, model: 'claude-opus-4-6', configuredModel: 'claude-opus-4-6' })).toEqual({ window: DEFAULT_CLAUDE_CONTEXT_WINDOW, source: 'default' });
   });
 
+  test.each([
+    'claude-opus-5-6', 'claude-opus-4-7', 'claude-opus-4-8', 'claude-sonnet-5', 'claude-fable-5-1', 'claude-haiku-5-5', 'opus',
+  ])('%s has the 1M window without a suffix', (model) => {
+    expect(resolveContextWindow({ used: 1, model })).toEqual({ window: LARGE_CLAUDE_CONTEXT_WINDOW, source: 'default' });
+  });
+
+  test.each([
+    'claude-opus-4-6', 'claude-sonnet-4-6', 'claude-haiku-4-5-20251001', 'claude-opus-4-20250514', 'claude-sonnet-4@20250514', 'claude-3-7-sonnet-20250219',
+  ])('%s keeps the 200k window', (model) => {
+    expect(resolveContextWindow({ used: 1, model })).toEqual({ window: DEFAULT_CLAUDE_CONTEXT_WINDOW, source: 'default' });
+  });
+
   test('the env override wins over everything and ignores garbage', () => {
     expect(resolveContextWindow({ used: 1, model: 'claude-opus-5[1m]', envOverride: '500000' })).toEqual({ window: 500_000, source: 'configured' });
     expect(resolveContextWindow({ used: 1, envOverride: 'lots' })).toEqual({ window: DEFAULT_CLAUDE_CONTEXT_WINDOW, source: 'default' });

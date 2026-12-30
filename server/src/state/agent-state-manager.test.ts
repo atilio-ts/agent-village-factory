@@ -984,10 +984,10 @@ describe('AgentStateManager telemetry (context, skills, plugins, subagent linkag
 
   test('infers the 1M window once usage exceeds 200k, keeps it, and counts a large drop as a compaction', () => {
     const mgr = new AgentStateManager();
-    mgr.processEvent(asst({ usage: usage(150_000), usageMessageId: 'm1', model: 'claude-fable-5-1' }));
-    const r2 = mgr.processEvent(asst({ usage: usage(300_000), usageMessageId: 'm2', model: 'claude-fable-5-1', timestamp: T0 + 1 }))!;
+    mgr.processEvent(asst({ usage: usage(150_000), usageMessageId: 'm1', model: 'claude-opus-4-6' }));
+    const r2 = mgr.processEvent(asst({ usage: usage(300_000), usageMessageId: 'm2', model: 'claude-opus-4-6', timestamp: T0 + 1 }))!;
     expect(r2.agent.context).toMatchObject({ used: 300_000, window: 1_000_000, windowSource: 'inferred' });
-    const r3 = mgr.processEvent(asst({ usage: usage(100_000), usageMessageId: 'm3', model: 'claude-fable-5-1', timestamp: T0 + 2 }))!;
+    const r3 = mgr.processEvent(asst({ usage: usage(100_000), usageMessageId: 'm3', model: 'claude-opus-4-6', timestamp: T0 + 2 }))!;
     expect(r3.agent.context).toMatchObject({ used: 100_000, peak: 300_000, window: 1_000_000, windowSource: 'inferred', compactions: 1, lastCompactionAt: T0 + 2 });
   });
 
@@ -1000,7 +1000,7 @@ describe('AgentStateManager telemetry (context, skills, plugins, subagent linkag
 
   test('uses the [1m] model configured in settings.json as the window hint when it matches the session model', () => {
     const mgr = new AgentStateManager();
-    const r = mgr.processEvent(asst({ usage: usage(50_000), usageMessageId: 'm1', model: 'claude-fable-5-1' }), { configuredModel: 'claude-fable-5-1[1m]' })!;
+    const r = mgr.processEvent(asst({ usage: usage(50_000), usageMessageId: 'm1', model: 'claude-opus-4-6' }), { configuredModel: 'claude-opus-4-6[1m]' })!;
     expect(r.agent.context).toMatchObject({ window: 1_000_000, windowSource: 'configured' });
 
     const other = new AgentStateManager();

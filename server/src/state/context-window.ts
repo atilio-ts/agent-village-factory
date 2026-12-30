@@ -10,13 +10,17 @@ import type { ContextUsage } from '../types';
  *   2. a `[1m]` suffix on the session model id (rare, but authoritative),
  *   3. a `[1m]` model configured in the install's `settings.json` that matches
  *      the session's model family,
- *   4. the observed usage: anything above the 200k default proves a 1M window,
+ *   4. the session model itself: every model after the 4.6 generation (and
+ *      after Haiku 4.5) runs with the 1M window without a suffix,
+ *   5. the observed usage: anything above the 200k default proves a 1M window,
  *      and that inference sticks for the rest of the session.
  */
 export const DEFAULT_CLAUDE_CONTEXT_WINDOW = 200_000;
 export const LARGE_CLAUDE_CONTEXT_WINDOW = 1_000_000;
 
 const LARGE_SUFFIX = '[1m]';
+/** Claude 3.x, Opus and Sonnet up to 4.6, and Haiku 4.5: 200k unless the `[1m]` variant is chosen. */
+const SMALL_WINDOW_MODEL = /claude-3|(?:opus|sonnet|haiku)-4(?!-[789](?!\d))/i;
 
 export interface ResolveContextWindowInput {
   /** Session model id from the JSONL (e.g. `claude-fable-5-1`, `claude-opus-5[1m]`, or an alias like `opus`). */
@@ -65,6 +69,9 @@ export function resolveContextWindow(input: ResolveContextWindowInput): Resolved
   }
   if (input.configuredModel !== undefined && hasLargeSuffix(input.configuredModel) && sameModelFamily(input.configuredModel, input.model)) {
     return { window: LARGE_CLAUDE_CONTEXT_WINDOW, source: 'configured' };
+  }
+  if (input.model !== undefined && input.model.length > 0 && !SMALL_WINDOW_MODEL.test(input.model)) {
+    return { window: LARGE_CLAUDE_CONTEXT_WINDOW, source: 'default' };
   }
   if (input.current?.windowSource === 'inferred' || input.used > DEFAULT_CLAUDE_CONTEXT_WINDOW) {
     return { window: LARGE_CLAUDE_CONTEXT_WINDOW, source: 'inferred' };

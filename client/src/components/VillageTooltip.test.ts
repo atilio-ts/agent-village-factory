@@ -27,14 +27,19 @@ describe('tooltipContent', () => {
     expect(tooltipContent(agent({})).usage).toBeNull();
   });
 
-  test('usage sums every token kind and never shows a cost', () => {
+  test('usage shows the tokens in context, not the session total, and never a cost', () => {
     const usage = tooltipContent(agent({
       tokenUsage: { input: 1_000, output: 4_000, cacheRead: 38_000, cacheWrite: 2_000 },
       context: { used: 124_000, window: 200_000 } as AgentState['context'],
     })).usage;
-    expect(usage?.tokens).toBe('45.0k tok');
+    expect(usage?.tokens).toBe('124.0k tok');
     expect(usage?.context?.pct).toBe(62);
     expect(JSON.stringify(usage)).not.toContain('$');
+  });
+
+  test('usage sums every token kind while the context is unknown', () => {
+    const usage = tooltipContent(agent({ tokenUsage: { input: 1_000, output: 4_000, cacheRead: 38_000, cacheWrite: 2_000 } })).usage;
+    expect(usage).toEqual({ tokens: '45.0k tok', context: null });
   });
 
   test('role sits apart from the name and the model is gone', () => {
