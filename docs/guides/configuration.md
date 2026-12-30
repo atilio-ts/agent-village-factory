@@ -54,7 +54,7 @@ With it, a session waiting for approval walks to the plaza, shows a yellow bubbl
 
 ## Context window
 
-Claude Code never writes the window size to its logs, so the server works it out from the model of each session: 1M for Fable, Opus 4.7 and later, Sonnet 5 and later and Haiku 5.5, and 200k for older models. An alias such as `sonnet` counts as the version set in your `settings.json`, or as the latest one if none is set. An older model gets 1M when the `model` in your `settings.json` has the `[1m]` suffix, or once the session passes 200k tokens. `AGENT_QUEST_CLAUDE_CONTEXT_WINDOW` overrides all of that; set it to `200000` if you use `CLAUDE_CODE_DISABLE_1M_CONTEXT`.
+Claude Code never writes the window size to its logs, so the server works it out from the model of each session: 1M for Fable, Opus 4.7 and later, Sonnet 5 and later and Haiku 5.5, and 200k for older models. An alias such as `sonnet` counts as the version set in your `settings.json`, or as the latest one if that model is unset or from another family. An older model gets 1M when the `model` in your `settings.json` has the `[1m]` suffix, or once the session passes 200k tokens. `AGENT_QUEST_CLAUDE_CONTEXT_WINDOW` overrides all of that; set it to `200000` if you use `CLAUDE_CODE_DISABLE_1M_CONTEXT`.
 
 ## LAN access
 

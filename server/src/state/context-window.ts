@@ -11,7 +11,8 @@ import type { ContextUsage } from '../types';
  *   3. a `[1m]` model configured in the install's `settings.json` that matches
  *      the session's model family,
  *   4. the session model itself: every model after the 4.6 generation (and
- *      after Haiku 4.5) runs with the 1M window without a suffix,
+ *      after Haiku 4.5) runs with the 1M window without a suffix;
+ *      an alias takes the version of the configured model of its family,
  *   5. the observed usage: anything above the 200k default proves a 1M window,
  *      and that inference sticks for the rest of the session.
  */
