@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { isSubagentAgent, type AgentState, type WsEvent, type ActivityLogEntry } from '../types/agent';
-import { eventBridge } from '../game/EventBridge';
 import { WS_URL } from '../config';
 
 const RECONNECT_DELAY_MS = 3000;
@@ -47,8 +46,6 @@ export function useAgentState(): AgentStateHook {
   const [statusLog, setStatusLog] = useState<ActivityLogEntry[]>([]);
   const [connected, setConnected] = useState(false);
   const [configDirs, setConfigDirs] = useState<string[] | null>(null);
-  const wsRef = useRef<WebSocket | null>(null);
-  const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Last known state per agent, to turn status changes into feed lines; reset on every snapshot, so changes while disconnected are not logged.
   const known = useRef(new Map<string, AgentState>());
 
@@ -91,50 +88,43 @@ export function useAgentState(): AgentStateHook {
     }
   }, [track]);
 
-  const connect = useCallback(() => {
-    if (wsRef.current?.readyState === WebSocket.OPEN) return;
-
-    const ws = new WebSocket(WS_URL);
-    wsRef.current = ws;
-
-    ws.onopen = () => {
-      setConnected(true);
-      eventBridge.emit('ws:connected');
-      console.log('[WS] connected to', WS_URL);
-    };
-
-    ws.onmessage = (e) => {
-      try {
-        const event = JSON.parse(e.data as string) as WsEvent;
-        handleEvent(event);
-      } catch (err) {
-        console.error('[WS] failed to parse message:', err);
-      }
-    };
-
-    ws.onclose = () => {
-      setConnected(false);
-      eventBridge.emit('ws:disconnected');
-      console.log('[WS] disconnected, reconnecting in', RECONNECT_DELAY_MS, 'ms');
-      reconnectTimer.current = setTimeout(connect, RECONNECT_DELAY_MS);
-    };
-
-    ws.onerror = (err) => {
-      console.error('[WS] error:', err);
-      ws.close();
-    };
-  }, [handleEvent]);
-
   useEffect(() => {
+    let ws: WebSocket;
+    let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const connect = () => {
+      ws = new WebSocket(WS_URL);
+      ws.onopen = () => {
+        setConnected(true);
+        console.log('[WS] connected to', WS_URL);
+      };
+      ws.onmessage = (e) => {
+        try {
+          handleEvent(JSON.parse(e.data as string) as WsEvent);
+        } catch (err) {
+          console.error('[WS] failed to parse message:', err);
+        }
+      };
+      ws.onclose = () => {
+        setConnected(false);
+        console.log('[WS] disconnected, reconnecting in', RECONNECT_DELAY_MS, 'ms');
+        reconnectTimer = setTimeout(connect, RECONNECT_DELAY_MS);
+      };
+      ws.onerror = (err) => {
+        console.error('[WS] error:', err);
+        ws.close();
+      };
+    };
     connect();
 
     return () => {
-      if (reconnectTimer.current !== null) {
-        clearTimeout(reconnectTimer.current);
-      }
-      wsRef.current?.close();
+      clearTimeout(reconnectTimer);
+      // The close event comes later: it must not reconnect or mark as offline the socket that replaced this one.
+      ws.onclose = null;
+      ws.onerror = null;
+      ws.close();
     };
-  }, [connect]);
+  }, [handleEvent]);
 
   const activityLog = useMemo(
     () => [...statusLog, ...toolLog].sort((a, b) => b.timestamp - a.timestamp),

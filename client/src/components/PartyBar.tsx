@@ -3,7 +3,7 @@ import { HeroAvatar } from './HeroAvatar';
 import { buildPartyTree } from './partyTree';
 import { usePartyPrefs } from '../hooks/usePartyPrefs';
 import {
-  HERO_LABEL_COLOR, displayActivity, isSubagentAgent, sessionLabel,
+  HERO_LABEL_COLOR, displayActivity, isLive, isSubagentAgent, sessionLabel,
   type AgentState, type HeroColor,
 } from '../types/agent';
 import './PartyBar.css';
@@ -101,16 +101,11 @@ function PartyRow({ agent, isSelected, onClick, childCount = 0, isChild = false,
   );
 }
 
-const LIVE_STATUSES = new Set<AgentState['status']>(['active', 'waiting', 'idle']);
-
 export function PartyBar({ agents, selectedAgentId, onSelectAgent }: PartyBarProps) {
   const [prefs, updatePrefs] = usePartyPrefs();
   const mode: 'full' | 'icons' = prefs.foldState;
 
-  // Live roster: active + waiting + idle. 'waiting' must be here — with sticky
-  // waiting on the server a finished-turn agent stays 'waiting', and dropping it
-  // would make heroes vanish from the party the moment they're done.
-  const live = agents.filter((a) => LIVE_STATUSES.has(a.status));
+  const live = agents.filter(isLive);
   // Subagents nest under their (live) parent; everything else is a root.
   const tree = buildPartyTree(live);
 
@@ -124,10 +119,6 @@ export function PartyBar({ agents, selectedAgentId, onSelectAgent }: PartyBarPro
     toggled.current = true;
     updatePrefs({ foldState: mode === 'full' ? 'icons' : 'full' });
   }, [mode, updatePrefs]);
-
-  const handleClick = useCallback((id: string) => {
-    onSelectAgent(id);
-  }, [onSelectAgent]);
 
   if (mode === 'icons') {
     const waiting = live.some((a) => a.status === 'waiting');
@@ -171,7 +162,7 @@ export function PartyBar({ agents, selectedAgentId, onSelectAgent }: PartyBarPro
             <PartyRow
               agent={node.agent}
               isSelected={node.agent.id === selectedAgentId}
-              onClick={() => handleClick(node.agent.id)}
+              onClick={() => onSelectAgent(node.agent.id)}
               childCount={node.children.length}
               label={sessionLabel(node.agent, agents)}
             />
@@ -180,7 +171,7 @@ export function PartyBar({ agents, selectedAgentId, onSelectAgent }: PartyBarPro
                 key={child.id}
                 agent={child}
                 isSelected={child.id === selectedAgentId}
-                onClick={() => handleClick(child.id)}
+                onClick={() => onSelectAgent(child.id)}
                 isChild
                 parentColor={node.agent.heroColor}
               />

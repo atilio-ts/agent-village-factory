@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { PhaserGame } from './game/PhaserGame';
 import { useAgentState } from './hooks/useAgentState';
-import { isStaleSelection, useSelectedAgent } from './hooks/useSelectedAgent';
+import { useSelectedAgent } from './hooks/useSelectedAgent';
 import { eventBridge } from './game/EventBridge';
 import { TopBar } from './components/TopBar';
 import { PartyBar } from './components/PartyBar';
@@ -17,7 +17,7 @@ import './App.css';
 
 export default function App() {
   const { agents, activityLog, connected, configDirs } = useAgentState();
-  const { selectedAgentId, selectAgent, clearSelection } = useSelectedAgent();
+  const { selectedAgentId, showAgent, toggleAgent } = useSelectedAgent(agents);
   const [villageReady, setVillageReady] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settings, updateSettings] = useSettings();
@@ -41,33 +41,22 @@ export default function App() {
     ? agents.find((a) => a.id === selectedAgentId) ?? null
     : null;
 
-  // The server can drop the selected agent; the feed and scene would stay filtered on it.
-  useEffect(() => {
-    if (isStaleSelection(selectedAgentId, agents)) clearSelection();
-  }, [selectedAgentId, agents, clearSelection]);
-
-  const handleSelectAgent = useCallback((id: string | null) => {
-    selectAgent(id);
-    if (id !== null) eventBridge.emit('camera:follow', id);
-  }, [selectAgent]);
-
   // Desktop notifications + sounds + in-app toasts on agent state transitions
   // (gated by settings). Toasts are the browser-independent, permission-free
   // channel.
-  useAgentNotifications(agents, settings, handleSelectAgent, pushAlert);
+  useAgentNotifications(agents, settings, showAgent, pushAlert);
 
   // Listen for hero clicks from Phaser. String = select that agent;
   // null = user clicked the map background with no hero hit → deselect.
   useEffect(() => {
     const onHeroClicked = (id: unknown) => {
-      if (id === null) handleSelectAgent(null);
-      else if (typeof id === 'string') handleSelectAgent(id);
+      if (id === null || typeof id === 'string') toggleAgent(id);
     };
     eventBridge.on('hero:clicked', onHeroClicked);
     return () => {
       eventBridge.off('hero:clicked', onHeroClicked);
     };
-  }, [handleSelectAgent]);
+  }, [toggleAgent]);
 
   // Hide the HTML overlays (TopBar, PartyBar, etc.) while the BootScene is up.
   // VillageScene emits 'village:ready' after the world has rendered.
@@ -89,7 +78,7 @@ export default function App() {
     eventBridge.emit('agents:updated', agents);
   }, [agents, configDirs]);
 
-  // Display preferences the Phaser scene renders (context bars, subagent links).
+  // Display preferences the Phaser scene renders (context bars).
   useEffect(() => {
     eventBridge.emit('settings:updated', settings);
   }, [settings]);
@@ -99,11 +88,7 @@ export default function App() {
   }, [selectedAgentId]);
 
   useEffect(() => {
-    if (connected) {
-      eventBridge.emit('ws:connected');
-    } else {
-      eventBridge.emit('ws:disconnected');
-    }
+    if (connected) eventBridge.emit('ws:connected');
   }, [connected]);
 
   return (
@@ -118,23 +103,23 @@ export default function App() {
           <PartyBar
             agents={agents}
             selectedAgentId={selectedAgentId}
-            onSelectAgent={handleSelectAgent}
+            onSelectAgent={toggleAgent}
           />
           {selectedAgent !== null && (
             <DetailPanel
               agent={selectedAgent}
               agents={agents}
-              onClose={() => handleSelectAgent(null)}
-              onSelectAgent={handleSelectAgent}
+              onClose={() => toggleAgent(null)}
+              onSelectAgent={toggleAgent}
             />
           )}
           <ActivityFeed
             log={activityLog}
             agents={agents}
             selectedAgentId={selectedAgentId}
-            onSelectAgent={handleSelectAgent}
+            onSelectAgent={toggleAgent}
           />
-          <Toasts items={toasts} onActivate={handleSelectAgent} onDismiss={dismissToast} />
+          <Toasts items={toasts} onActivate={showAgent} onDismiss={dismissToast} />
           <VillageTooltip agents={agents} />
         </div>
       )}

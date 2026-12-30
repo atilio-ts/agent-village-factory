@@ -5,7 +5,7 @@ import { buildPartyTree } from './partyTree';
 function agent(id: string, over: Partial<AgentState> = {}): AgentState {
   return {
     id, name: id, heroColor: 'blue', status: 'active', currentActivity: 'idle',
-    tokenUsage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, cost: 0, sessionStart: 0, toolCalls: [],
+    tokenUsage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, sessionStart: 0,
     errors: [], filesModified: [], lastEvent: 0, cwd: '/p', configDir: '~/.claude', source: 'claude', ...over,
   };
 }

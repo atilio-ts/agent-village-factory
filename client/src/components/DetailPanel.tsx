@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import {
-  HERO_LABEL_COLOR, agentLabel, agentRole, modelBadge, displayActivity, formatTokens, isSubagentAgent,
+  HERO_LABEL_COLOR, agentLabel, agentRole, modelBadge, displayActivity, formatTokens, isLive, isSubagentAgent,
   type AgentState,
 } from '../types/agent';
 import { HeroAvatar } from './HeroAvatar';
@@ -18,8 +18,6 @@ interface DetailPanelProps {
   onSelectAgent: (id: string) => void;
 }
 
-const LIVE_STATUSES = new Set<AgentState['status']>(['active', 'waiting', 'idle']);
-
 function PathValue({ path, cwd, className }: { path: string; cwd: string; className?: string }) {
   if (!isPath(path)) {
     return <span className={className}>{path}</span>;
@@ -30,7 +28,7 @@ function PathValue({ path, cwd, className }: { path: string; cwd: string; classN
   }
   return (
     <a
-      href={`vscode://file${encodeURI(absolute)}`}
+      href={`vscode://file${encodeURI(absolute).replace(/[?#]/g, encodeURIComponent)}`}
       className={`${className ?? ''} detail-path-link`}
       title={absolute}
     >{path}</a>
@@ -47,12 +45,15 @@ export function tokenRows(t: AgentState['tokenUsage']): (readonly [string, numbe
 }
 
 export function DetailPanel({ agent, agents, onClose, onSelectAgent }: DetailPanelProps) {
-  const isLive = agent.status === 'active' || agent.status === 'waiting';
-  const currentFile = isLive ? agent.currentFile : undefined;
-  const currentCommand = isLive ? agent.currentCommand : undefined;
-  const lastMessage = isLive ? agent.lastMessage : undefined;
+  const inSession = agent.status === 'active' || agent.status === 'waiting';
+  const currentFile = inSession ? agent.currentFile : undefined;
+  const currentCommand = inSession ? agent.currentCommand : undefined;
+  const lastMessage = inSession ? agent.lastMessage : undefined;
 
   const children = agents.filter((a) => a.parentId === agent.id && isSubagentAgent(a));
+  const liveChildren = children.filter(isLive).length;
+  const role = agentRole(agent);
+  const badge = modelBadge(agent.model);
   const parent = agent.parentId !== undefined ? agents.find((a) => a.id === agent.parentId) : undefined;
 
   // Last-message overflow detection: the panel itself never grows — when the
@@ -87,10 +88,7 @@ export function DetailPanel({ agent, agents, onClose, onSelectAgent }: DetailPan
           <div className="detail-name-row">
             <span className="detail-name" style={{ color: HERO_LABEL_COLOR[agent.heroColor] }} title={agentLabel(agent, agents)}>{agentLabel(agent, agents)}</span>
           </div>
-          {(() => {
-            const role = agentRole(agent);
-            return role === undefined ? null : <div className="detail-class">{role}</div>;
-          })()}
+          {role !== undefined && <div className="detail-class">{role}</div>}
         </div>
         <button className="detail-close" onClick={onClose} aria-label="Close panel">✕</button>
       </div>
@@ -116,28 +114,24 @@ export function DetailPanel({ agent, agents, onClose, onSelectAgent }: DetailPan
               <span className="detail-value">{configDirLabel(agent.configDir)}</span>
             </div>
           )}
-          {(() => {
-            const badge = modelBadge(agent.model);
-            if (badge === null) return null;
-            return (
-              <div className="detail-row">
-                <span className="detail-label">Model</span>
-                <span className="detail-value detail-model-value">
-                  <span
-                    className="detail-model-badge"
-                    style={{
-                      color: badge.color,
-                      borderColor: `${badge.color}80`,
-                      background: `${badge.color}14`,
-                    }}
-                  >
-                    {badge.short}
-                  </span>
-                  <span className="detail-model-id" title={agent.model}>{agent.model}</span>
+          {badge !== null && (
+            <div className="detail-row">
+              <span className="detail-label">Model</span>
+              <span className="detail-value detail-model-value">
+                <span
+                  className="detail-model-badge"
+                  style={{
+                    color: badge.color,
+                    borderColor: `${badge.color}80`,
+                    background: `${badge.color}14`,
+                  }}
+                >
+                  {badge.short}
                 </span>
-              </div>
-            );
-          })()}
+                <span className="detail-model-id" title={agent.model}>{agent.model}</span>
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="detail-section">
@@ -170,28 +164,25 @@ export function DetailPanel({ agent, agents, onClose, onSelectAgent }: DetailPan
           </div>
         )}
 
-        {children.length > 0 && (() => {
-          const live = children.filter((c) => LIVE_STATUSES.has(c.status)).length;
-          return (
-            <div className="detail-section">
-              <div className="detail-section-title">Delegation</div>
-              <div className="detail-row">
-                <span className="detail-label">Subagents</span>
-                <span className="detail-value detail-value--num">{live} live <span className="detail-value-suffix">/ {children.length}</span></span>
-              </div>
-              <ul className="detail-usage-list">
-                {children.map((c) => (
-                  <li key={c.id} className="detail-usage-row">
-                    <button type="button" className="detail-link-btn" onClick={() => onSelectAgent(c.id)} title={c.id}>
-                      {c.name}
-                    </button>
-                    <span className={`detail-usage-stat status-${c.status}`}>{displayActivity(c)}</span>
-                  </li>
-                ))}
-              </ul>
+        {children.length > 0 && (
+          <div className="detail-section">
+            <div className="detail-section-title">Delegation</div>
+            <div className="detail-row">
+              <span className="detail-label">Subagents</span>
+              <span className="detail-value detail-value--num">{liveChildren} live <span className="detail-value-suffix">/ {children.length}</span></span>
             </div>
-          );
-        })()}
+            <ul className="detail-usage-list">
+              {children.map((c) => (
+                <li key={c.id} className="detail-usage-row">
+                  <button type="button" className="detail-link-btn" onClick={() => onSelectAgent(c.id)} title={c.id}>
+                    {c.name}
+                  </button>
+                  <span className={`detail-usage-stat status-${c.status}`}>{displayActivity(c)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {isSubagentAgent(agent) && parent !== undefined && (
           <div className="detail-section">

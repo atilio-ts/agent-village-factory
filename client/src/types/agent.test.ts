@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'bun:test';
 import {
-  agentRole, contextLevel, contextPct, estimateTokens, formatTokens, skillShortName,
+  agentRole, contextLevel, contextPct, formatTokens, skillShortName,
   type ContextUsage,
 } from './agent';
 
@@ -41,16 +41,6 @@ describe('skillShortName', () => {
     expect(skillShortName('superpowers:brainstorming')).toBe('brainstorming');
     expect(skillShortName('pdf')).toBe('pdf');
     expect(skillShortName('a:b:c')).toBe('c');
-  });
-});
-
-describe('estimateTokens', () => {
-  it('estimates one token per four characters, rounding up, never negative', () => {
-    expect(estimateTokens(0)).toBe(0);
-    expect(estimateTokens(1)).toBe(1);
-    expect(estimateTokens(4)).toBe(1);
-    expect(estimateTokens(17_826)).toBe(4_457);
-    expect(estimateTokens(-10)).toBe(0);
   });
 });
 

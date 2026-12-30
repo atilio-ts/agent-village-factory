@@ -8,8 +8,8 @@ import type { ChimeKind } from './sound';
  */
 export interface AgentSnapshot {
   status: AgentState['status'];
-  lastErrorAt: number | undefined;
   permission: boolean;
+  lastEvent: number;
 }
 
 export interface AgentAlert {
@@ -20,7 +20,7 @@ export interface AgentAlert {
 }
 
 export function snapshotOf(a: AgentState): AgentSnapshot {
-  return { status: a.status, lastErrorAt: a.lastErrorAt, permission: a.permission !== undefined };
+  return { status: a.status, permission: a.permission !== undefined, lastEvent: a.lastEvent };
 }
 
 /**
@@ -58,7 +58,9 @@ export function computeAlerts(
     if (isSubagentAgent(a)) continue;
     if (before === undefined) continue; // first sight → baseline only
 
-    if (before.status !== 'waiting' && cur.status === 'waiting' && a.interrupted !== true) {
+    // A finished session that waits again with nothing new in its log was only reopened: its turn did not just end.
+    const reopened = before.status === 'completed' && cur.lastEvent === before.lastEvent;
+    if (before.status !== 'waiting' && !reopened && cur.status === 'waiting' && a.interrupted !== true) {
       alerts.push({ agentId: a.id, name: a.name, category: 'waiting' });
     }
     if (!before.permission && cur.permission && cur.status === 'active') {

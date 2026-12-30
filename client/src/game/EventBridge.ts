@@ -1,7 +1,7 @@
 type Listener = (...args: unknown[]) => void;
 
 /** Events whose last payload is replayed to new subscribers (fixes React↔Phaser boot race). */
-const STICKY_EVENTS = new Set(['ws:connected', 'ws:disconnected', 'agents:updated', 'settings:updated', 'tooltip:anchor']);
+const STICKY_EVENTS = new Set(['ws:connected', 'agents:updated', 'settings:updated', 'tooltip:anchor']);
 
 class EventBridge {
   private listeners = new Map<string, Set<Listener>>();
@@ -21,10 +21,7 @@ class EventBridge {
     // set to RUNNING — preventing isActive() from returning false mid-create.
     if (STICKY_EVENTS.has(event)) {
       const last = this.lastArgs.get(event);
-      if (last !== undefined) {
-        const args = last;
-        queueMicrotask(() => fn(...args));
-      }
+      if (last !== undefined) queueMicrotask(() => fn(...last));
     }
   }
 

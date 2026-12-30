@@ -14,10 +14,6 @@ const STATUS_ORDER: Record<AgentState['status'], number> = {
   completed: 3,
 };
 
-function byStatus(a: AgentState, b: AgentState): number {
-  return STATUS_ORDER[a.status] - STATUS_ORDER[b.status];
-}
-
 /**
  * Highest live ancestor of a subagent: climb `parentId` while the parent is in
  * the roster. Returns undefined when the direct parent is missing (parent
@@ -62,9 +58,7 @@ export function buildPartyTree(live: AgentState[]): PartyNode[] {
     }
   }
 
-  // Stable sort: equal statuses keep their input order.
   return roots
-    .map((agent, i) => ({ agent, i }))
-    .sort((x, y) => byStatus(x.agent, y.agent) || x.i - y.i)
-    .map(({ agent }) => ({ agent, children: childrenOf.get(agent.id) ?? [] }));
+    .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status])
+    .map((agent) => ({ agent, children: childrenOf.get(agent.id) ?? [] }));
 }

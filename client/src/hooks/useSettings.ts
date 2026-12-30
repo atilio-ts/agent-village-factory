@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { usePersistedState } from './usePersistedState';
 
 /** App-wide user settings persisted to localStorage; `parseSettings` falls back to defaults for any field it can't read. */
 export interface AppSettings {
@@ -30,7 +30,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
 
 const STORAGE_KEY = 'agentquest:settings';
 const SCHEMA_VERSION = 1;
-const WRITE_DEBOUNCE_MS = 200;
 
 function isBool(v: unknown): v is boolean {
   return typeof v === 'boolean';
@@ -71,42 +70,5 @@ function serialize(s: AppSettings): string {
 }
 
 export function useSettings(): [AppSettings, (patch: Partial<AppSettings>) => void] {
-  const [settings, setSettings] = useState<AppSettings>(() => {
-    if (typeof window === 'undefined') return DEFAULT_SETTINGS;
-    return parseSettings(window.localStorage.getItem(STORAGE_KEY));
-  });
-
-  const writeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingValue = useRef<AppSettings | null>(null);
-
-  useEffect(() => {
-    if (writeTimer.current !== null) clearTimeout(writeTimer.current);
-    pendingValue.current = settings;
-    writeTimer.current = setTimeout(() => {
-      try {
-        window.localStorage.setItem(STORAGE_KEY, serialize(settings));
-      } catch { /* quota or private mode — silently ignore */ }
-      pendingValue.current = null;
-    }, WRITE_DEBOUNCE_MS);
-    return () => {
-      if (writeTimer.current !== null) clearTimeout(writeTimer.current);
-    };
-  }, [settings]);
-
-  useEffect(() => {
-    return () => {
-      if (pendingValue.current !== null) {
-        try {
-          window.localStorage.setItem(STORAGE_KEY, serialize(pendingValue.current));
-        } catch { /* quota or private mode — silently ignore */ }
-        pendingValue.current = null;
-      }
-    };
-  }, []);
-
-  const update = useCallback((patch: Partial<AppSettings>) => {
-    setSettings((prev) => mergeSettings(prev, patch));
-  }, []);
-
-  return [settings, update];
+  return usePersistedState(STORAGE_KEY, parseSettings, mergeSettings, serialize);
 }

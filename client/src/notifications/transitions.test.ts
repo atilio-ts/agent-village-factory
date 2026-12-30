@@ -10,9 +10,7 @@ function makeAgent(over: Partial<AgentState> = {}): AgentState {
     status: 'active',
     currentActivity: 'idle',
     tokenUsage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-    cost: 0,
     sessionStart: 0,
-    toolCalls: [],
     errors: [],
     filesModified: [],
     lastEvent: 0,
@@ -45,6 +43,12 @@ describe('computeAlerts', () => {
     expect(computeAlerts(snap([makeAgent()]), [stopped]).alerts).toEqual([]);
     const resumed = snap([makeAgent({ status: 'active', interrupted: true })]);
     expect(computeAlerts(resumed, [makeAgent({ status: 'waiting' })]).alerts).toHaveLength(1);
+  });
+
+  it('does not alert when a finished session is reopened and waits', () => {
+    const prev = snap([makeAgent({ status: 'completed' })]);
+    expect(computeAlerts(prev, [makeAgent({ status: 'waiting' })]).alerts).toEqual([]);
+    expect(computeAlerts(prev, [makeAgent({ status: 'waiting', lastEvent: 1 })]).alerts).toHaveLength(1);
   });
 
   it('does NOT alert on a mid-turn error (lastErrorAt advancing without turn-end)', () => {

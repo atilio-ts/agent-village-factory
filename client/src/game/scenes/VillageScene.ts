@@ -21,17 +21,17 @@ const DOVE_FPS = 8;
 /** Room between the post office's door and the dove that leaves it, in world pixels. */
 const DOVE_CLEARANCE = 24;
 
+/** How far a press may move and still be a click, in canvas pixels. */
+const DRAG_THRESHOLD = 8;
+/** Zoom change per wheel unit. */
+const WHEEL_ZOOM = 0.001;
+
 export class VillageScene extends Phaser.Scene {
   private heroes = new Map<string, HeroSprite>();
   private scarecrows: Scarecrow[] = [];
   /** External call count last seen per agent, and the agents whose dove is still in the air. */
   private externalCalls = new Map<string, number>();
   private doves = new Map<string, Phaser.GameObjects.Sprite>();
-  private onAgentsUpdated: ((agents: unknown) => void) | null = null;
-  private onCameraFollow: ((agentId: unknown) => void) | null = null;
-  private onCameraReset: (() => void) | null = null;
-  private onSelectionChanged: ((agentId: unknown) => void) | null = null;
-  private onBackgroundPointerUp: ((pointer: Phaser.Input.Pointer, hits: Phaser.GameObjects.GameObject[]) => void) | null = null;
 
   /** Hero id per spot of each building; a hole is a spot freed by a hero that left. */
   private buildingSlots = new Map<BuildingId, Spots>();
@@ -39,8 +39,6 @@ export class VillageScene extends Phaser.Scene {
   /** Tracks which building each hero is currently assigned to. */
   private heroBuildingMap = new Map<string, BuildingId>();
 
-  /** Latest agent state per id — child counts and parent lookups read from here. */
-  private agentsById = new Map<string, AgentState>();
   private selectedId: string | null = null;
   private hoverId: string | null = null;
   /** Last tooltip anchor sent to React, so a still frame sends nothing. */
@@ -50,7 +48,6 @@ export class VillageScene extends Phaser.Scene {
   /** Re-runs the visibility filter when the next resting agent is due to leave the scene. */
   private expiryTimer: ReturnType<typeof setTimeout> | null = null;
   private showContextBars = true;
-  private onSettingsUpdated: ((settings: unknown) => void) | null = null;
 
   private heroSpawn: { x: number; y: number } = { x: VILLAGE_GATE.x, y: VILLAGE_GATE.y };
 
@@ -65,6 +62,39 @@ export class VillageScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.drawMap();
+    this.revealWhenRendered();
+    this.resetView();
+    // The view goes back to the start when the window resizes, so the map stays centred in it.
+    const onResize = (size: Phaser.Structs.Size) => {
+      this.wakeLoop();
+      this.canvasBox = null;
+      this.cameras.main.setViewport(0, 0, size.width, size.height);
+      this.resetView();
+    };
+    this.scale.on('resize', onResize);
+    this.onShutdown(() => this.scale.off('resize', onResize));
+
+    this.enablePointer();
+    this.sleepWhenIdle();
+    this.trackTooltip();
+    this.listenToReact();
+    this.onShutdown(() => this.clearVillage());
+  }
+
+  /** Runs once, whether the scene stops or the whole game is destroyed (which never emits SHUTDOWN). */
+  private onShutdown(cleanup: () => void): void {
+    let done = false;
+    const run = () => {
+      if (done) return;
+      done = true;
+      cleanup();
+    };
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, run);
+    this.events.once(Phaser.Scenes.Events.DESTROY, run);
+  }
+
+  private drawMap(): void {
     // Forest green, for the windows so wide or tall that the woods around the village do not fill them.
     this.cameras.main.setBackgroundColor('#36a354');
     const mapImage = (key: string, left: number, top: number, depth: number) => {
@@ -84,106 +114,81 @@ export class VillageScene extends Phaser.Scene {
     snapToPixels(this.add.sprite(KING_SPOT.x, KING_SPOT.y, KING_SHEET.key, 0))
       .setOrigin(0.5, 1).setScale(SPRITE_SCALE).setDepth(KING_SPOT.y).play('king-idle');
     this.scarecrows = SCARECROWS.map((s) => new Scarecrow(this, s.x, s.y));
-    this.revealWhenRendered();
+  }
 
-    // Set world bounds and fit the village into the viewport, then center the
-    // map inside it. Anchoring on the world center (rather than a hardcoded
-    // point near the gate) keeps the map visually centred regardless of the
-    // fitted zoom level.
-    this.resetView();
-
-    // Re-fit when the browser/window resizes. Re-centering on bounds after
-    // the zoom change keeps the map anchored in the middle of the new
-    // viewport instead of drifting to the top-left.
-    this.scale.on('resize', (gameSize: Phaser.Structs.Size) => {
-      this.wakeLoop();
-      this.canvasBox = null;
-      this.cameras.main.setViewport(0, 0, gameSize.width, gameSize.height);
-      this.resetView();
-    });
-
-    // Drag to pan (mouse + touch, with threshold to avoid interfering with building clicks)
-    let dragStartX = 0;
-    let dragStartY = 0;
-    let isDragging = false;
-    let pinchStartDist = 0;
-    let pinchStartZoom = 0;
+  /** Drag to pan, wheel or pinch to zoom, and a click on the empty map to deselect. */
+  private enablePointer(): void {
+    const { input } = this;
+    input.addPointer(1); // a second finger, for the pinch
+    const twoFingers = () => input.pointer1.isDown && input.pointer2.isDown;
+    const start = { x: 0, y: 0 };
+    let dragging = false;
     // A two-finger zoom is not a click, even after the second finger lifts.
     let pinched = false;
+    let pinch: { distance: number; zoom: number } | null = null;
 
-    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      dragStartX = pointer.x;
-      dragStartY = pointer.y;
-      isDragging = false;
-      if (!(this.input.pointer1.isDown && this.input.pointer2.isDown)) pinched = false;
+    input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      start.x = pointer.x;
+      start.y = pointer.y;
+      dragging = false;
+      if (!twoFingers()) pinched = false;
     });
 
-    this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
-      if (!pointer.isDown) return;
-      // Skip if two fingers are touching (pinch gesture)
-      if (this.input.pointer1.isDown && this.input.pointer2.isDown) return;
-
-      const dx = pointer.x - dragStartX;
-      const dy = pointer.y - dragStartY;
-      if (!isDragging && Math.abs(dx) + Math.abs(dy) > 8) {
-        isDragging = true;
-      }
-      if (isDragging) {
-        const cam = this.cameras.main;
-        cam.scrollX -= (pointer.x - pointer.prevPosition.x) / cam.zoom;
-        cam.scrollY -= (pointer.y - pointer.prevPosition.y) / cam.zoom;
-      }
-    });
-
-    // Mouse wheel to zoom — anchored on the pointer. We capture the world
-    // point under the cursor before changing zoom and then shift scroll so
-    // that same world point lines up under the cursor afterwards; without
-    // this the camera zooms around its current center, which feels like the
-    // map is locked to the top-left corner while the viewport scales.
-    this.input.on('wheel', (pointer: Phaser.Input.Pointer, _gameObjects: unknown[], _deltaX: number, deltaY: number) => {
+    input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+      if (!pointer.isDown || twoFingers()) return;
+      // A short move is still a click.
+      if (Math.abs(pointer.x - start.x) + Math.abs(pointer.y - start.y) > DRAG_THRESHOLD) dragging = true;
+      if (!dragging) return;
       const cam = this.cameras.main;
-      const newZoom = Phaser.Math.Clamp(cam.zoom - deltaY * 0.001 * sceneRenderScale(this), this.minZoom(), this.maxZoom());
-      zoomAroundPointer(cam, pointer.x, pointer.y, newZoom);
-      this.updateBounds();
+      cam.scrollX -= (pointer.x - pointer.prevPosition.x) / cam.zoom;
+      cam.scrollY -= (pointer.y - pointer.prevPosition.y) / cam.zoom;
     });
 
-    // Pinch to zoom (touch) — anchored on the midpoint between the two
-    // pointers, same rationale as the wheel handler.
-    this.input.addPointer(1); // enable second pointer for multi-touch
-    this.events.on('update', () => {
-      const p1 = this.input.pointer1;
-      const p2 = this.input.pointer2;
-      if (p1.isDown && p2.isDown) {
-        const dist = Phaser.Math.Distance.Between(p1.x, p1.y, p2.x, p2.y);
-        if (pinchStartDist === 0) {
-          pinchStartDist = dist;
-          pinched = true;
-          pinchStartZoom = this.cameras.main.zoom;
-        } else {
-          const scale = dist / pinchStartDist;
-          const newZoom = Phaser.Math.Clamp(pinchStartZoom * scale, this.minZoom(), this.maxZoom());
-          const mx = (p1.x + p2.x) / 2;
-          const my = (p1.y + p2.y) / 2;
-          zoomAroundPointer(this.cameras.main, mx, my, newZoom);
-          this.updateBounds();
-        }
-      } else {
-        pinchStartDist = 0;
+    input.on('pointerup', (_pointer: Phaser.Input.Pointer, hits: Phaser.GameObjects.GameObject[]) => {
+      if (hits.length === 0 && !dragging && !pinched) eventBridge.emit('hero:clicked', null);
+    });
+
+    input.on('wheel', (pointer: Phaser.Input.Pointer, _hits: unknown[], _deltaX: number, deltaY: number) => {
+      this.zoomTo(this.cameras.main.zoom - deltaY * WHEEL_ZOOM * sceneRenderScale(this), pointer);
+    });
+
+    const updatePinch = () => {
+      if (!twoFingers()) {
+        pinch = null;
+        return;
       }
-    });
+      const { pointer1: a, pointer2: b } = input;
+      const distance = Phaser.Math.Distance.Between(a.x, a.y, b.x, b.y);
+      if (pinch === null) {
+        // Two fingers on the same pixel have no distance to scale from yet.
+        if (distance > 0) pinch = { distance, zoom: this.cameras.main.zoom };
+        pinched = true;
+        return;
+      }
+      this.zoomTo(pinch.zoom * (distance / pinch.distance), { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+    };
+    this.events.on('update', updatePinch);
+    this.onShutdown(() => this.events.off('update', updatePinch));
+  }
 
-    this.sleepWhenIdle();
-    const onRenderTooltip = () => this.emitTooltipAnchor();
+  /** Zoom within the limits, keeping the map point under `at` in place. */
+  private zoomTo(zoom: number, at: { x: number; y: number }): void {
+    zoomAroundPointer(this.cameras.main, at.x, at.y, Phaser.Math.Clamp(zoom, this.minZoom(), this.maxZoom()));
+    this.updateBounds();
+  }
+
+  private trackTooltip(): void {
+    const onRender = () => this.emitTooltipAnchor();
     // The canvas can move without resizing; drop the cached box and redraw so a pinned tooltip follows.
     const onPageMoved = () => {
       this.canvasBox = null;
       this.wakeLoop();
     };
-    this.game.events.on(Phaser.Core.Events.POST_RENDER, onRenderTooltip);
+    this.game.events.on(Phaser.Core.Events.POST_RENDER, onRender);
     window.addEventListener('resize', onPageMoved);
     window.addEventListener('scroll', onPageMoved, true);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.game.events.off(Phaser.Core.Events.POST_RENDER, onRenderTooltip);
+    this.onShutdown(() => {
+      this.game.events.off(Phaser.Core.Events.POST_RENDER, onRender);
       window.removeEventListener('resize', onPageMoved);
       window.removeEventListener('scroll', onPageMoved, true);
       this.hoverId = null;
@@ -191,105 +196,51 @@ export class VillageScene extends Phaser.Scene {
       this.canvasBox = null;
       eventBridge.emit('tooltip:anchor', null);
     });
+  }
 
-    // Display preferences (context bars) pushed by React.
-    this.onSettingsUpdated = (settings: unknown) => {
-      this.wakeLoop();
-      try { if (!this.sys.isActive()) return; } catch { return; }
+  private listenToReact(): void {
+    this.listen('settings:updated', (settings) => {
       if (typeof settings !== 'object' || settings === null) return;
-      const s = settings as { showContextBars?: unknown };
-      this.showContextBars = s.showContextBars !== false;
+      this.showContextBars = (settings as { showContextBars?: unknown }).showContextBars !== false;
       for (const hero of this.heroes.values()) hero.setContextBarVisible(this.showContextBars);
-    };
-    eventBridge.on('settings:updated', this.onSettingsUpdated);
-
-    // Listen for agent updates from React
-    this.onAgentsUpdated = (agents: unknown) => {
-      this.wakeLoop();
-      try { if (!this.sys.isActive()) return; } catch { return; }
-      this.handleAgentUpdate(agents as AgentState[]);
-    };
-    eventBridge.on('agents:updated', this.onAgentsUpdated);
-
-    // Pan the camera to a hero when an agent is selected from the UI.
-    this.onCameraFollow = (agentId: unknown) => {
-      this.wakeLoop();
-      if (typeof agentId !== 'string') return;
-      try { if (!this.sys.isActive()) return; } catch { return; }
-      const hero = this.heroes.get(agentId);
-      if (hero === undefined) return;
-      this.cameras.main.pan(hero.x, hero.y, 600, 'Sine.easeInOut');
-    };
-    eventBridge.on('camera:follow', this.onCameraFollow);
-
-    this.onCameraReset = () => {
-      this.wakeLoop();
-      try { if (!this.sys.isActive()) return; } catch { return; }
-      this.resetView();
-    };
-    eventBridge.on('camera:reset', this.onCameraReset);
-
-    // Apply outline/tint to the selected hero whenever selection changes.
-    this.onSelectionChanged = (agentId: unknown) => {
-      this.wakeLoop();
+    });
+    this.listen('agents:updated', (agents) => this.handleAgentUpdate(agents as AgentState[]));
+    this.listen('camera:follow', (agentId) => {
+      const hero = typeof agentId === 'string' ? this.heroes.get(agentId) : undefined;
+      if (hero !== undefined) this.cameras.main.pan(hero.x, hero.y, 600, 'Sine.easeInOut');
+    });
+    this.listen('camera:reset', () => this.resetView());
+    this.listen('selection:changed', (agentId) => {
       this.selectedId = typeof agentId === 'string' ? agentId : null;
-      for (const [id, hero] of this.heroes) {
-        hero.setSelected(id === this.selectedId);
-      }
-    };
-    eventBridge.on('selection:changed', this.onSelectionChanged);
+      for (const [id, hero] of this.heroes) hero.setSelected(id === this.selectedId);
+    });
+  }
 
-    // Click on empty map (no interactive object hit) → deselect; dragging the map keeps the selection.
-    this.onBackgroundPointerUp = (_p, hits) => {
-      if (hits.length === 0 && !isDragging && !pinched) {
-        eventBridge.emit('hero:clicked', null);
-      }
+  /** Run `handler` on a bridge event while the scene lives, waking the loop so the change gets drawn. */
+  private listen(event: string, handler: (payload: unknown) => void): void {
+    const listener = (payload: unknown) => {
+      // A replayed event can arrive after the scene was torn down.
+      if (!this.sys?.isActive()) return;
+      this.wakeLoop();
+      handler(payload);
     };
-    this.input.on('pointerup', this.onBackgroundPointerUp);
+    eventBridge.on(event, listener);
+    this.onShutdown(() => eventBridge.off(event, listener));
+  }
 
-    const cleanup = () => {
-      if (this.onAgentsUpdated !== null) {
-        eventBridge.off('agents:updated', this.onAgentsUpdated);
-        this.onAgentsUpdated = null;
-      }
-      if (this.onCameraFollow !== null) {
-        eventBridge.off('camera:follow', this.onCameraFollow);
-        this.onCameraFollow = null;
-      }
-      if (this.onCameraReset !== null) {
-        eventBridge.off('camera:reset', this.onCameraReset);
-        this.onCameraReset = null;
-      }
-      if (this.onSelectionChanged !== null) {
-        eventBridge.off('selection:changed', this.onSelectionChanged);
-        this.onSelectionChanged = null;
-      }
-      if (this.onBackgroundPointerUp !== null) {
-        this.input.off('pointerup', this.onBackgroundPointerUp);
-        this.onBackgroundPointerUp = null;
-      }
-      if (this.onSettingsUpdated !== null) {
-        eventBridge.off('settings:updated', this.onSettingsUpdated);
-        this.onSettingsUpdated = null;
-      }
-      this.agentsById.clear();
-      if (this.expiryTimer !== null) clearTimeout(this.expiryTimer);
-      this.expiryTimer = null;
-      for (const hero of this.heroes.values()) {
-        hero.destroy();
-      }
-      this.heroes.clear();
-      for (const scarecrow of this.scarecrows) scarecrow.destroy();
-      this.scarecrows = [];
-      for (const dove of this.doves.values()) dove.destroy();
-      this.doves.clear();
-      this.externalCalls.clear();
-      this.placedFirstAgents = false;
-      this.buildingSlots.clear();
-      this.heroBuildingMap.clear();
-    };
-    this.events.on('shutdown', cleanup);
-    this.events.on('destroy', cleanup);
+  private clearVillage(): void {
+    if (this.expiryTimer !== null) clearTimeout(this.expiryTimer);
+    this.expiryTimer = null;
+    for (const hero of this.heroes.values()) hero.destroy();
+    this.heroes.clear();
+    for (const scarecrow of this.scarecrows) scarecrow.destroy();
+    this.scarecrows = [];
+    for (const dove of this.doves.values()) dove.destroy();
+    this.doves.clear();
+    this.externalCalls.clear();
+    this.placedFirstAgents = false;
+    this.buildingSlots.clear();
+    this.heroBuildingMap.clear();
   }
 
   private revealWhenRendered(): void {
@@ -300,9 +251,7 @@ export class VillageScene extends Phaser.Scene {
       eventBridge.emit('village:ready');
     };
     this.game.events.once(Phaser.Core.Events.POST_RENDER, onRendered);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.game.events.off(Phaser.Core.Events.POST_RENDER, onRendered);
-    });
+    this.onShutdown(() => this.game.events.off(Phaser.Core.Events.POST_RENDER, onRendered));
   }
 
   /** Stop the game loop after a frame in which nothing works, walks or is dragged; wakeLoop restarts it. */
@@ -325,7 +274,7 @@ export class VillageScene extends Phaser.Scene {
       if (!busy) this.game.loop.sleep();
     };
     this.game.events.on(Phaser.Core.Events.POST_RENDER, onPostRender);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+    this.onShutdown(() => {
       this.game.events.off(Phaser.Core.Events.POST_RENDER, onPostRender);
       for (const type of ['pointerdown', 'pointermove', 'wheel'] as const) {
         canvas.removeEventListener(type, wake);
@@ -464,8 +413,6 @@ export class VillageScene extends Phaser.Scene {
 
     const visible = agents.filter((a) => (hideAt(a) ?? Infinity) >= now);
     this.scheduleExpiry(agents, visible.map(hideAt).filter((t): t is number => t !== null));
-
-    this.agentsById = new Map(agents.map((a) => [a.id, a]));
 
     // Remove heroes no longer visible
     for (const [id, hero] of this.heroes) {
@@ -628,5 +575,4 @@ export class VillageScene extends Phaser.Scene {
     this.tooltipKey = key;
     eventBridge.emit('tooltip:anchor', anchor);
   }
-
 }

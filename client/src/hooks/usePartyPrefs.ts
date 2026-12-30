@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { usePersistedState } from './usePersistedState';
 
 export type PartyFoldState = 'full' | 'icons';
 
@@ -11,7 +11,6 @@ export const DEFAULT_PARTY_PREFS: PartyPrefs = {
 };
 
 const STORAGE_KEY = 'agentquest:partyBar:prefs';
-const WRITE_DEBOUNCE_MS = 200;
 
 const FOLD_STATES: PartyFoldState[] = ['full', 'icons'];
 
@@ -35,42 +34,5 @@ export function mergePartyPrefs(base: PartyPrefs, patch: Partial<PartyPrefs>): P
 }
 
 export function usePartyPrefs(): [PartyPrefs, (patch: Partial<PartyPrefs>) => void] {
-  const [prefs, setPrefs] = useState<PartyPrefs>(() => {
-    if (typeof window === 'undefined') return DEFAULT_PARTY_PREFS;
-    return parsePartyPrefs(window.localStorage.getItem(STORAGE_KEY));
-  });
-
-  const writeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingValue = useRef<PartyPrefs | null>(null);
-
-  useEffect(() => {
-    if (writeTimer.current !== null) clearTimeout(writeTimer.current);
-    pendingValue.current = prefs;
-    writeTimer.current = setTimeout(() => {
-      try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
-      } catch { /* quota or private mode — silently ignore */ }
-      pendingValue.current = null;
-    }, WRITE_DEBOUNCE_MS);
-    return () => {
-      if (writeTimer.current !== null) clearTimeout(writeTimer.current);
-    };
-  }, [prefs]);
-
-  useEffect(() => {
-    return () => {
-      if (pendingValue.current !== null) {
-        try {
-          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(pendingValue.current));
-        } catch { /* quota or private mode — silently ignore */ }
-        pendingValue.current = null;
-      }
-    };
-  }, []);
-
-  const update = useCallback((patch: Partial<PartyPrefs>) => {
-    setPrefs((prev) => mergePartyPrefs(prev, patch));
-  }, []);
-
-  return [prefs, update];
+  return usePersistedState(STORAGE_KEY, parsePartyPrefs, mergePartyPrefs);
 }

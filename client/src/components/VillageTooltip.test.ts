@@ -29,7 +29,7 @@ describe('tooltipContent', () => {
 
   test('usage sums every token kind and never shows a cost', () => {
     const usage = tooltipContent(agent({
-      tokenUsage: { input: 1_000, output: 4_000, cacheRead: 38_000, cacheWrite: 2_000 }, cost: 3.5,
+      tokenUsage: { input: 1_000, output: 4_000, cacheRead: 38_000, cacheWrite: 2_000 },
       context: { used: 124_000, window: 200_000 } as AgentState['context'],
     })).usage;
     expect(usage?.tokens).toBe('45.0k tok');

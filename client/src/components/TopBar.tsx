@@ -1,4 +1,4 @@
-import { isSubagentAgent, type AgentState } from '../types/agent';
+import { isLive, isSubagentAgent, type AgentState } from '../types/agent';
 import { eventBridge } from '../game/EventBridge';
 import './TopBar.css';
 
@@ -7,10 +7,8 @@ interface TopBarProps {
   connected: boolean;
 }
 
-const LIVE = new Set<AgentState['status']>(['active', 'waiting', 'idle']);
-
 export function TopBar({ agents, connected }: TopBarProps) {
-  const sessions = agents.filter((a) => !isSubagentAgent(a) && LIVE.has(a.status));
+  const sessions = agents.filter((a) => !isSubagentAgent(a) && isLive(a));
   const waiting = sessions.filter((a) => a.status === 'waiting').length;
 
   return (

@@ -6,8 +6,7 @@ import type { AgentState } from '../types/agent';
 
 const agent = (over: Partial<AgentState>): AgentState => ({
   id: 's1', name: 'village', heroColor: 'blue', status: 'active', currentActivity: 'editing',
-  tokenUsage: { input: 1_000, output: 2_000, cacheRead: 30_000, cacheWrite: 500 }, cost: 4.2, sessionStart: 0,
-  toolCalls: [], errors: [], filesModified: [], lastEvent: 0, cwd: '/p/village', configDir: '/home/u/.claude', source: 'claude',
+  tokenUsage: { input: 1_000, output: 2_000, cacheRead: 30_000, cacheWrite: 500 }, sessionStart: 0, errors: [], filesModified: [], lastEvent: 0, cwd: '/p/village', configDir: '/home/u/.claude', source: 'claude',
   ...over,
 });
 

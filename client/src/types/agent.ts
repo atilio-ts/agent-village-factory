@@ -38,13 +38,6 @@ export type AgentActivity =
   | 'delegating'
   | 'external';
 
-export interface ToolCall {
-  id: string;
-  name: string;
-  timestamp: number;
-  input: Record<string, unknown>;
-}
-
 /**
  * Occupancy of the model's context window after the latest response.
  * Kept in sync with server/src/types.ts.
@@ -57,7 +50,7 @@ export interface ContextUsage {
   /** Model context window in tokens; null when unknown. */
   window: number | null;
   /** How `window` was determined. */
-  windowSource: 'reported' | 'configured' | 'inferred' | 'default';
+  windowSource: 'configured' | 'inferred' | 'default';
   /** Context compactions detected (explicit marker or a large drop). */
   compactions: number;
   lastCompactionAt?: number;
@@ -103,9 +96,8 @@ export interface AgentState {
   currentFile?: string;
   currentCommand?: string;
   tokenUsage: { input: number; output: number; cacheRead: number; cacheWrite: number };
-  cost: number;
   sessionStart: number;
-  toolCalls: ToolCall[];
+  /** Latest failures since the last prompt or successful tool result. */
   errors: string[];
   filesModified: string[];
   lastEvent: number;
@@ -156,11 +148,6 @@ export interface AgentState {
   returnedTokens?: number;
 }
 
-/** Estimated token count for a text of `chars` characters (≈ 4 chars per token, rounded up). */
-export function estimateTokens(chars: number): number {
-  return chars > 0 ? Math.ceil(chars / 4) : 0;
-}
-
 /** Percentage of the context window in use, or null when the window is unknown. */
 export function contextPct(c: ContextUsage | undefined): number | null {
   if (c === undefined || c.window === null || c.window <= 0) return null;
@@ -204,6 +191,9 @@ export function isSubagentAgent(a: Pick<AgentState, 'id' | 'isSubagent'>): boole
   return a.id.startsWith('agent-');
 }
 
+/** Still around: working, waiting or resting. */
+export const isLive = (a: Pick<AgentState, 'status'>): boolean => a.status !== 'completed';
+
 const projectKey = (cwd: string) => cwd.replace(/\/+$/, '');
 
 /** Tells apart sessions of one project: the title, else a branch no sibling shares, else the id. */
@@ -216,11 +206,11 @@ export function sessionLabel(agent: AgentState, agents: readonly AgentState[]): 
   return `#${agent.id.slice(0, 4)}`;
 }
 
-/** Project name plus the session label when there is one. */
 /** Role shown next to the name: the subagent type, or the agent a session was started with. */
 export const agentRole = (agent: Pick<AgentState, 'subagentType' | 'agentSetting'>): string | undefined =>
   agent.subagentType ?? (agent.agentSetting === '' ? undefined : agent.agentSetting);
 
+/** Project name plus the session label when there is one. */
 export function agentLabel(agent: AgentState, agents: readonly AgentState[]): string {
   const label = sessionLabel(agent, agents);
   return label === undefined ? agent.name : `${agent.name} · ${label}`;

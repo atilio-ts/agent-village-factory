@@ -1,4 +1,3 @@
-import { useEffect, useRef, type CSSProperties } from 'react';
 import { lookForAgent } from '../game/data/roles';
 import {
   COLOR_BLOCKS, CRITTERS, CRITTER_FRAME, CRITTER_SHEET, DIRECTIONS, SHEET_COLS, STRIP_FRAMES, charSheetPath, colorBlock, personFrame, rowsPerColor,
@@ -7,17 +6,10 @@ import type { AgentState } from '../types/agent';
 
 interface HeroAvatarProps {
   agent: AgentState;
-  /**
-   * Numeric pixel size, or 'inherit' to let the parent container drive
-   * width/height via CSS. With 'inherit' the parent MUST have an explicit
-   * width AND height, otherwise the avatar renders 0×0 (warned in dev).
-   */
-  size?: number | 'inherit';
-  className?: string;
-  title?: string;
+  /** Side in CSS pixels. */
+  size: number;
 }
 
-const DEFAULT_SIZE = 24;
 /** Side of the square with the face, and how far above the feet it starts, in sheet pixels. */
 const FACE = 40;
 const FACE_ABOVE_FEET = 67;
@@ -47,33 +39,13 @@ export function avatarCrop(agent: AgentState): { url: string; cell: number; shee
   };
 }
 
-export function HeroAvatar({ agent, size = DEFAULT_SIZE, className, title }: HeroAvatarProps) {
+export function HeroAvatar({ agent, size }: HeroAvatarProps) {
   const crop = avatarCrop(agent);
   const { cell } = crop;
-  const inherit = size === 'inherit';
-  const sizeStyle: CSSProperties = inherit ? { width: '100%', height: '100%' } : { width: size, height: size };
-
-  const ref = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (!inherit) return;
-    if (import.meta.env.MODE === 'production') return;
-    const el = ref.current;
-    if (el === null) return;
-    const rect = el.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) {
-      console.warn(
-        '[HeroAvatar] size="inherit" requires the parent to have explicit width and height — got 0×0.',
-        el.parentElement,
-      );
-    }
-  }, [inherit]);
-
   const pct = (offset: number, sheet: number) => (sheet === cell ? 0 : (offset / (sheet - cell)) * 100);
   return (
     <div
-      ref={ref}
-      className={className}
-      title={title ?? agent.subagentType ?? agent.name}
+      title={agent.subagentType ?? agent.name}
       role="img"
       aria-label={agent.name}
       style={{
@@ -83,7 +55,8 @@ export function HeroAvatar({ agent, size = DEFAULT_SIZE, className, title }: Her
         backgroundRepeat: 'no-repeat',
         imageRendering: 'pixelated',
         flexShrink: 0,
-        ...sizeStyle,
+        width: size,
+        height: size,
       }}
     />
   );
