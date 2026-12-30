@@ -56,7 +56,7 @@ export function countUsage(agent: AgentState, ledger: UsageLedger, event: Parsed
 
   // The prompt of this request (input + both cache buckets) plus what the
   // model wrote is what sits in the context window right now.
-  const used = usage.input + usage.cacheRead + usage.cacheWrite + usage.output;
+  const used = event.contextTokens ?? usage.input + usage.cacheRead + usage.cacheWrite + usage.output;
   const window = resolveContextWindow({
     model: isRealModelId(event.model) ? event.model : agent.model,
     configuredModel: ledger.configuredModel,
@@ -85,8 +85,16 @@ function applyContextSample(agent: AgentState, ledger: UsageLedger, used: number
   };
 }
 
-/** Explicit compaction marker. Returns false when it belongs to an episode already counted. */
-export function recordCompaction(agent: AgentState, ledger: UsageLedger, ts: number): boolean {
+/** Explicit compaction marker, with the tokens it left when known. Returns false when it changed nothing. */
+export function recordCompaction(agent: AgentState, ledger: UsageLedger, ts: number, compactedTo?: number): boolean {
+  const counted = countCompaction(agent, ledger, ts);
+  if (compactedTo === undefined || agent.context === undefined) return counted;
+  agent.context = { ...agent.context, used: compactedTo, updatedAt: ts };
+  return true;
+}
+
+/** False when the marker belongs to an episode already counted. */
+function countCompaction(agent: AgentState, ledger: UsageLedger, ts: number): boolean {
   const prev = agent.context ?? { used: 0, peak: 0, window: null, windowSource: 'default' as const, compactions: 0, updatedAt: ts };
   const episodeStart = prev.lastCompactionAt ?? Number.NEGATIVE_INFINITY;
   if (ledger.compactionPending && ts - episodeStart < COMPACTION_EPISODE_MAX_MS) return false;

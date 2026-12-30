@@ -6,7 +6,6 @@ import { parseJsonlLine } from '../parsers/session-parser';
 function makeEvent(overrides: Partial<ParsedEvent> = {}): ParsedEvent {
   return {
     sessionId: 'sess-1',
-    slug: 'bubbly-waddling-cat',
     timestamp: Date.now(),
     activity: 'reading',
     toolCalls: [{ id: 'tc-1', name: 'Read', timestamp: Date.now(), input: { file_path: '/foo.ts' } }],
@@ -28,7 +27,7 @@ describe('AgentStateManager', () => {
 
     expect(result!.isNew).toBe(true);
     expect(result!.agent.id).toBe('sess-1');
-    expect(result!.agent.name).toBe('bubbly-waddling-cat');
+    expect(result!.agent.name).toBe('project');
     expect(result!.agent.status).toBe('active');
     expect(result!.agent.currentActivity).toBe('reading');
   });
@@ -208,7 +207,6 @@ describe('AgentStateManager', () => {
     // task event marks busy
     mgr.processEvent({
       sessionId: 'sess-1',
-      slug: 'x',
       timestamp: old,
       activity: 'idle',
       toolCalls: [],
@@ -234,7 +232,7 @@ describe('AgentStateManager', () => {
     });
     const veryOld = Date.now() - 25 * 60_000;
     mgr.processEvent({
-      sessionId: 'sess-1', slug: 'x', timestamp: veryOld, activity: 'idle',
+      sessionId: 'sess-1', timestamp: veryOld, activity: 'idle',
       toolCalls: [], file: undefined, command: undefined, cwd: '/p',
       kind: 'task', currentTask: 'do stuff',
     });
@@ -256,7 +254,6 @@ describe('AgentStateManager', () => {
     // Parser emits 'thinking' for a fresh user-typed prompt.
     mgr.processEvent({
       sessionId: 'sess-1',
-      slug: undefined,
       timestamp: Date.now(),
       activity: 'thinking',
       toolCalls: [],
@@ -281,7 +278,6 @@ describe('AgentStateManager', () => {
     // last-prompt events come with activity='idle' and must not teleport the hero.
     mgr.processEvent({
       sessionId: 'sess-1',
-      slug: undefined,
       timestamp: Date.now(),
       activity: 'idle',
       toolCalls: [],
@@ -303,7 +299,6 @@ describe('AgentStateManager', () => {
     // User submits a fresh prompt (last-prompt event)
     mgr.processEvent({
       sessionId: 'sess-1',
-      slug: undefined,
       timestamp: Date.now(),
       activity: 'idle',
       toolCalls: [],
@@ -322,7 +317,7 @@ describe('AgentStateManager', () => {
   test('isTurnEnd clears busy flag', () => {
     const mgr = new AgentStateManager();
     mgr.processEvent({
-      sessionId: 'sess-1', slug: 'x', timestamp: Date.now(), activity: 'idle',
+      sessionId: 'sess-1', timestamp: Date.now(), activity: 'idle',
       toolCalls: [], file: undefined, command: undefined, cwd: '/p',
       kind: 'task', currentTask: 't',
     });
@@ -402,7 +397,6 @@ describe('AgentStateManager', () => {
     const mgr = new AgentStateManager();
     const result = mgr.processEvent(makeEvent({
       sessionId: 'agent-aside_question-43e8a1e24296c9a5',
-      slug: 'wobbly-wishing-stallman', // parent's slug — must NOT be used for subagent
       cwd: '/home/user/projects/example',
     }));
     expect(result!.agent.name).toBe('aside_question');
@@ -412,26 +406,9 @@ describe('AgentStateManager', () => {
     const mgr = new AgentStateManager();
     const result = mgr.processEvent(makeEvent({
       sessionId: 'agent-aeebbf05e75792fa1',
-      slug: 'wobbly-wishing-stallman',
       cwd: '/home/user/projects/example',
     }));
     expect(result!.agent.name.startsWith('aeebbf05')).toBe(true);
-  });
-
-  test('subagent name is not overwritten by parent slug on update', () => {
-    const mgr = new AgentStateManager();
-    // First event: create subagent, derived name = 'aside_question'
-    mgr.processEvent(makeEvent({
-      sessionId: 'agent-aside_question-43e8a1e24296c9a5',
-      slug: 'wobbly-wishing-stallman',
-    }));
-    // Subsequent event still carries the parent slug
-    mgr.processEvent(makeEvent({
-      sessionId: 'agent-aside_question-43e8a1e24296c9a5',
-      slug: 'wobbly-wishing-stallman',
-      activity: 'editing',
-    }));
-    expect(mgr.getAgent('agent-aside_question-43e8a1e24296c9a5')!.name).toBe('aside_question');
   });
 
   test('busy subagent stays active during a long silent tool run (no premature idle)', () => {
@@ -562,30 +539,41 @@ describe('AgentStateManager', () => {
   test('assigns colors cyclically to main agents', () => {
     const mgr = new AgentStateManager();
     const r1 = mgr.processEvent(makeEvent({ sessionId: 'sess-1' }));
-    const r2 = mgr.processEvent(makeEvent({ sessionId: 'sess-2', slug: 'another-slug', cwd: '/other' }));
-    const r3 = mgr.processEvent(makeEvent({ sessionId: 'sess-3', slug: 'third-slug', cwd: '/third' }));
+    const r2 = mgr.processEvent(makeEvent({ sessionId: 'sess-2', cwd: '/other' }));
+    const r3 = mgr.processEvent(makeEvent({ sessionId: 'sess-3', cwd: '/third' }));
 
     expect(r1!.agent.heroColor).toBe('blue');
     expect(r2!.agent.heroColor).toBe('yellow');
     expect(r3!.agent.heroColor).toBe('red');
   });
 
-  test('tracks files modified from edit/write tool calls', () => {
+  test('lists a file once its edit worked, leaving out failed edits and temporary files', () => {
     const mgr = new AgentStateManager();
-    mgr.processEvent(makeEvent({
-      activity: 'editing',
-      toolCalls: [{ id: 'tc-1', name: 'Edit', timestamp: Date.now(), input: { file_path: '/src/a.ts' } }],
-      file: '/src/a.ts',
-    }));
-    mgr.processEvent(makeEvent({
-      activity: 'editing',
-      toolCalls: [{ id: 'tc-2', name: 'Write', timestamp: Date.now(), input: { file_path: '/src/b.ts' } }],
-      file: '/src/b.ts',
-    }));
+    const edit = (id: string, name: string, input: Record<string, unknown>, isError = false) => {
+      mgr.processEvent(makeEvent({ activity: 'editing', toolCalls: [{ id, name, timestamp: Date.now(), input }] }));
+      mgr.processEvent(makeEvent({ kind: 'telemetry', toolCalls: [], toolResults: [{ toolUseId: id, chars: 2, isError }] }));
+    };
+    edit('t1', 'Edit', { file_path: '/project/a.ts' });
+    edit('t2', 'Edit', { file_path: '/project/a.ts' });
+    edit('t3', 'Write', { file_path: '/project/failed.ts' }, true);
+    edit('t4', 'Write', { file_path: '/private/tmp/scratch/x.py' });
+    edit('t5', 'NotebookEdit', { notebook_path: '/project/n.ipynb' });
+    expect(mgr.getAgent('sess-1')!.filesModified).toEqual(['/project/a.ts', '/project/n.ipynb']);
+  });
 
-    const agent = mgr.getAgent('sess-1');
-    expect(agent!.filesModified).toContain('/src/a.ts');
-    expect(agent!.filesModified).toContain('/src/b.ts');
+  test('a project that lives in a temporary folder still lists its files', () => {
+    const mgr = new AgentStateManager();
+    mgr.processEvent(makeEvent({ cwd: '/tmp/demo', toolCalls: [{ id: 't1', name: 'Write', timestamp: Date.now(), input: { file_path: '/tmp/demo/a.ts' } }] }));
+    mgr.processEvent(makeEvent({ kind: 'telemetry', toolCalls: [], toolResults: [{ toolUseId: 't1', chars: 2 }] }));
+    expect(mgr.getAgent('sess-1')!.filesModified).toEqual(['/tmp/demo/a.ts']);
+  });
+
+  test('a turn that ends on a question says so until the next one ends', () => {
+    const mgr = new AgentStateManager();
+    const ask = { id: 'q1', name: 'AskUserQuestion', timestamp: Date.now(), input: {} };
+    expect(mgr.processEvent(makeEvent({ toolCalls: [ask], isTurnEnd: true }))!.agent.needsAnswer).toBe(true);
+    endTurn(mgr);
+    expect(mgr.getAgent('sess-1')!.needsAnswer).toBeUndefined();
   });
 
   test('never keeps the tool inputs, which would travel on every update', () => {
@@ -598,7 +586,7 @@ describe('AgentStateManager', () => {
   test('getAll returns all agents', () => {
     const mgr = new AgentStateManager();
     mgr.processEvent(makeEvent({ sessionId: 'sess-1' }));
-    mgr.processEvent(makeEvent({ sessionId: 'sess-2', slug: 'other' }));
+    mgr.processEvent(makeEvent({ sessionId: 'sess-2' }));
 
     expect(mgr.getAll()).toHaveLength(2);
   });
@@ -640,7 +628,7 @@ describe('AgentStateManager', () => {
     const mgr = new AgentStateManager();
     const oldTimestamp = Date.now() - 3 * 60 * 60_000;
     mgr.processEvent(makeEvent({ sessionId: 'active-old', timestamp: oldTimestamp }));
-    mgr.processEvent(makeEvent({ sessionId: 'idle-old', timestamp: oldTimestamp, slug: 'idle-slug' }));
+    mgr.processEvent(makeEvent({ sessionId: 'idle-old', timestamp: oldTimestamp }));
 
     mgr.processEvent(makeEvent({ sessionId: 'active-old', timestamp: Date.now() }));
     mgr.processEvent(makeEvent({ sessionId: 'idle-old', timestamp: Date.now() - 10 * 60_000, isTurnEnd: true }));
@@ -658,7 +646,6 @@ describe('AgentStateManager', () => {
     for (let i = 1; i <= 3; i++) {
       mgr.processEvent(makeEvent({
         sessionId: `old-${i}`,
-        slug: `old-${i}`,
         timestamp: veryOld + i * 1000, // slightly different timestamps
       }));
     }
@@ -676,10 +663,10 @@ describe('AgentStateManager', () => {
 
     // 3 fresh active agents + 4 old completed agents = 7 total
     for (let i = 1; i <= 3; i++) {
-      mgr.processEvent(makeEvent({ sessionId: `fresh-${i}`, slug: `fresh-${i}`, timestamp: Date.now() }));
+      mgr.processEvent(makeEvent({ sessionId: `fresh-${i}`, timestamp: Date.now() }));
     }
     for (let i = 1; i <= 4; i++) {
-      mgr.processEvent(makeEvent({ sessionId: `old-${i}`, slug: `old-${i}`, timestamp: veryOld + i * 1000 }));
+      mgr.processEvent(makeEvent({ sessionId: `old-${i}`, timestamp: veryOld + i * 1000 }));
     }
     mgr.refreshAll();
 
@@ -692,7 +679,6 @@ describe('AgentStateManager', () => {
   describe('resume-hint events', () => {
     const resumeHint = (sessionId = 'sess-1'): ParsedEvent => ({
       sessionId,
-      slug: undefined,
       timestamp: 0,
       activity: 'idle',
       toolCalls: [],
@@ -784,7 +770,7 @@ describe('AgentStateManager', () => {
       };
       const mgr = new AgentStateManager({ livenessOracle: oracle });
       mgr.processEvent(makeEvent({ sessionId: 'sess-1', timestamp: Date.now() }));
-      mgr.processEvent(makeEvent({ sessionId: 'anchor', slug: 'anchor-slug', timestamp: Date.now() }));
+      mgr.processEvent(makeEvent({ sessionId: 'anchor', timestamp: Date.now() }));
       expect(mgr.getAgent('sess-1')!.status).toBe('active');
 
       liveList = ['anchor']; // sess-1's pid died
@@ -802,9 +788,9 @@ describe('AgentStateManager', () => {
     const t2 = Date.now() - 5_000;
     const t3 = Date.now();
 
-    mgr.processEvent(makeEvent({ sessionId: 'oldest', slug: 'oldest', timestamp: t1 }));
-    mgr.processEvent(makeEvent({ sessionId: 'middle', slug: 'middle', timestamp: t2 }));
-    mgr.processEvent(makeEvent({ sessionId: 'newest', slug: 'newest', timestamp: t3 }));
+    mgr.processEvent(makeEvent({ sessionId: 'oldest', timestamp: t1 }));
+    mgr.processEvent(makeEvent({ sessionId: 'middle', timestamp: t2 }));
+    mgr.processEvent(makeEvent({ sessionId: 'newest', timestamp: t3 }));
 
     const all = mgr.getAll();
     expect(all[0]!.id).toBe('newest');
@@ -945,7 +931,7 @@ describe('AgentStateManager', () => {
       const oracle = { hasAnyLive: () => live.length > 0, isLive: (s: string) => live.includes(s) };
       const mgr = new AgentStateManager({ livenessOracle: oracle });
       mgr.processEvent(makeEvent({ sessionId: 'sess-1', timestamp: Date.now() }));
-      mgr.processEvent(makeEvent({ sessionId: 'anchor', slug: 'anchor', timestamp: Date.now() }));
+      mgr.processEvent(makeEvent({ sessionId: 'anchor', timestamp: Date.now() }));
       endTurn(mgr);
       expect(mgr.getAgent('sess-1')!.status).toBe('waiting');
 
@@ -966,7 +952,7 @@ describe('AgentStateManager telemetry (context, skills, plugins, subagent linkag
 
   function telem(over: Partial<ParsedEvent> = {}): ParsedEvent {
     return {
-      sessionId: 'sess-1', slug: undefined, timestamp: T0, activity: 'idle', toolCalls: [],
+      sessionId: 'sess-1', timestamp: T0, activity: 'idle', toolCalls: [],
       file: undefined, command: undefined, cwd: '/project', kind: 'telemetry', ...over,
     };
   }
@@ -1016,6 +1002,24 @@ describe('AgentStateManager telemetry (context, skills, plugins, subagent linkag
     const forced = new AgentStateManager({ claudeContextWindowOverride: '500000' });
     const r2 = forced.processEvent(asst({ usage: usage(50_000), usageMessageId: 'm1', model: 'claude-opus-4-6' }))!;
     expect(r2.agent.context).toMatchObject({ window: 500_000, windowSource: 'configured' });
+  });
+
+  test('a compaction shows the tokens it left right away', () => {
+    const mgr = new AgentStateManager();
+    mgr.processEvent(asst({ usage: usage(275_000), usageMessageId: 'm1' }));
+    mgr.processEvent(telem({ isCompaction: true, compactedTo: 27_000, timestamp: T0 + 1 }));
+    const r = mgr.processEvent(telem({ isCompaction: true, timestamp: T0 + 2 }));
+    expect(r).toBeNull();
+    expect(mgr.getAgent('sess-1')!.context).toMatchObject({ used: 27_000, peak: 275_000, compactions: 1 });
+  });
+
+  test('a message answered in several passes counts its last pass as context and all of them as spent', () => {
+    const mgr = new AgentStateManager();
+    mgr.processEvent(asst({ usage: usage(500_000), contextTokens: 255_000, usageMessageId: 'm1' }));
+    const r = mgr.processEvent(asst({ usage: usage(256_000), usageMessageId: 'm2', timestamp: T0 + 1 }))!;
+    expect(r.agent.context).toMatchObject({ used: 256_000, peak: 256_000, compactions: 0 });
+    const { input, output, cacheRead } = r.agent.tokenUsage;
+    expect(input + output + cacheRead).toBe(756_000);
   });
 
   test('explicit compaction markers increment the counter without touching activity, status or lastEvent', () => {
@@ -1111,7 +1115,7 @@ describe('AgentStateManager review fixes', () => {
   }
   function telem(over: Partial<ParsedEvent> = {}): ParsedEvent {
     return {
-      sessionId: 'sess-1', slug: undefined, timestamp: T0, activity: 'idle', toolCalls: [],
+      sessionId: 'sess-1', timestamp: T0, activity: 'idle', toolCalls: [],
       file: undefined, command: undefined, cwd: '/project', kind: 'telemetry', ...over,
     };
   }
@@ -1223,7 +1227,7 @@ describe('AgentStateManager review fixes', () => {
 
 describe('hero color by project', () => {
   const T0 = Date.now();
-  const ev = (sessionId: string): ParsedEvent => makeEvent({ sessionId, timestamp: T0, slug: undefined, cwd: `/p/${sessionId}` });
+  const ev = (sessionId: string): ParsedEvent => makeEvent({ sessionId, timestamp: T0, cwd: `/p/${sessionId}` });
 
   test('colors keep rotating across projects', () => {
     const mgr = new AgentStateManager();
@@ -1235,9 +1239,9 @@ describe('hero color by project', () => {
 
   test('sessions of the same project share a color and other projects get another one', () => {
     const mgr = new AgentStateManager();
-    const a = mgr.processEvent(makeEvent({ sessionId: 'main-1', timestamp: T0, slug: 'one', cwd: '/p/x' }))!.agent;
-    const b = mgr.processEvent(makeEvent({ sessionId: 'main-2', timestamp: T0, slug: 'two', cwd: '/p/x' }))!.agent;
-    const c = mgr.processEvent(makeEvent({ sessionId: 'main-3', timestamp: T0, slug: 'three', cwd: '/p/y' }))!.agent;
+    const a = mgr.processEvent(makeEvent({ sessionId: 'main-1', timestamp: T0, cwd: '/p/x' }))!.agent;
+    const b = mgr.processEvent(makeEvent({ sessionId: 'main-2', timestamp: T0, cwd: '/p/x' }))!.agent;
+    const c = mgr.processEvent(makeEvent({ sessionId: 'main-3', timestamp: T0, cwd: '/p/y' }))!.agent;
     expect(b.heroColor).toBe(a.heroColor);
     expect(c.heroColor).not.toBe(a.heroColor);
   });

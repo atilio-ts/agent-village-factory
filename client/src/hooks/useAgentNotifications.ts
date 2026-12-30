@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { AgentState } from '../types/agent';
 import type { AppSettings } from './useSettings';
 import { playChime, type ChimeKind } from '../notifications/sound';
-import { computeAlerts, type AgentAlert, type AgentSnapshot } from '../notifications/transitions';
+import { awaitsSubagent, computeAlerts, type AgentAlert, type AgentSnapshot } from '../notifications/transitions';
 
 /** Payload handed to the in-app toast layer for each raised alert. */
 export interface ToastPayload {
@@ -149,16 +149,20 @@ export function useAgentNotifications(
       }
       // waiting → debounce: only a turn-end that *sticks* is a real "your move".
       if (pendingRef.current.has(alert.agentId)) continue;
-      const timer = setTimeout(() => {
+      const settle = () => {
         pendingRef.current.delete(alert.agentId);
         const a = agentsRef.current.find((x) => x.id === alert.agentId);
         if (a === undefined || a.status !== 'waiting') return; // resumed → not done
         // Fold "ended with an error" into the turn-end: if the just-ended turn
         // had a recent error, surface it as an error alert instead of waiting.
         const endedWithError = a.errorLevel === 'severe' && a.lastErrorAt !== undefined && (Date.now() - a.lastErrorAt) < ERROR_RECENT_MS;
+        if (!endedWithError && awaitsSubagent(a, agentsRef.current)) {
+          pendingRef.current.set(alert.agentId, setTimeout(settle, WAITING_DEBOUNCE_MS));
+          return;
+        }
         fire({ agentId: alert.agentId, name: alert.name, category: endedWithError ? 'error' : 'waiting' });
-      }, WAITING_DEBOUNCE_MS);
-      pendingRef.current.set(alert.agentId, timer);
+      };
+      pendingRef.current.set(alert.agentId, setTimeout(settle, WAITING_DEBOUNCE_MS));
     }
   }, [agents]);
 

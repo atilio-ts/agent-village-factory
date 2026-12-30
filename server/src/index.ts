@@ -155,7 +155,10 @@ async function sweep(): Promise<void> {
     if (agent !== undefined) wsServer.broadcastAgentUpdate(agent);
   }
   const removed = stateManager.cleanupStaleAgents(STALE_THRESHOLD_MS, MIN_VISIBLE_AGENTS);
-  for (const sessionId of removed) wsServer.broadcastAgentRemove(sessionId);
+  for (const sessionId of removed) {
+    claudeProvider.forget(sessionId);
+    wsServer.broadcastAgentRemove(sessionId);
+  }
   if (removed.length > 0) console.log(`[Server] cleaned up ${removed.length} stale agent(s)`);
 }
 setInterval(() => {

@@ -195,7 +195,6 @@ describe('parseJsonlLine', () => {
     expect(result!.toolCalls).toHaveLength(1);
     expect(result!.toolCalls[0]!.name).toBe('Read');
     expect(result!.activity).toBe('reading');
-    expect(result!.slug).toBe('bubbly-waddling-cat');
     expect(result!.file).toBe('/src/foo.ts');
   });
 
@@ -917,5 +916,46 @@ describe('malformed lines', () => {
       message: { role: 'assistant', content: [{ type: 'tool_use', id: 't', name: 'Read' }] },
     });
     expect(parseJsonlLine(line)).toMatchObject({ activity: 'reading', toolCalls: [{ name: 'Read', input: {} }] });
+  });
+});
+
+describe('prompts and context the log writes in other shapes', () => {
+  const parse = (line: Record<string, unknown>) => parseJsonlLine(JSON.stringify({ timestamp: '2026-12-30T10:00:00Z', sessionId: 's', cwd: '/p', ...line }));
+  const prompt = (content: string) => parse({ type: 'user', message: { role: 'user', content } });
+
+  test('a prompt sent mid-turn is the current task; messages from agents are not', () => {
+    const queued = (kind: string, text: unknown) => parse({ type: 'attachment', attachment: { type: 'queued_command', prompt: text, origin: { kind } } });
+    expect(queued('human', 'also fix this')).toMatchObject({ kind: 'task', currentTask: 'also fix this' });
+    expect(queued('human', [{ type: 'image' }, { type: 'text', text: 'like this' }])).toMatchObject({ currentTask: 'like this' });
+    expect(queued('peer', '<agent-message from="x">done</agent-message>')).toBeNull();
+    expect(queued('task-notification', '<task-notification></task-notification>')).toBeNull();
+    expect(parse({ type: 'attachment', attachment: { type: 'hook_success' } })).toBeNull();
+  });
+
+  test('a task-notification without a tool_use id is not a prompt', () => {
+    expect(prompt('<task-notification>\n<task-id>a</task-id>\n<status>completed</status>\n</task-notification>')).toBeNull();
+  });
+
+  test('the task leaves out paste tags and image marks', () => {
+    const paste = '<pasted_content id="1">\nlog line\n</pasted_content id="1">';
+    expect(prompt(`look at this ${paste}`)!.currentTask).toBe('look at this');
+    expect(prompt(paste)!.currentTask).toBe('log line');
+    expect(prompt('[Image #5] make it blue')!.currentTask).toBe('make it blue');
+    expect(prompt('[Image #5]')!.currentTask).toBe('[Image #5]');
+  });
+
+  test('the compaction boundary carries the tokens left', () => {
+    expect(parse({ type: 'system', subtype: 'compact_boundary', compactMetadata: { preTokens: 275_000, postTokens: 27_000 } })).toMatchObject({ isCompaction: true, compactedTo: 27_000 });
+    expect(parse({ type: 'system', subtype: 'compact_boundary' })!.compactedTo).toBeUndefined();
+  });
+
+  test('with an advisor in the middle, the context is the last pass of the model', () => {
+    const pass = (type: string, cache: number) => ({ type, input_tokens: 2, output_tokens: 100, cache_read_input_tokens: cache, cache_creation_input_tokens: 0 });
+    const assistant = (iterations: unknown[]) => parse({
+      type: 'assistant', message: { role: 'assistant', id: 'm', content: [{ type: 'text', text: 'ok' }], usage: { ...pass('message', 509_000), iterations } },
+    })!.contextTokens;
+    expect(assistant([pass('message', 254_000), pass('advisor_message', 90_000), pass('message', 255_000)])).toBe(255_102);
+    expect(assistant([pass('message', 254_000), pass('advisor_message', 90_000)])).toBe(254_102);
+    expect(assistant([pass('message', 509_000)])).toBeUndefined();
   });
 });

@@ -3,8 +3,7 @@ import type { ParsedEvent } from '../parsers/session-parser';
 
 /**
  * A batch of events of one session, with the facts the events don't carry.
- * They come with every batch: a file first seen as too old and later resumed
- * never gets a start batch, and a subagent's meta.json can appear late.
+ * They come with every batch: a subagent's meta.json can appear late.
  */
 export interface SessionPayload {
   source: AgentSource;
@@ -28,7 +27,7 @@ export interface SessionPayload {
 }
 
 export interface ProviderHandlers {
-  /** Everything a transcript holds when it is discovered. */
+  /** Everything a transcript holds when it is discovered, or resumed after its session was removed. */
   onSessionStart: (payload: SessionPayload) => void | Promise<void>;
   /** Only the events appended since the last batch. */
   onSessionEvents: (payload: SessionPayload) => void | Promise<void>;
@@ -38,6 +37,8 @@ export interface SessionProvider {
   readonly source: AgentSource;
   start(handlers: ProviderHandlers): Promise<void>;
   stop(): void;
+  /** The session was removed from the village. */
+  forget(sessionId: string): void;
   /** Directories currently being monitored (for the WS snapshot). */
   getConfigDirs(): readonly string[];
 }

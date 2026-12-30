@@ -23,6 +23,11 @@ export function snapshotOf(a: AgentState): AgentSnapshot {
   return { status: a.status, permission: a.permission !== undefined, lastEvent: a.lastEvent };
 }
 
+/** The turn ended, but a subagent still works and its result wakes the session: not the user's turn yet. */
+export function awaitsSubagent(agent: AgentState, agents: readonly AgentState[]): boolean {
+  return agent.needsAnswer !== true && agents.some((a) => a.parentId === agent.id && isSubagentAgent(a) && a.status === 'active');
+}
+
 /**
  * Diff the previous per-agent snapshots against the current agent list and
  * return the genuine end-of-task transitions, plus the fresh snapshot map.

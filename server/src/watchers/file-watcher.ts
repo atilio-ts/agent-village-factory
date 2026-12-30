@@ -63,6 +63,8 @@ function* workflowTranscriptPaths(workflowsDir: string): Generator<string> {
 export class FileWatcher {
   private claudeDirs: string[];
   private fileSizes = new Map<string, number>();
+  /** Transcripts not shown, by size: one that grows is read again from its first line. */
+  private restingSizes = new Map<string, number>();
   private pollInterval: ReturnType<typeof setInterval> | null = null;
   private callbacks: WatcherCallbacks;
   private maxAgeMs: number;
@@ -111,6 +113,15 @@ export class FileWatcher {
     }
   }
 
+  /** The session is no longer shown: if its transcript grows, it comes back as a new one with its whole history. */
+  forget(sessionId: string): void {
+    for (const [path, size] of this.fileSizes) {
+      if (basename(path, '.jsonl') !== sessionId) continue;
+      this.fileSizes.delete(path);
+      this.restingSizes.set(path, size);
+    }
+  }
+
   async scan(): Promise<void> {
     if (this.scanning) return;
     this.scanning = true;
@@ -136,19 +147,25 @@ export class FileWatcher {
     if (file === undefined) return;
 
     const previousSize = this.fileSizes.get(filePath);
-    if (previousSize === undefined && Date.now() - file.mtimeMs > this.maxAgeMs) {
-      // Too old to load, but its size is remembered so a resumed session shows up when it grows.
-      this.fileSizes.set(filePath, file.size);
-      return;
+    if (previousSize === undefined) {
+      const restingSize = this.restingSizes.get(filePath);
+      if (restingSize !== undefined && file.size <= restingSize) return;
+      if (restingSize === undefined && Date.now() - file.mtimeMs > this.maxAgeMs) {
+        this.restingSizes.set(filePath, file.size);
+        return;
+      }
     }
 
     const start = previousSize ?? 0;
     if (file.size <= start) return;
     // Only the complete lines up to the size just seen; the rest is delivered by a later scan.
     const bytes = await Bun.file(filePath).slice(start, file.size).bytes();
+    // Forgotten during the read: the next scan reads it whole.
+    if (this.fileSizes.get(filePath) !== previousSize) return;
     const end = bytes.lastIndexOf(NEWLINE) + 1;
     if (end === 0) return;
     this.fileSizes.set(filePath, start + end);
+    this.restingSizes.delete(filePath);
 
     const lines = new TextDecoder().decode(bytes.subarray(0, end));
     const deliver = previousSize === undefined ? this.callbacks.onNewSession : this.callbacks.onSessionUpdate;

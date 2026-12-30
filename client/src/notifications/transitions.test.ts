@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'bun:test';
 import type { AgentState } from '../types/agent';
-import { computeAlerts, type AgentSnapshot } from './transitions';
+import { awaitsSubagent, computeAlerts, type AgentSnapshot } from './transitions';
 
 function makeAgent(over: Partial<AgentState> = {}): AgentState {
   return {
@@ -111,5 +111,20 @@ describe('computeAlerts', () => {
     prev = r.next;
     r = computeAlerts(prev, [makeAgent({ status: 'waiting' })]); // waiting again
     expect(r.alerts).toHaveLength(1);
+  });
+});
+
+describe('awaitsSubagent', () => {
+  const session = makeAgent({ status: 'waiting' });
+  const child = (over: Partial<AgentState>) => makeAgent({ id: 'agent-1', isSubagent: true, parentId: 'sess-1', ...over });
+
+  it('holds the alert only while a subagent of that session works', () => {
+    expect(awaitsSubagent(session, [session, child({})])).toBe(true);
+    expect(awaitsSubagent(session, [session, child({ status: 'completed' })])).toBe(false);
+    expect(awaitsSubagent(session, [session, child({ parentId: 'other' })])).toBe(false);
+  });
+
+  it('never holds a question to the user', () => {
+    expect(awaitsSubagent({ ...session, needsAnswer: true }, [child({})])).toBe(false);
   });
 });

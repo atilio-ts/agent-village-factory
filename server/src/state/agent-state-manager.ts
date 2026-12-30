@@ -1,7 +1,7 @@
 import type { SessionPayload } from '../providers/types';
 import type { AgentState, ErrorLevel, HeroColor } from '../types';
 import { HERO_COLORS, estimateTokens } from '../types';
-import { USER_INPUT_TOOLS, toolNameToActivity, type ParsedEvent, type ToolResultInfo } from '../parsers/session-parser';
+import { USER_INPUT_TOOLS, extractFileFromToolUse, toolNameToActivity, type ParsedEvent, type ToolResultInfo } from '../parsers/session-parser';
 import { cwdBasename, deriveAgentName, isSubagentSessionId, looksLikeSessionPrefix, projectKey } from './agent-naming';
 import {
   applyAttribution, applySkillLoad, countUsage, creditPluginResult, isRealModelId, newUsageLedger, recordCompaction, recordPluginCall,
@@ -24,11 +24,11 @@ function countExternal(event: ParsedEvent): number {
   return event.toolCalls.filter((tc) => toolNameToActivity(tc.name) === 'external').length;
 }
 
-function modifiedFiles(event: ParsedEvent): string[] {
-  return event.toolCalls
-    .filter((tc) => EDIT_TOOLS.has(tc.name))
-    .map((tc) => tc.input['file_path'])
-    .filter((path): path is string => typeof path === 'string');
+const TEMP_PATH = /^\/(?:private\/)?(?:tmp|var\/folders)\//;
+
+/** Temporary files are not the session's work, unless its project lives there. */
+function isProjectFile(path: string, cwd: string): boolean {
+  return !TEMP_PATH.test(path) || (cwd.length > 0 && path.startsWith(`${projectKey(cwd)}/`));
 }
 
 function isUsableTime(ts: number): boolean {
@@ -101,6 +101,8 @@ export interface AgentStateManagerOptions {
 interface ToolUseRef {
   /** Plugin / MCP server the tool_use belongs to, for result-size attribution. */
   plugin?: string;
+  /** File an edit tool_use writes, listed once its result says it worked. */
+  file?: string;
   /** True for Agent/Task tool_uses whose result is a subagent's report. */
   isAgent: boolean;
   /** The Agent tool_use asked for run_in_background: its result is never the final report. */
@@ -353,6 +355,7 @@ export class AgentStateManager {
     if (event.isTurnEnd === true) {
       agent.busy = false;
       agent.interrupted = event.interrupted;
+      agent.needsAnswer = event.toolCalls.some((tc) => USER_INPUT_TOOLS.has(tc.name)) || undefined;
       this.telemetryFor(agent).turnEnded = true;
       // Without a live pid, a turn that ended long ago leaves the session resting.
       if (!agent.isSubagent && (agent.status === 'active' || this.hasLivePid(agent))) this.waitForUser(agent);
@@ -526,7 +529,7 @@ export class AgentStateManager {
   private createAgent(event: ParsedEvent, meta: SessionMeta): AgentState {
     const name = meta.nameOverride !== undefined && meta.nameOverride.length > 0
       ? meta.nameOverride
-      : deriveAgentName(event.slug, event.cwd, event.sessionId);
+      : deriveAgentName(event.cwd, event.sessionId);
     const isSubagent = meta.isSubagent ?? isSubagentSessionId(event.sessionId);
     // Subagents wear their parent's color (when the parent is already known);
     // main agents wear their project's color.
@@ -543,7 +546,7 @@ export class AgentStateManager {
       sessionStart: event.timestamp,
       externalCalls: countExternal(event),
       errors: [],
-      filesModified: modifiedFiles(event),
+      filesModified: [],
       lastEvent: event.timestamp,
       lastMessage: event.lastMessage,
       currentTask: event.currentTask,
@@ -640,6 +643,8 @@ export class AgentStateManager {
       if (AGENT_TOOLS.has(tc.name)) {
         setCapped(t.toolUseIndex, tc.id, { isAgent: true, background: tc.input['run_in_background'] === true }, TOOL_USE_INDEX_CAP);
       }
+      const file = EDIT_TOOLS.has(tc.name) ? extractFileFromToolUse(tc.name, tc.input) : undefined;
+      if (file !== undefined) setCapped(t.toolUseIndex, tc.id, { file, isAgent: false }, TOOL_USE_INDEX_CAP);
       if (USER_INPUT_TOOLS.has(tc.name)) t.pendingUserInput.add(tc.id);
     }
   }
@@ -650,7 +655,7 @@ export class AgentStateManager {
     const changed = new Set<AgentState>();
     if (this.applySessionLabels(agent, event)) changed.add(agent);
     if (this.clearPermission(agent, event)) changed.add(agent);
-    if (event.isCompaction === true && recordCompaction(agent, t, event.timestamp)) changed.add(agent);
+    if (event.isCompaction === true && recordCompaction(agent, t, event.timestamp, event.compactedTo)) changed.add(agent);
     if (event.skillLoad !== undefined && applySkillLoad(agent, t, event.skillLoad, event.timestamp)) changed.add(agent);
     if ((event.toolResults?.length ?? 0) > 0) {
       resetFailures(t);
@@ -712,6 +717,11 @@ export class AgentStateManager {
       creditPluginResult(agent, ref.plugin, chars);
       return [agent];
     }
+    if (ref.file !== undefined) {
+      if (isError === true || agent.filesModified.includes(ref.file) || !isProjectFile(ref.file, agent.cwd)) return [];
+      agent.filesModified.push(ref.file);
+      return [agent];
+    }
     const children = this.applyAgentResult(toolUseId, chars, 'add');
     // A foreground result is the child's final report; a background launch only gets a receipt.
     if (launchAck === true || ref.background === true) return children;
@@ -749,15 +759,6 @@ export class AgentStateManager {
     if (isRealModelId(event.model)) agent.model = event.model;
     this.ingestToolLine(agent, event);
 
-    // Subagents keep their provider-resolved name — the event's slug is the
-    // parent session's slug (copied verbatim) and would be misleading.
-    if (!agent.isSubagent) {
-      if (event.slug !== undefined) agent.name = event.slug;
-      else if (looksLikeSessionPrefix(agent.name) && event.cwd !== undefined) agent.name = cwdBasename(event.cwd);
-    }
-
-    for (const file of modifiedFiles(event)) {
-      if (!agent.filesModified.includes(file)) agent.filesModified.push(file);
-    }
+    if (!agent.isSubagent && looksLikeSessionPrefix(agent.name) && event.cwd !== undefined) agent.name = cwdBasename(event.cwd);
   }
 }

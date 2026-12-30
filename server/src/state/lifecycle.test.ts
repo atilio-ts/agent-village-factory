@@ -7,7 +7,6 @@ const MIN = 60_000;
 function ev(overrides: Partial<ParsedEvent> = {}): ParsedEvent {
   return {
     sessionId: 'sess-1',
-    slug: 'a-slug',
     timestamp: Date.now(),
     activity: 'reading',
     toolCalls: [{ id: 'tc-1', name: 'Read', timestamp: Date.now(), input: {} }],

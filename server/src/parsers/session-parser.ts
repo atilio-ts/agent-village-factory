@@ -94,6 +94,17 @@ export function parseUsage(
   return { input, output, cacheRead, cacheWrite };
 }
 
+/**
+ * Tokens in the context after a message answered in several passes (an advisor
+ * call in the middle): `usage` adds the passes up, the context is the last one.
+ */
+export function lastPassTokens(usage: unknown): number | undefined {
+  const passes = (usage as { iterations?: unknown } | null | undefined)?.iterations;
+  if (!Array.isArray(passes) || passes.length < 2) return undefined;
+  const last = parseUsage(passes.findLast((pass) => pass?.type !== 'advisor_message'));
+  return last && last.input + last.output + last.cacheRead + last.cacheWrite;
+}
+
 export function extractFileFromToolUse(
   toolName: string,
   input: Record<string, unknown>,
@@ -102,7 +113,7 @@ export function extractFileFromToolUse(
     const cmd = input['command'];
     return typeof cmd === 'string' ? cmd : undefined;
   }
-  const filePath = input['file_path'];
+  const filePath = input['file_path'] ?? input['notebook_path'];
   return typeof filePath === 'string' ? filePath : undefined;
 }
 
@@ -136,7 +147,6 @@ export interface ToolResultInfo {
 
 export interface ParsedEvent {
   sessionId: string;
-  slug: string | undefined;
   timestamp: number;
   activity: AgentActivity;
   toolCalls: ToolCall[];
@@ -163,6 +173,8 @@ export interface ParsedEvent {
   toolResults?: ToolResultInfo[];
   /** True when this line marks a context compaction. */
   isCompaction?: boolean;
+  /** Tokens left in the context by the compaction. */
+  compactedTo?: number;
   /** Result of a background subagent delivered to the parent as a task-notification. */
   taskNotification?: { toolUseId: string; resultChars: number };
   /** Session title Claude Code writes on `ai-title` lines. */
@@ -209,6 +221,8 @@ export interface ParsedEvent {
    * lines without usage.
    */
   usage?: { input: number; output: number; cacheRead: number; cacheWrite: number };
+  /** Tokens in the context after this message, when `usage` adds up more than one pass. */
+  contextTokens?: number;
   /**
    * The assistant `message.id`. Claude splits one logical assistant message
    * across several JSONL lines (one per content block) that all repeat the same
@@ -273,7 +287,6 @@ function firstLine(text: string): string {
 function lineEvent(line: JsonlLine, extra: Partial<ParsedEvent>): ParsedEvent {
   return {
     sessionId: line.sessionId,
-    slug: line.slug,
     timestamp: new Date(line.timestamp).getTime(),
     activity: 'idle',
     toolCalls: [],
@@ -291,7 +304,7 @@ function telemetryEvent(line: JsonlLine, extra: Partial<ParsedEvent>): ParsedEve
 
 /** Session-state lines carry no timestamp and say nothing about what the session is doing. */
 function stateEvent(line: JsonlLine, extra: Partial<ParsedEvent>): ParsedEvent {
-  return lineEvent(line, { slug: undefined, cwd: undefined, timestamp: 0, ...extra });
+  return lineEvent(line, { cwd: undefined, timestamp: 0, ...extra });
 }
 
 export function parseJsonlLine(raw: string): ParsedEvent | null {
@@ -308,7 +321,7 @@ export function parseJsonlLine(raw: string): ParsedEvent | null {
       // Claude Code re-appends this line to historical transcripts on resume, so it must not look like
       // fresh activity. The real prompt arrives on a timestamped `user` line.
       const currentTask = nonEmpty(line.lastPrompt);
-      return currentTask === undefined ? null : stateEvent(line, { kind: 'task', currentTask, isResumeHint: true });
+      return currentTask === undefined ? null : stateEvent(line, { kind: 'task', currentTask: promptText(currentTask), isResumeHint: true });
     }
     case 'ai-title': {
       const title = nonEmpty(line.aiTitle);
@@ -321,6 +334,8 @@ export function parseJsonlLine(raw: string): ParsedEvent | null {
       const taskNotification = line.operation === 'enqueue' && typeof line.content === 'string' ? parseTaskNotification(line.content) : null;
       return taskNotification === null ? null : telemetryEvent(line, { taskNotification });
     }
+    case 'attachment':
+      return parseQueuedPrompt(line);
   }
 
   const event = parseMessageLine(line);
@@ -334,7 +349,8 @@ function parseMessageLine(line: JsonlLine): ParsedEvent | null {
   // Compaction markers: the system boundary line and the user line carrying the
   // post-compaction summary. Neither is activity — the summary text is not a prompt.
   if (line.type === 'system') {
-    return line.subtype === 'compact_boundary' ? telemetryEvent(line, { isCompaction: true }) : null;
+    if (line.subtype !== 'compact_boundary') return null;
+    return telemetryEvent(line, { isCompaction: true, compactedTo: asNonNegInt(line.compactMetadata?.postTokens) || undefined });
   }
   const content = line.message?.content;
   if (line.type === 'user') {
@@ -349,6 +365,23 @@ function parseMessageLine(line: JsonlLine): ParsedEvent | null {
   return null;
 }
 
+/** A prompt the user sent while the agent was working. Agents' messages are queued the same way. */
+function parseQueuedPrompt(line: JsonlLine): ParsedEvent | null {
+  const { type, prompt, origin } = line.attachment ?? {};
+  if (type !== 'queued_command' || origin?.kind !== 'human') return null;
+  return parseUserText(line, Array.isArray(prompt) ? textsOf(prompt.filter(isBlock)).join('\n') : prompt ?? '');
+}
+
+const PASTED_BLOCK = /<pasted_content\b[^>]*>[\s\S]*?<\/pasted_content[^>]*>/g;
+const PASTED_TAG = /<\/?pasted_content\b[^>]*>/g;
+const IMAGE_MARK = /\[Image(?: #\d+|: source: [^\]]*)\]/g;
+
+/** The user's own words, without paste tags or image marks; what was pasted only when there is nothing else. */
+export function promptText(raw: string): string {
+  const text = raw.replace(IMAGE_MARK, '');
+  return text.replace(PASTED_BLOCK, '').trim() || text.replace(PASTED_TAG, '').trim() || raw.trim();
+}
+
 /**
  * A prompt the user typed, unless the text is something Claude Code injected. Surfacing it lets the hero
  * react at once: the first assistant line can take 30–90 s.
@@ -357,8 +390,9 @@ function parseUserText(line: JsonlLine, text: string): ParsedEvent | null {
   if (line.isMeta === true || text.length === 0 || isSlashCommandArtefact(text)) return null;
   const taskNotification = parseTaskNotification(text);
   if (taskNotification !== null) return telemetryEvent(line, { taskNotification });
+  if (text.startsWith(TASK_NOTIFICATION_PREFIX)) return null;
   if (INTERRUPTED.test(text.trim())) return lineEvent(line, { kind: 'tool', isTurnEnd: true, interrupted: true });
-  return lineEvent(line, { kind: 'task', activity: 'thinking', currentTask: text });
+  return lineEvent(line, { kind: 'task', activity: 'thinking', currentTask: promptText(text) });
 }
 
 const isBlock = (b: MessageBlock): boolean => typeof b === 'object' && b !== null;
@@ -459,6 +493,7 @@ function parseAssistantBlocks(line: JsonlLine, message: NonNullable<JsonlLine['m
     apiError: line.isApiErrorMessage === true ? true : undefined,
     model: nonEmpty(message.model),
     usage: parseUsage(message.usage),
+    contextTokens: lastPassTokens(message.usage),
     usageMessageId: nonEmpty(message.id),
     attribution: skill !== undefined || plugin !== undefined ? { skill, plugin } : undefined,
   });

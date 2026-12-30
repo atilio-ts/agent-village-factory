@@ -94,7 +94,7 @@ export function estimateTokens(chars: number): number {
 // --- Core agent state ---
 export interface AgentState {
   id: string;          // sessionId
-  name: string;        // slug from JSONL (e.g. "bubbly-waddling-cat")
+  name: string;        // project folder of a session, label of a subagent
   heroColor: HeroColor;
   status: 'active' | 'waiting' | 'idle' | 'completed';
   currentActivity: AgentActivity;
@@ -117,6 +117,8 @@ export interface AgentState {
   turnStart?: number;
   /** The user stopped the last turn, so its end raises no alert. */
   interrupted?: boolean;
+  /** The last turn ended on a question or a plan the user has to answer. */
+  needsAnswer?: boolean;
   cwd: string;            // project working directory
   title?: string;         // session title from the transcript's ai-title line
   agentSetting?: string;  // agent the session runs as (`claude --agent <name>`)
@@ -179,7 +181,6 @@ export interface JsonlLine {
   timestamp: string;
   sessionId: string;
   cwd?: string;
-  slug?: string;
   gitBranch?: string;
   /** Only on `type: 'queue-operation'` lines: enqueue, dequeue or remove. */
   operation?: string;
@@ -209,6 +210,10 @@ export interface JsonlLine {
   attributionPlugin?: string;
   /** True on the user line that carries the post-compaction summary. */
   isCompactSummary?: boolean;
+  /** Only on `subtype: 'compact_boundary'` lines. */
+  compactMetadata?: { postTokens?: unknown };
+  /** Only on `type: 'attachment'` lines; `queued_command` carries a prompt sent mid-turn. */
+  attachment?: { type?: string; prompt?: string | Array<{ type: string; text?: string }>; origin?: { kind?: string } };
   /** True on the synthetic assistant line Claude Code writes for an API failure (login, usage limit, overload). */
   isApiErrorMessage?: boolean;
   /** True on synthetic user lines injected by Claude Code (skill bodies, reminders). */

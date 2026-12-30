@@ -6,7 +6,7 @@ const SESSION = { isSubagent: false };
 
 function event(over: Partial<ParsedEvent>): ParsedEvent {
   return {
-    sessionId: 's1', slug: undefined, timestamp: 100, activity: 'thinking', toolCalls: [],
+    sessionId: 's1', timestamp: 100, activity: 'thinking', toolCalls: [],
     file: undefined, command: undefined, cwd: undefined, ...over,
   };
 }

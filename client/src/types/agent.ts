@@ -115,6 +115,8 @@ export interface AgentState {
   turnStart?: number;
   /** The user stopped the last turn, so its end raises no alert. */
   interrupted?: boolean;
+  /** The last turn ended on a question or a plan the user has to answer. */
+  needsAnswer?: boolean;
   cwd: string;
   /** Session title from the transcript's ai-title line. */
   title?: string;

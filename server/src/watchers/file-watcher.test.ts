@@ -1,5 +1,5 @@
 import { describe, test, expect, beforeEach, afterEach } from 'bun:test';
-import { mkdtemp, rm, mkdir, writeFile, appendFile } from 'node:fs/promises';
+import { mkdtemp, rm, mkdir, writeFile, appendFile, utimes } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { FileWatcher } from './file-watcher';
@@ -99,5 +99,54 @@ describe('FileWatcher incremental reads', () => {
     await watcher.scan();
     await watcher.scan();
     expect(delivered).toEqual(['{"t":"uno"}', '{"t":"camión"}']);
+  });
+});
+
+describe('FileWatcher resumed sessions', () => {
+  const read = async (prepare: (watcher: FileWatcher, file: string) => Promise<void>) => {
+    const starts: string[] = [];
+    const watcher = new FileWatcher({ claudeDirs: [claudeDir], onNewSession: (_id, _path, _dir, lines) => { starts.push(lines); }, onSessionUpdate: () => {} });
+    const file = join(projectDir, 's1.jsonl');
+    await writeFile(file, 'old\n');
+    await prepare(watcher, file);
+    starts.length = 0;
+    await watcher.scan();
+    expect(starts).toEqual([]);
+    await appendFile(file, 'new\n');
+    await watcher.scan();
+    await watcher.scan();
+    return starts;
+  };
+
+  test('one too old to load comes back with its whole history when it grows', async () => {
+    expect(await read(async (watcher, file) => {
+      await utimes(file, new Date(0), new Date(0));
+      await watcher.scan();
+    })).toEqual(['old\nnew\n']);
+  });
+
+  test('one removed while its new lines are being read comes back whole, not as an update', async () => {
+    const delivered: string[] = [];
+    const watcher = new FileWatcher({
+      claudeDirs: [claudeDir],
+      onNewSession: (_id, _path, _dir, lines) => { delivered.push(`new:${lines}`); },
+      onSessionUpdate: (_id, _path, _dir, lines) => { delivered.push(`update:${lines}`); },
+    });
+    const file = join(projectDir, 's1.jsonl');
+    await writeFile(file, 'old\n');
+    await watcher.scan();
+    await appendFile(file, 'more\n');
+    const reading = watcher.scan();
+    watcher.forget('s1');
+    await reading;
+    await watcher.scan();
+    expect(delivered).toEqual(['new:old\n', 'new:old\nmore\n']);
+  });
+
+  test('one removed from the village stays away until it grows, then comes back whole', async () => {
+    expect(await read(async (watcher) => {
+      await watcher.scan();
+      watcher.forget('s1');
+    })).toEqual(['old\nnew\n']);
   });
 });

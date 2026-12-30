@@ -14,8 +14,7 @@ export function isSubagentSessionId(sessionId: string): boolean {
 
 /**
  * Subagent filenames look like `agent-<descriptor?>-<16+ hex>`. We use the
- * descriptor when present, otherwise a short hex prefix — the parent session's
- * slug must NOT be used (it's propagated verbatim into subagent JSONL lines).
+ * descriptor when present, otherwise a short hex prefix.
  */
 function deriveSubagentName(sessionId: string): string {
   const rest = sessionId.slice('agent-'.length);
@@ -24,9 +23,8 @@ function deriveSubagentName(sessionId: string): string {
   return rest.slice(0, 12);
 }
 
-export function deriveAgentName(slug: string | undefined, cwd: string | undefined, sessionId: string): string {
+export function deriveAgentName(cwd: string | undefined, sessionId: string): string {
   if (isSubagentSessionId(sessionId)) return deriveSubagentName(sessionId);
-  if (slug !== undefined) return slug;
   if (cwd !== undefined && cwd.length > 0) return cwdBasename(cwd);
   return sessionId.slice(0, 8);
 }

@@ -59,6 +59,11 @@ export class ClaudeProvider implements SessionProvider {
     this.watcher = null;
   }
 
+  /** Call it when a session is removed, so a later resume brings back its whole history. */
+  forget(sessionId: string): void {
+    this.watcher?.forget(sessionId);
+  }
+
   getConfigDirs(): readonly string[] {
     return this.watcher?.getConfigDirs() ?? this.opts.claudeDirs ?? [];
   }
