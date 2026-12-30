@@ -11,7 +11,7 @@ bun install
 bun start
 ```
 
-Open <http://localhost:4445>. The [README](README.md) covers configuration, and [docs/guides/themes.md](docs/guides/themes.md) the art and theme layout.
+Open <http://localhost:4445>. [Configuration](docs/guides/configuration.md) covers ports and options, [Architecture](docs/guides/architecture.md) how the code is laid out, and [Village theme](docs/guides/themes.md) the art.
 
 ## Before opening a PR
 
@@ -20,7 +20,7 @@ Open <http://localhost:4445>. The [README](README.md) covers configuration, and 
 - Conventional commit messages: `feature:`, `fix:`, `refactor:`, `perf:`, `test:`, `build:`, `chore:`, `docs:`.
 - Run `bun run check:assets`, `cd server && bun test && bun run typecheck` and `cd client && bun test && bun run build`.
 - If you change the art, regenerate it with `tools/art/build_theme.py` instead of editing the PNGs by hand.
-- If you change the UI or the village, add a screenshot to the PR.
+- If you change the UI or the village, add a screenshot to the PR. If one in `docs/media/` is now outdated, replace it, using made-up projects.
 
 ## Licensing
 

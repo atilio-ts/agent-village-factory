@@ -74,7 +74,7 @@ app.get('/api/health', (c) => c.json({ status: 'ok', agents: stateManager.getAll
 
 app.get('/api/agents', (c) => c.json(stateManager.getAll()));
 
-// Claude Code's Notification hook (installed by hand, see README); only permission prompts matter here.
+// Claude Code's Notification hook (installed by hand, see docs/guides/configuration.md); only permission prompts matter here.
 app.post('/api/hooks/notification', async (c) => {
   // The hook runs on this machine; another device could only fake a prompt.
   if (!isAllowedPeer(c.env.peer, { lan: [] })) return c.json({ error: 'only from this machine' }, 403);
