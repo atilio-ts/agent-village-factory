@@ -16,13 +16,17 @@ Version 1.0 only watches. The plan is to grow it into a software factory where t
 
   | Trade | Subagent types | Works at |
   |---|---|---|
-  | Carpenter | `implementer`, `feature-implementer`, `primitive-porter`, `contract-syncer`, `cavecrew-builder` | Workshop |
+  | Carpenter | `implementer`, `cavecrew-builder` | Workshop |
   | Blacksmith | `build-fixer` | Forge |
   | Alchemist | `tester`, `rpo-test-executor` | Laboratory |
   | Mage | `reviewer`, `parity-reviewer`, `phase-validator`, `delivery-checker`, `code-reviewer`, `cavecrew-reviewer` | Mage tower |
-  | Sage | `legacy-analyst`, `system-expert` | Mage tower |
-  | Knight | `security-reviewer`, `incident-analyst` | Barracks |
-  | Writer | `scribe`, `email-writer`, `docs-keeper`, `timekeeper` | Library |
+  | Sage | `system-expert` | Mage tower |
+  | Knight | `security-reviewer` | Barracks |
+  | Writer | `scribe`, `email-writer`, `timekeeper` | Library |
+  | Baker | `feature-implementer`, `primitive-porter` | Bakery |
+  | Merchant | `contract-syncer` | Market stall |
+  | Gravedigger | `legacy-analyst`, `incident-analyst` | Cemetery |
+  | Farmer | `docs-keeper` | Farm |
   | Peasant | any other type | Castle |
 
   Plugin agents are looked up without their prefix: `coderabbit:code-reviewer` is a `code-reviewer`.
@@ -48,12 +52,12 @@ MCP servers that run on your machine stand in for a built-in tool, so they go wh
 
 A session stays in the village as long as its Claude Code process is alive (if its process can be detected; otherwise it finishes after 30 minutes without activity): waiting for you it stays in the plaza however long it takes, and after 5 minutes without activity (20 if it stopped mid-turn) it rests in the tavern and comes back out when it works again. It only finishes when the process exits; then it walks to the tavern and is hidden 5 minutes later. A subagent finishes when its parent gets its result; without one it rests after 2 minutes and finishes after 5 minutes without activity, or after 15 if it went quiet mid-tool.
 
-While it works, a character does its trade: the alchemist stirs a cauldron, the mage raises a staff, the sage reads a crystal ball, the knight strikes a training scarecrow, the writer writes at a desk, the blacksmith hammers on an anvil and the carpenter saws a plank; a session launching a subagent reads the notice board, and every external call sends a dove with a letter from the post office. A thin bar shows how full its context window is, a soft aura means a skill is active, and a red "!" marks a recent error. No text is drawn over the heads.
+While it works, a character does its trade: the alchemist stirs a cauldron, the mage raises a staff, the sage reads a crystal ball, the knight strikes a training scarecrow, the writer writes at a desk, the blacksmith hammers on an anvil and the carpenter saws a plank. In the newer trades each does something of their own: he kneads dough and she sprinkles flour at the bakery, he offers an apple and she rings a bell at the stall, he digs and she sweeps leaves in the cemetery, he hoes and she sows at the farm; a session launching a subagent reads the notice board, and every external call sends a dove with a letter from the post office. A thin bar shows how full its context window is, a soft aura means a skill is active, and a red "!" marks a recent error. No text is drawn over the heads.
 
 **Interface**
 
 - Hover a character for a tooltip with its name, role, task, tool, skill and context; click it to keep the tooltip and open the detail panel (status, model, current file or command, tokens, context, delegation, parent, project, last message, files modified and errors).
-- The top bar shows the connection, live sessions and how many are waiting. Its castle button brings the camera back to the opening view.
+- The top bar shows the connection, live sessions and how many are waiting. Its castle button brings the camera back to the opening view. Its window button moves the village to a small resizable window that stays on top of every other app (desktop Chrome or Edge 116+, Firefox 151+, on `localhost` or HTTPS); close it, or press the button again, to bring the village back.
 - The party list, folded into a small button at the top left, lists the sessions with their subagents. Two sessions of one project are told apart by the session title, else the git branch, else `#` and part of the session id.
 - The `>_` button opens a one-line-per-event console of tool calls, waits, permission prompts, errors and finished agents. With a character selected it only shows that one.
 - Settings: desktop notifications, in-app toasts, alerts when a session needs you (input or permission) or fails, sound and volume, and the context bars.

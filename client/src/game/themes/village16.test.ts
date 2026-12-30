@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import type * as Phaser from 'phaser';
 import { HERO_COLORS } from '../../types/agent';
 import {
-  ACTION_CELLS, ACTION_STEPS, COLOR_BLOCKS, PROFESSIONS, SHEET_COLS, STRIP_FRAMES, WALK_CELL, charFrame, critterFrame, landsOnPixels, rowsPerColor, snapToPixels, type Cell,
+  ACTION_CELLS, ACTION_STEPS, COLOR_BLOCKS, PROFESSIONS, SHEET_COLS, STRIP_FRAMES, WALK_CELL, charFrame, critterFrame, landsOnPixels, personScale, rowsPerColor, snapToPixels, type Cell,
 } from './village16';
 import { avatarCrop } from '../../components/HeroAvatar';
 import { actionFor } from '../data/roles';
@@ -76,8 +76,12 @@ describe('art script tables', () => {
 
 describe('landsOnPixels', () => {
   test('only where a stored pixel fills whole screen pixels', () => {
-    expect([1.416, 2.832].map(landsOnPixels)).toEqual([true, true]);
-    expect([0.4, 1.127, 1.5, 2].map(landsOnPixels)).toEqual([false, false, false, false]);
+    expect([1.416, 2.832].map((zoom) => landsOnPixels(zoom))).toEqual([true, true]);
+    expect([0.4, 1.127, 1.5, 2].map((zoom) => landsOnPixels(zoom))).toEqual([false, false, false, false]);
+  });
+
+  test('the trades drawn with larger pixels need twice the zoom', () => {
+    expect([1.416, 2.832].map((zoom) => landsOnPixels(zoom, personScale('baker')))).toEqual([false, true]);
   });
 
   test('a snapped sprite rounds its corners only at those zooms', () => {
@@ -110,6 +114,11 @@ describe('avatarCrop', () => {
   test('a worker shows the face of its trim block', () => {
     expect(avatarCrop(agent({ id: 'agent-1', isSubagent: true, depth: 1, subagentType: 'reviewer' })))
       .toMatchObject({ sheetH: COLOR_BLOCKS * 240, y: 2 * 240 + 13 });
+  });
+
+  test('a trade drawn with larger pixels shows as much of the face', () => {
+    expect(avatarCrop(agent({ id: 'agent-1', isSubagent: true, depth: 1, subagentType: 'contract-syncer' })))
+      .toMatchObject({ cell: 27, sheetW: 336, sheetH: COLOR_BLOCKS * 156, x: 7, y: 2 * 156 + 7 });
   });
 
   test('a critter shows its front view', () => {

@@ -9,21 +9,27 @@ export const NATIVE_ZOOM = 1.416;
 export const SPRITE_SCALE = 1 / NATIVE_ZOOM;
 
 /** At a whole scale the drawing lands on whole screen pixels, or the filter would blur it; at any other scale rounding bends it. */
-export function landsOnPixels(zoom: number): boolean {
-  const scale = zoom * SPRITE_SCALE;
+export function landsOnPixels(zoom: number, spriteScale = SPRITE_SCALE): boolean {
+  const scale = zoom * spriteScale;
   return Math.round(scale) > 0 && Math.abs(scale - Math.round(scale)) < 0.002;
 }
-export function snapToPixels<T extends Phaser.GameObjects.GameObject>(object: T): T {
-  object.willRoundVertices = (camera) => landsOnPixels(camera.zoom);
+export function snapToPixels<T extends Phaser.GameObjects.GameObject>(object: T, spriteScale = SPRITE_SCALE): T {
+  object.willRoundVertices = (camera) => landsOnPixels(camera.zoom, spriteScale);
   return object;
 }
 export const SHEET_COLS = 8;
 
 interface FrameSize { width: number; height: number }
 export const CRITTER_FRAME: FrameSize = { width: 56, height: 48 };
+/** These trades were drawn with larger pixels, so they take more room per stored pixel to stand as tall as the rest. */
+const LARGE_PIXELS: readonly Profession[] = ['baker', 'merchant', 'gravedigger', 'farmer'];
+export const pixelSize = (role: Profession): number => (LARGE_PIXELS.includes(role) ? 1.5 : 1);
+export const personScale = (role: Profession): number => pixelSize(role) * SPRITE_SCALE;
 /** Knights need room for the thrust and the raised sword. */
-export const personFrame = (role: Profession): FrameSize =>
-  role === 'knight' ? { width: 80, height: 88 } : { width: 64, height: 80 };
+export const personFrame = (role: Profession): FrameSize => {
+  if (role === 'knight') return { width: 80, height: 88 };
+  return LARGE_PIXELS.includes(role) ? { width: 42, height: 52 } : { width: 64, height: 80 };
+};
 /** Top of the head, hat included, in sheet pixels above the feet. */
 export const PERSON_HEIGHT: Record<Profession, Record<Body, number>> = {
   carpenter: { man: 63, woman: 66 },
@@ -34,11 +40,16 @@ export const PERSON_HEIGHT: Record<Profession, Record<Body, number>> = {
   knight: { man: 73, woman: 73 },
   writer: { man: 69, woman: 68 },
   peasant: { man: 65, woman: 65 },
+  baker: { man: 45, woman: 44 },
+  merchant: { man: 44, woman: 44 },
+  gravedigger: { man: 43, woman: 44 },
+  farmer: { man: 44, woman: 44 },
 };
 export const CRITTER_HEIGHT = 46;
 
 export const PROFESSIONS: readonly Profession[] = [
   'carpenter', 'blacksmith', 'alchemist', 'mage', 'sage', 'knight', 'writer', 'peasant',
+  'baker', 'merchant', 'gravedigger', 'farmer',
 ];
 /** Order of critters.png: one row per direction, in the order of DIRECTIONS, for each critter. */
 export const CRITTERS: readonly Critter[] = ['chicken', 'bird', 'dog', 'owl', 'cat'];
@@ -54,7 +65,7 @@ export const WALK_CELL: Record<Direction, Cell> = { down: [0, 0], right: [0, 4],
 /** The knight strikes the scarecrow from either side. */
 export type ActionAnim = Exclude<HeroAction, 'slash'> | 'slash-right' | 'slash-left';
 export const ACTION_FPS: Record<ActionAnim, number> = {
-  hammer: 6, saw: 6, stir: 6, cast: 4, gaze: 4, write: 4, pin: 3, 'slash-right': 6, 'slash-left': 6,
+  hammer: 6, saw: 6, stir: 6, cast: 4, gaze: 4, write: 4, bake: 4, sell: 4, dig: 4, farm: 4, pin: 3, 'slash-right': 6, 'slash-left': 6,
 };
 /** Strips that do not play straight through: the spoon goes back and forth, then it is lifted and held for a moment. */
 export const ACTION_STEPS: Partial<Record<ActionAnim, readonly number[]>> = { stir: [0, 1, 2, 1, 0, 1, 2, 3, 3, 3, 1] };
@@ -68,6 +79,10 @@ export const ACTION_CELLS: Record<Profession, Partial<Record<ActionAnim, Cell>>>
   knight: { 'slash-right': [2, 0], pin: [2, 4], 'slash-left': [3, 0] },
   writer: { write: [2, 0], pin: [2, 4] },
   peasant: { saw: [2, 0], pin: [2, 4], hammer: [3, 0], stir: [3, 4], write: [4, 0], cast: [4, 4] },
+  baker: { bake: [2, 0], pin: [2, 4] },
+  merchant: { sell: [2, 0], pin: [2, 4] },
+  gravedigger: { dig: [2, 0], pin: [2, 4] },
+  farmer: { farm: [2, 0], pin: [2, 4] },
 };
 
 type Person = Pick<PersonLook, 'role' | 'body'>;

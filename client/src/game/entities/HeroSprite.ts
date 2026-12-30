@@ -7,7 +7,7 @@ import { findRoadPath, type Point } from '../data/road-network';
 import { actionFor, facesAway, isWorker, lookKey, type HeroLook } from '../data/roles';
 import {
   ACTION_CELLS, ACTION_FPS, ACTION_STEPS, AURA, CRITTER_FRAME, CRITTER_HEIGHT, CRITTER_SHEET, DIRECTIONS, PERSON_HEIGHT, SPRITE_SCALE, STAND_FRAME, STRIP_FRAMES, WALK_CELL,
-  charFrame, charTextureKey, critterFrame, personFrame, snapToPixels, type ActionAnim, type Cell, type Direction,
+  charFrame, charTextureKey, critterFrame, personFrame, personScale, pixelSize, snapToPixels, type ActionAnim, type Cell, type Direction,
 } from '../themes/village16';
 import type { Scarecrow } from './Scarecrow';
 
@@ -107,17 +107,21 @@ export class HeroSprite {
       ? scene.add.sprite(x, y, CRITTER_SHEET.key, critterFrame(look.critter))
       : scene.add.sprite(x, y, charTextureKey(look), charFrame(look, WALK_CELL.down, STAND_FRAME));
     // Feet on (x, y), so slots, doors and depth sorting all use the ground point.
-    this.sprite.setOrigin(0.5, 1).setScale(SPRITE_SCALE);
-    snapToPixels(this.sprite).setData('isHero', true);
+    this.sprite.setOrigin(0.5, 1).setScale(this.scale);
+    snapToPixels(this.sprite, this.scale).setData('isHero', true);
     this.updateDepth();
   }
 
   get x(): number { return this._x; }
   get y(): number { return this._y; }
 
+  private get scale(): number {
+    return this.look.kind === 'critter' ? SPRITE_SCALE : personScale(this.look.role);
+  }
+
   private get headY(): number {
     const height = this.look.kind === 'critter' ? CRITTER_HEIGHT : PERSON_HEIGHT[this.look.role][this.look.body];
-    return this._y - height * SPRITE_SCALE;
+    return this._y - height * this.scale;
   }
 
   /** The scene sleeps the loop when no hero is busy; a still thinking session does not count. */
@@ -131,8 +135,9 @@ export class HeroSprite {
   setInteractiveForSelection(onClick: () => void, onHover: (over: boolean) => void): void {
     if (!this.sprite.input || !this.sprite.input.enabled) {
       const { width, height } = this.look.kind === 'critter' ? CRITTER_FRAME : personFrame(this.look.role);
-      const w = Math.min(HIT.width, width);
-      const h = Math.min(HIT.height, height);
+      const pixel = this.look.kind === 'critter' ? 1 : pixelSize(this.look.role);
+      const w = Math.min(HIT.width / pixel, width);
+      const h = Math.min(HIT.height / pixel, height);
       this.sprite.setInteractive({
         hitArea: { x: (width - w) / 2, y: height - h, width: w, height: h },
         hitAreaCallback: (r: Box, x: number, y: number) => x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height,

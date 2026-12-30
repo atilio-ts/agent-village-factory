@@ -30,13 +30,17 @@ describe('lookForAgent', () => {
 
   test('every agent type takes the profession of its table row', () => {
     const rows: Record<string, string[]> = {
-      carpenter: ['implementer', 'feature-implementer', 'primitive-porter', 'contract-syncer', 'cavecrew-builder'],
+      carpenter: ['implementer', 'cavecrew-builder'],
       blacksmith: ['build-fixer'],
       alchemist: ['tester', 'rpo-test-executor'],
       mage: ['reviewer', 'parity-reviewer', 'phase-validator', 'delivery-checker', 'code-reviewer', 'cavecrew-reviewer'],
-      sage: ['legacy-analyst', 'system-expert'],
-      knight: ['security-reviewer', 'incident-analyst'],
-      writer: ['scribe', 'email-writer', 'docs-keeper', 'timekeeper'],
+      sage: ['system-expert'],
+      knight: ['security-reviewer'],
+      writer: ['scribe', 'email-writer', 'timekeeper'],
+      baker: ['feature-implementer', 'primitive-porter'],
+      merchant: ['contract-syncer'],
+      gravedigger: ['legacy-analyst', 'incident-analyst'],
+      farmer: ['docs-keeper'],
     };
     for (const [role, types] of Object.entries(rows)) {
       for (const type of types) expect(lookForAgent(sub(type)), type).toMatchObject({ kind: 'person', role });
@@ -137,6 +141,7 @@ describe('destinationFor', () => {
     expect(PROFESSION_BUILDING).toEqual({
       carpenter: 'workshop', blacksmith: 'forge', alchemist: 'lab', mage: 'tower', sage: 'tower',
       knight: 'barracks', writer: 'library', peasant: 'castle',
+      baker: 'bakery', merchant: 'stall', gravedigger: 'cemetery', farmer: 'farm',
     });
   });
 });
@@ -164,7 +169,11 @@ describe('actionFor', () => {
   test('each trade works with its own animation', () => {
     expect(actionFor(lookForAgent(sub('tester')), 'thinking')).toBe('stir');
     expect(actionFor(lookForAgent(sub('reviewer')), 'thinking')).toBe('cast');
-    expect(actionFor(lookForAgent(sub('legacy-analyst')), 'thinking')).toBe('gaze');
+    expect(actionFor(lookForAgent(sub('system-expert')), 'thinking')).toBe('gaze');
+    expect(actionFor(lookForAgent(sub('feature-implementer')), 'thinking')).toBe('bake');
+    expect(actionFor(lookForAgent(sub('contract-syncer')), 'thinking')).toBe('sell');
+    expect(actionFor(lookForAgent(sub('legacy-analyst')), 'thinking')).toBe('dig');
+    expect(actionFor(lookForAgent(sub('docs-keeper')), 'thinking')).toBe('farm');
     expect(actionFor(lookForAgent(sub('security-reviewer')), 'thinking')).toBe('slash');
     expect(actionFor(lookForAgent(sub('scribe')), 'thinking')).toBe('write');
     expect(actionFor(lookForAgent(sub('implementer')), 'thinking')).toBe('saw');

@@ -10,7 +10,8 @@ from village_map import drop_specks
 
 SRC = os.path.dirname(os.path.abspath(__file__)) + '/source/characters/'
 FRAME = (64, 80)
-WIDE_FRAME = {'knight': (80, 88)}  # room for the thrust and the raised sword
+OWN_FRAME = {'knight': (80, 88),  # room for the thrust and the raised sword
+             **dict.fromkeys(('baker', 'merchant', 'gravedigger', 'farmer'), (42, 52))}  # drawn 1.5 times as large, see trades.py
 # Side of a drawn pixel on each sheet, in sheet pixels.
 PITCH = {'carpenter': 3.55, 'blacksmith': 3.45, 'alchemist': 3.62, 'mage': 3.15, 'sage': 3.45, 'knight': 3.25, 'writer': 3.5,
          'peasant': 3.6, 'peasant-work': 3.45, 'stir': 6, 'king': 6.95, 'scarecrow': 10.5, 'objects': 4.5, 'markers': 17.56,
@@ -19,7 +20,7 @@ PITCH.update({name + '-woman': PITCH[name] for name in ('carpenter', 'blacksmith
 PITCH['peasant-woman'] = 3.46  # two thirds of the 5.19 her sheet is drawn at
 ROLES = ['carpenter', 'blacksmith', 'alchemist', 'mage', 'sage', 'knight', 'writer', 'peasant']
 ACTION = {'carpenter': 'saw', 'blacksmith': 'hammer', 'mage': 'cast', 'sage': 'gaze', 'knight': 'slash-right',
-          'writer': 'write'}
+          'writer': 'write', 'baker': 'bake', 'merchant': 'sell', 'gravedigger': 'dig', 'farmer': 'farm'}
 STIRRERS = ('alchemist', 'peasant')  # rows of the cauldron sheet
 MAGENTA = (255, 0, 255)
 PALETTE = 96
@@ -393,7 +394,7 @@ def strip(name, boxes, ref_box, pixel, size=FRAME, face=False, band=(30, 42)):
 
 
 def frame(role):
-    return WIDE_FRAME.get(role, FRAME)
+    return OWN_FRAME.get(role, FRAME)
 
 
 def flip(frames):
@@ -915,6 +916,10 @@ ACTION_CELLS = {
     'knight': {'slash-right': (2, 0), 'pin': (2, 4), 'slash-left': (3, 0)},
     'writer': {'write': (2, 0), 'pin': (2, 4)},
     'peasant': {'saw': (2, 0), 'pin': (2, 4), 'hammer': (3, 0), 'stir': (3, 4), 'write': (4, 0), 'cast': (4, 4)},
+    'baker': {'bake': (2, 0), 'pin': (2, 4)},
+    'merchant': {'sell': (2, 0), 'pin': (2, 4)},
+    'gravedigger': {'dig': (2, 0), 'pin': (2, 4)},
+    'farmer': {'farm': (2, 0), 'pin': (2, 4)},
 }
 
 

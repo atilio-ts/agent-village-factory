@@ -1,9 +1,11 @@
 import { isSubagentAgent, type AgentActivity, type AgentState, type HeroColor } from '../../types/agent';
 import { getBuildingForActivity, type BuildingId } from './building-layout';
 
-export type Profession = 'carpenter' | 'blacksmith' | 'alchemist' | 'mage' | 'sage' | 'knight' | 'writer' | 'peasant';
+export type Profession =
+  | 'carpenter' | 'blacksmith' | 'alchemist' | 'mage' | 'sage' | 'knight' | 'writer' | 'peasant'
+  | 'baker' | 'merchant' | 'gravedigger' | 'farmer';
 export type Critter = 'chicken' | 'bird' | 'dog' | 'owl' | 'cat';
-export type HeroAction = 'hammer' | 'saw' | 'stir' | 'cast' | 'gaze' | 'slash' | 'write' | 'pin';
+export type HeroAction = 'hammer' | 'saw' | 'stir' | 'cast' | 'gaze' | 'slash' | 'write' | 'bake' | 'sell' | 'dig' | 'farm' | 'pin';
 
 /** Sessions wear the whole outfit in the project color; workers only a trim. */
 export type Outfit = 'full' | 'trim';
@@ -13,10 +15,10 @@ export type HeroLook = PersonLook | { kind: 'critter'; critter: Critter };
 
 const PROFESSION_BY_TYPE: Record<string, Profession> = {
   'implementer': 'carpenter',
-  'feature-implementer': 'carpenter',
-  'primitive-porter': 'carpenter',
-  'contract-syncer': 'carpenter',
   'cavecrew-builder': 'carpenter',
+  'feature-implementer': 'baker',
+  'primitive-porter': 'baker',
+  'contract-syncer': 'merchant',
   'build-fixer': 'blacksmith',
   'tester': 'alchemist',
   'rpo-test-executor': 'alchemist',
@@ -26,14 +28,14 @@ const PROFESSION_BY_TYPE: Record<string, Profession> = {
   'delivery-checker': 'mage',
   'code-reviewer': 'mage',
   'cavecrew-reviewer': 'mage',
-  'legacy-analyst': 'sage',
   'system-expert': 'sage',
+  'legacy-analyst': 'gravedigger',
+  'incident-analyst': 'gravedigger',
   'security-reviewer': 'knight',
-  'incident-analyst': 'knight',
   'scribe': 'writer',
   'email-writer': 'writer',
-  'docs-keeper': 'writer',
   'timekeeper': 'writer',
+  'docs-keeper': 'farmer',
 };
 
 /** Built-in agents with no role of their own: they show up as critters. */
@@ -58,6 +60,10 @@ export const PROFESSION_BUILDING: Record<Profession, BuildingId> = {
   knight: 'barracks',
   writer: 'library',
   peasant: 'castle',
+  baker: 'bakery',
+  merchant: 'stall',
+  gravedigger: 'cemetery',
+  farmer: 'farm',
 };
 
 const PROFESSION_ACTION: Record<Profession, HeroAction | null> = {
@@ -69,6 +75,10 @@ const PROFESSION_ACTION: Record<Profession, HeroAction | null> = {
   knight: 'slash',
   writer: 'write',
   peasant: null,
+  baker: 'bake',
+  merchant: 'sell',
+  gravedigger: 'dig',
+  farmer: 'farm',
 };
 
 const hasOwn = (table: object, key: string): boolean => Object.prototype.hasOwnProperty.call(table, key);

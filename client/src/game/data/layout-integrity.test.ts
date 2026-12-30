@@ -22,9 +22,9 @@ const USED = new Set<string>([
   'tavern',
   'plaza',
 ]);
-/** The outer castle spot is 72px along the street and 16px off the lane. */
-const MAX_SLOT_TO_WAYPOINT = 90;
-/** The smiths set the minimum: any lower and their anvils leave the street. */
+/** The farmers set the maximum: they work beside the garden and go in by the barn. */
+const MAX_SLOT_TO_WAYPOINT = 125;
+/** Anyone closer to a road would be walked over. */
 const MIN_SLOT_TO_ROAD = 10;
 
 function ownWaypoint(buildingId: string) {
@@ -71,12 +71,6 @@ describe('village layout', () => {
       const w = ownWaypoint(id);
       expect({ x: w.x, y: w.y }, id).toEqual(door);
     }
-  });
-
-  test('the market stall is filler on the road graph, with no spots of its own', () => {
-    const ids = layout.waypoints.map((w) => (w as { id?: string }).id);
-    expect(ids).toContain('stall');
-    expect(Object.keys(layout.buildings)).not.toContain('stall');
   });
 
   test('every slot is close to the waypoint of its building', () => {

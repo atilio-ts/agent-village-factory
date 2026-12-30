@@ -17,8 +17,9 @@ MARGIN = 200
 W, H = 1360, 688
 CX, NY, SY = 680, 290, 642  # axis of the castle, the plaza and the gate; middle of the north and the south street
 WX, EX = 302, 1070  # middle of the west and the east road
-NORTH_LANE, SOUTH_LANE, PLAZA_LANE = 282, 632, 584  # where villagers walk, behind those standing at the buildings
-BAKERY_Y, MARKET_Y = 467, 438  # middle of the lanes on both sides of the plaza
+NORTH_LANE, SOUTH_LANE = 296, 654  # where villagers walk: the far side of the street from the buildings
+BAKERY_LANE, MARKET_LANE, GRAVE_LANE = 476, 451, 554  # the same past the bakery and the farm, the stall and the graves
+PLAZA_LANE = 584  # behind those standing in the plaza
 NB, SB = NY - 18, SY - 18  # ground line of the north and the south row
 
 F = 310 / 144 / DENSITY  # source pixels per stored pixel on the sheets of houses and props
@@ -268,8 +269,8 @@ GATE_X = 1221  # the cemetery gate
 TRAINING_LANE = 414  # in front of the scarecrows
 DIRT = [(4, NY - 18, W - 16, NY + 18), (20, SY - 18, W - 20, SY + 18), (CX - 18, NY, CX + 18, H + MARGIN),
         (EX - 18, NY, EX + 18, SY), (WX - 18, NY, WX + 18, SY),
-        (24, BAKERY_Y - 12, 560, BAKERY_Y + 12), (820, MARKET_Y - 13, EX, MARKET_Y + 13),
-        (412, 220, 440, NY), (GATE_X - 16, 600, GATE_X + 16, SY),
+        (24, BAKERY_LANE - 24, 560, BAKERY_LANE + 8), (820, MARKET_LANE - 27, EX, MARKET_LANE + 5),
+        (412, 220, 440, NY), (GATE_X - 16, 585, GATE_X + 16, SY),
         (EX, TRAINING_LANE - 12, 1127, TRAINING_LANE + 12)]
 PLAZA = (CX - 165, NY + 32, CX + 165, SY - 30)
 TRAINING = (1115, 332, 1327, 430)
@@ -498,16 +499,20 @@ def row(x, y, step, n=3):
 KING = (CX, 272)  # at the foot of the castle stairs, clear of the street
 SPAWN_Y = 712  # on the entrance road, below the arch
 ANVIL = (16, -13, 34)  # half width, top from the feet and depth of the anvil centred in front of a smith
-STREET_ROW = 300
-# door on the street and the spots in front of it; the smiths stand further back to leave room for their anvils
-DOORS = {'forge': (240, NORTH_LANE), 'castle': (CX, NORTH_LANE), 'workshop': (76, NORTH_LANE), 'board': (356, NORTH_LANE),
-         'post': (968, NORTH_LANE), 'barracks': (1160, NORTH_LANE), 'lab': (415, SOUTH_LANE), 'tower': (236, SOUTH_LANE),
-         'library': (956, SOUTH_LANE), 'plaza': (CX, PLAZA_LANE)}
-SPOTS = {'forge': row(240, NY + 2, 48), 'castle': [(CX - 40, 298), (CX + 40, 298), (CX - 72, 298)],
-         'workshop': row(76, STREET_ROW, 48), 'board': row(360, STREET_ROW, 36), 'post': row(968, STREET_ROW, 40),
-         'barracks': row(1160, STREET_ROW - 4, 40), 'lab': row(415, SY + 10, 48), 'tower': row(236, SY + 10, 40),
-         'library': row(956, SY + 10, 48), 'plaza': row(CX, 596, 30, 6)}
-TAVERN = (100, SOUTH_LANE)
+NORTH_ROW, SOUTH_ROW, NORTH_DOOR, SOUTH_DOOR = 280, 636, 276, 628  # feet of those at work and of those going in
+
+
+# where those who find no free spot go in, at the wall of their building; the smiths stand closer to leave room for their anvils
+DOORS = {'forge': (264, NORTH_DOOR), 'castle': (CX, 284), 'workshop': (100, NORTH_DOOR), 'board': (378, NORTH_DOOR),
+         'post': (988, NORTH_DOOR), 'barracks': (1180, NORTH_DOOR), 'lab': (439, SOUTH_DOOR), 'tower': (256, SOUTH_DOOR),
+         'library': (980, SOUTH_DOOR), 'bakery': (374, 455), 'stall': (902, 428), 'farm': (74, 455), 'cemetery': (1296, 562),
+         'plaza': (CX, PLAZA_LANE), 'tavern': (100, SOUTH_DOOR)}
+LANES = {'bakery': BAKERY_LANE, 'farm': BAKERY_LANE, 'stall': MARKET_LANE}
+SPOTS = {'forge': row(240, 276, 48), 'castle': [(CX - 40, 284), (CX + 40, 284), (CX - 72, 284)],
+         'workshop': row(76, NORTH_ROW, 48), 'board': row(360, NORTH_ROW, 36), 'post': row(968, NORTH_ROW, 40),
+         'barracks': row(1160, NORTH_ROW, 40), 'lab': row(415, SOUTH_ROW, 48), 'tower': row(236, SOUTH_ROW, 40),
+         'library': row(956, SOUTH_ROW, 48), 'bakery': row(398, 462, 48), 'stall': row(926, 436, 48),
+         'farm': row(145, 462, 45), 'cemetery': [(1268, 574), (1200, 556), (1318, 574)], 'plaza': row(CX, 596, 30, 6)}
 SCARECROWS = [(1166, 394), (1276, 394)]
 KNIGHTS = [(sx + dx, sy) for sx, sy in SCARECROWS for dx in (-34, 34)]
 RING = (544, 816, 345)  # west and east sides and top of the walk round the plaza, clear of its props
@@ -521,24 +526,32 @@ def layout(r):
         return solid.crop([px(q + MARGIN) for q in (x - 7, y - 3, x + 7, y + 1)]).getextrema()[1] == 0
 
     def walkable(a, b):
+        if a[0] == b[0] == GATE_X and all(GRAVE_LANE <= y <= SOUTH_LANE for y in (a[1], b[1])):  # the open gate is drawn narrower than a pair of feet
+            return True
         n = max(1, (abs(b[0] - a[0]) + abs(b[1] - a[1])) // 2)
         return all(feet_free(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(n + 1))
 
     x0, x1, top = RING
     low = PLAZA_LANE
+    grave_x, grave_y = DOORS['cemetery']
+    turn = grave_x - 14  # clear of the gate pillar
     ends = [x for x, _ in SPOTS['workshop'] + SPOTS['barracks']]
     P = {'gate': (CX, SPAWN_Y), 'north_w': (min(ends), NORTH_LANE), 'north_e': (max(ends), NORTH_LANE), 'south_x': (CX, SOUTH_LANE), 'plaza_s': (CX, low), 'plaza_n': (CX, top),
-         'plaza_nw': (x0, top), 'plaza_w': (x0, BAKERY_Y), 'plaza_sw': (x0, low),
-         'plaza_ne': (x1, top), 'plaza_e': (x1, MARKET_Y), 'plaza_se': (x1, low),
-         'west_n': (WX, NORTH_LANE), 'west_b': (WX, BAKERY_Y), 'west_s': (WX, SOUTH_LANE),
-         'east_n': (EX, NORTH_LANE), 'east_m': (EX, MARKET_Y), 'east_t': (EX, TRAINING_LANE), 'east_s': (EX, SOUTH_LANE),
-         'tavern': TAVERN, 'bakery': (374, BAKERY_Y), 'stall': (926, MARKET_Y)}
+         'plaza_nw': (x0, top), 'plaza_w': (x0, BAKERY_LANE), 'plaza_sw': (x0, low),
+         'plaza_ne': (x1, top), 'plaza_e': (x1, MARKET_LANE), 'plaza_se': (x1, low),
+         'west_n': (WX, NORTH_LANE), 'west_b': (WX, BAKERY_LANE), 'west_s': (WX, SOUTH_LANE),
+         'east_n': (EX, NORTH_LANE), 'east_m': (EX, MARKET_LANE), 'east_t': (EX, TRAINING_LANE), 'east_s': (EX, SOUTH_LANE),
+         'grave_s': (GATE_X, SOUTH_LANE), 'grave_n': (GATE_X, GRAVE_LANE), 'grave_e': (turn, GRAVE_LANE), 'grave_door': (turn, grave_y)}
     P.update({bid: at for bid, at in DOORS.items() if bid != 'plaza'})
+    street = {bid: (x, LANES.get(bid, NORTH_LANE if y < NORTH_LANE else SOUTH_LANE)) for bid, (x, y) in DOORS.items() if bid not in ('plaza', 'cemetery')}
+    P.update({f'{bid}_street': at for bid, at in street.items()})
     P.update({f'training_{i}': (x, TRAINING_LANE) for i, (x, _) in enumerate(KNIGHTS)})
 
-    lines = [('h', NORTH_LANE, 0, W), ('h', SOUTH_LANE, 0, W), ('h', BAKERY_Y, WX, x0), ('h', MARKET_Y, x1, EX), ('h', TRAINING_LANE, EX, W),
+    lines = [('h', NORTH_LANE, 0, W), ('h', SOUTH_LANE, 0, W), ('h', BAKERY_LANE, 0, x0), ('h', MARKET_LANE, x1, EX), ('h', TRAINING_LANE, EX, W),
              ('h', top, x0, x1), ('h', low, x0, x1), ('v', x0, top, low), ('v', x1, top, low),
-             ('v', WX, NORTH_LANE, SOUTH_LANE), ('v', EX, NORTH_LANE, SOUTH_LANE), ('v', CX, NORTH_LANE, top), ('v', CX, low, SPAWN_Y)]
+             ('v', WX, NORTH_LANE, SOUTH_LANE), ('v', EX, NORTH_LANE, SOUTH_LANE), ('v', CX, NORTH_LANE, top), ('v', CX, low, SPAWN_Y),
+             ('v', GATE_X, GRAVE_LANE, SOUTH_LANE), ('h', GRAVE_LANE, GATE_X, turn), ('v', turn, GRAVE_LANE, grave_y), ('h', grave_y, turn, grave_x),
+             *(('v', x, DOORS[bid][1], y) for bid, (x, y) in street.items())]
     edges = set()
     for kind, c, lo, hi in lines:
         along, across = (0, 1) if kind == 'h' else (1, 0)
@@ -578,7 +591,7 @@ def layout(r):
 
     spots = {**SPOTS, 'barracks': KNIGHTS + SPOTS['barracks']}
     buildings = {bid: {'door': pt(DOORS[bid]), 'slots': [pt(p) for p in ss]} for bid, ss in spots.items()}
-    buildings['tavern'] = {'door': pt(TAVERN), 'slots': []}
+    buildings['tavern'] = {'door': pt(DOORS['tavern']), 'slots': []}
     per = len(KNIGHTS) // len(SCARECROWS)
     return {
         'width': W + 2 * MARGIN, 'height': H + 2 * MARGIN, 'density': DENSITY,
