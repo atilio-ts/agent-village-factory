@@ -2,6 +2,7 @@ import type * as Phaser from 'phaser';
 import { eventBridge } from './EventBridge';
 
 const VIDEO_FPS = 30;
+const OPENING_LIMIT_MS = 5000;
 /** Timers in a worker keep their pace while the page is hidden; the page's own drop to one a second. */
 const TIMER_SOURCE = `
   let timer;
@@ -45,7 +46,7 @@ function createTimer(): Worker {
 }
 
 /** Let 'floating:toggle' show the canvas as a picture-in-picture video, which has no window frame. */
-export function enableFloatingWindow(game: Phaser.Game): () => void {
+export function enableFloatingWindow(game: Phaser.Game, openingLimitMs = OPENING_LIMIT_MS): () => void {
   const pageFrames = game.loop.raf;
   let close: (() => void) | null = null;
   let opening = false;
@@ -75,15 +76,24 @@ export function enableFloatingWindow(game: Phaser.Game): () => void {
     video.srcObject = stream;
     // Waking the loop also draws the frame the video needs to start.
     useFrames(framesFrom(timer));
-    try {
+    const show = async () => {
       await video.play();
-      // The game may be torn down during either wait.
+      // It may be closed during either wait, by a teardown or the time limit.
       if (close !== closeThis) return;
       await video.requestPictureInPicture();
       if (close !== closeThis && document.pictureInPictureElement === video) await document.exitPictureInPicture();
+    };
+    let limit: ReturnType<typeof setTimeout> | undefined;
+    const tooLong = new Promise<never>((_resolve, reject) => {
+      limit = setTimeout(() => reject(new Error('the browser took too long')), openingLimitMs);
+    });
+    try {
+      await Promise.race([show(), tooLong]);
     } catch (error) {
       closeThis();
       throw error;
+    } finally {
+      clearTimeout(limit);
     }
   };
 

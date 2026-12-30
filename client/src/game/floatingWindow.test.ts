@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test';
+import { afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
 import type * as Phaser from 'phaser';
 import { eventBridge } from './EventBridge';
 import { enableFloatingWindow, framesFrom } from './floatingWindow';
@@ -43,13 +43,13 @@ test('ignores a tick that was already on its way when it stopped, and starts aga
   expect(sent).toEqual([true, false, true]);
 });
 
-const realGlobals = { document: globalThis.document, Worker: globalThis.Worker };
+const realGlobals = (['document', 'Worker'] as const).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const);
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const toggle = () => eventBridge.emit('floating:toggle');
 let disable = () => {};
 
 /** A browser whose `play()` and `requestPictureInPicture()` wait for the test. */
-function fakeBrowser() {
+function fakeBrowser(openingLimitMs?: number) {
   const state = { workers: 0, liveTracks: 0, requests: 0, captureFails: false };
   const waiting: Record<'play' | 'request', Array<() => void>> = { play: [], request: [] };
   const page: { pictureInPictureElement: EventTarget | null } = { pictureInPictureElement: null };
@@ -88,7 +88,7 @@ function fakeBrowser() {
     state.liveTracks++;
     return { getTracks: () => [{ stop: () => { state.liveTracks--; } }] };
   };
-  disable = enableFloatingWindow({ loop, canvas: { captureStream } } as unknown as Phaser.Game);
+  disable = enableFloatingWindow({ loop, canvas: { captureStream } } as unknown as Phaser.Game, openingLimitMs);
 
   const finish = async (step: 'play' | 'request') => {
     for (const resolve of waiting[step].splice(0)) resolve();
@@ -105,7 +105,11 @@ function fakeBrowser() {
 beforeEach(() => { disable = () => {}; });
 afterEach(() => {
   disable();
-  Object.assign(globalThis, realGlobals);
+  mock.restore();
+  for (const [name, descriptor] of realGlobals) {
+    if (descriptor === undefined) Reflect.deleteProperty(globalThis, name);
+    else Object.defineProperty(globalThis, name, descriptor);
+  }
 });
 
 test('opens and closes, by the button or from the video itself', async () => {
@@ -158,9 +162,22 @@ test('a failed capture starts no timer and the next press tries again', async ()
   toggle();
   await settle();
   expect(warned).toHaveBeenCalledTimes(1);
-  warned.mockRestore();
   expectClosed();
   state.captureFails = false;
+  await open();
+  expect(page.pictureInPictureElement).not.toBeNull();
+});
+
+test('gives up when the browser never answers, and the next press opens it', async () => {
+  const warned = spyOn(console, 'warn').mockImplementation(() => {});
+  const { page, finish, expectClosed, open } = fakeBrowser(5);
+  toggle();
+  await finish('play');
+  await Bun.sleep(20);
+  expect(warned).toHaveBeenCalledTimes(1);
+  expectClosed();
+  await finish('request');
+  expectClosed();
   await open();
   expect(page.pictureInPictureElement).not.toBeNull();
 });
