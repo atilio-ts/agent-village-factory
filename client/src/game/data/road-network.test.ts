@@ -61,6 +61,21 @@ describe('findRoadPath', () => {
     for (const p of path) expect(p.x >= 120 && p.x <= 150).toBe(true);
   });
 
+  test('enters a spot straight from the street beside it, not across its neighbours', () => {
+    setRoadNetwork([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 200, y: 0 }], [[0, 1], [1, 2]]);
+    const path = findRoadPath({ x: 0, y: 0 }, { x: 140, y: 18 });
+    expect(path[path.length - 2]).toEqual({ x: 140, y: 0 });
+    expect(path[path.length - 1]).toEqual({ x: 140, y: 18 });
+  });
+
+  test('two spots beside one stretch of street go down to it and never past either spot', () => {
+    setRoadNetwork([{ x: 0, y: 0 }, { x: 400, y: 0 }], [[0, 1]]);
+    const path = findRoadPath({ x: 250, y: 18 }, { x: 350, y: 18 });
+    expect(path[1]).toEqual({ x: 250, y: 0 });
+    expect(path[path.length - 2]).toEqual({ x: 350, y: 0 });
+    for (const p of path) expect(p.x >= 250 && p.x <= 350).toBe(true);
+  });
+
   test('a walker on a street leaves along it, not diagonally to a waypoint of another street', () => {
     setRoadNetwork(
       [{ x: 0, y: 0 }, { x: 200, y: 0 }, { x: 100, y: 30 }, { x: 100, y: 200 }],

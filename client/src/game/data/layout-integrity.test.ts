@@ -22,7 +22,9 @@ const USED = new Set<string>([
   'tavern',
   'plaza',
 ]);
+/** The outer castle spot is 72px along the street and 16px off the lane. */
 const MAX_SLOT_TO_WAYPOINT = 90;
+/** The smiths set the minimum: any lower and their anvils leave the street. */
 const MIN_SLOT_TO_ROAD = 10;
 
 function ownWaypoint(buildingId: string) {
