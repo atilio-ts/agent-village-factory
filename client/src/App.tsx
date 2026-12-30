@@ -12,6 +12,7 @@ import { NoInstallBanner } from './components/NoInstallBanner';
 import { SettingsPanel } from './components/SettingsPanel';
 import { Toasts, type ToastItem } from './components/Toasts';
 import { useSettings } from './hooks/useSettings';
+import { useFullscreenIdle } from './hooks/useFullscreenIdle';
 import { useAgentNotifications, type ToastPayload } from './hooks/useAgentNotifications';
 import './App.css';
 
@@ -21,6 +22,7 @@ export default function App() {
   const [villageReady, setVillageReady] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settings, updateSettings] = useSettings();
+  const idle = useFullscreenIdle();
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const pushAlert = useCallback((p: ToastPayload) => {
     // Transient toast (deduped per agent+category), only if enabled.
@@ -92,7 +94,7 @@ export default function App() {
   }, [connected]);
 
   return (
-    <div className="app-container">
+    <div className={idle ? 'app-container app-idle' : 'app-container'}>
       <PhaserGame />
       {villageReady && (
         <div className="overlay">

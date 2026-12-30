@@ -7,6 +7,15 @@ interface TopBarProps {
   connected: boolean;
 }
 
+function toggleFullscreen(): void {
+  const change = document.fullscreenElement
+    ? document.exitFullscreen()
+    : document.documentElement.requestFullscreen();
+  change.catch((error: unknown) => {
+    console.warn('[TopBar] could not toggle full screen', error);
+  });
+}
+
 export function TopBar({ agents, connected }: TopBarProps) {
   const sessions = agents.filter((a) => !isSubagentAgent(a) && isLive(a));
   const waiting = sessions.filter((a) => a.status === 'waiting').length;
@@ -31,6 +40,16 @@ export function TopBar({ agents, connected }: TopBarProps) {
       >
         {'🏰'}
       </button>
+      {document.fullscreenEnabled && (
+        <button
+          className="topbar-btn"
+          onClick={toggleFullscreen}
+          title="Toggle full screen"
+          aria-label="Toggle full screen"
+        >
+          {'🖥️'}
+        </button>
+      )}
       <button
         className="topbar-btn"
         onClick={() => eventBridge.emit('settings:open')}

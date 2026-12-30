@@ -20,6 +20,21 @@
   pointer-events: auto;
 }
 
+.overlay,
+.settings-backdrop {
+  transition: opacity 0.3s;
+}
+
+.app-idle .overlay,
+.app-idle .settings-backdrop {
+  opacity: 0;
+}
+
+.app-idle,
+.app-idle * {
+  cursor: none !important;
+}
+
 .app-banners {
   position: absolute;
   top: 80px;
