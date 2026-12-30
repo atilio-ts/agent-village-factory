@@ -127,10 +127,14 @@ export class VillageScene extends Phaser.Scene {
     let pinched = false;
     let pinch: { distance: number; zoom: number } | null = null;
 
-    input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+    // Taken on the press: selecting a hero pans the camera, so it may not be under the pointer on release.
+    let pressedMap = false;
+
+    input.on('pointerdown', (pointer: Phaser.Input.Pointer, hits: Phaser.GameObjects.GameObject[]) => {
       start.x = pointer.x;
       start.y = pointer.y;
       dragging = false;
+      pressedMap = hits.length === 0;
       if (!twoFingers()) pinched = false;
     });
 
@@ -144,8 +148,8 @@ export class VillageScene extends Phaser.Scene {
       cam.scrollY -= (pointer.y - pointer.prevPosition.y) / cam.zoom;
     });
 
-    input.on('pointerup', (_pointer: Phaser.Input.Pointer, hits: Phaser.GameObjects.GameObject[]) => {
-      if (hits.length === 0 && !dragging && !pinched) eventBridge.emit('hero:clicked', null);
+    input.on('pointerup', () => {
+      if (pressedMap && !dragging && !pinched) eventBridge.emit('hero:clicked', null);
     });
 
     input.on('wheel', (pointer: Phaser.Input.Pointer, _hits: unknown[], _deltaX: number, deltaY: number) => {
