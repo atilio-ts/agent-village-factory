@@ -33,6 +33,10 @@ export function framesFrom(timer: Timer, now: () => number = () => performance.n
   };
 }
 
+function warn(error: unknown): void {
+  console.warn('[floatingWindow] could not open or close the floating window', error);
+}
+
 function createTimer(): Worker {
   const url = URL.createObjectURL(new Blob([TIMER_SOURCE], { type: 'text/javascript' }));
   const timer = new Worker(url);
@@ -44,6 +48,7 @@ function createTimer(): Worker {
 export function enableFloatingWindow(game: Phaser.Game): () => void {
   const pageFrames = game.loop.raf;
   let close: (() => void) | null = null;
+  let opening = false;
 
   const useFrames = (frames: Frames) => {
     game.loop.sleep();
@@ -53,16 +58,16 @@ export function enableFloatingWindow(game: Phaser.Game): () => void {
   };
 
   const open = async () => {
-    const timer = createTimer();
     const stream = game.canvas.captureStream(VIDEO_FPS);
     const video = document.createElement('video');
+    const timer = createTimer();
     const closeThis = () => {
       if (close !== closeThis) return;
       close = null;
       useFrames(pageFrames);
       timer.terminate();
       for (const track of stream.getTracks()) track.stop();
-      if (document.pictureInPictureElement === video) void document.exitPictureInPicture();
+      if (document.pictureInPictureElement === video) document.exitPictureInPicture().catch(warn);
     };
     close = closeThis;
     video.addEventListener('leavepictureinpicture', closeThis);
@@ -72,8 +77,10 @@ export function enableFloatingWindow(game: Phaser.Game): () => void {
     useFrames(framesFrom(timer));
     try {
       await video.play();
+      // The game may be torn down during either wait.
+      if (close !== closeThis) return;
       await video.requestPictureInPicture();
-      if (close !== closeThis) await document.exitPictureInPicture();
+      if (close !== closeThis && document.pictureInPictureElement === video) await document.exitPictureInPicture();
     } catch (error) {
       closeThis();
       throw error;
@@ -81,13 +88,13 @@ export function enableFloatingWindow(game: Phaser.Game): () => void {
   };
 
   const toggle = () => {
+    if (opening) return;
     if (close !== null) {
       close();
       return;
     }
-    open().catch((error: unknown) => {
-      console.warn('[floatingWindow] could not open the floating window', error);
-    });
+    opening = true;
+    open().catch(warn).finally(() => { opening = false; });
   };
   eventBridge.on('floating:toggle', toggle);
 
