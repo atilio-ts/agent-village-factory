@@ -1,13 +1,13 @@
 import { FileWatcher } from '../watchers/file-watcher';
-import { parseJsonlLine, parseSessionFile } from '../parsers/session-parser';
-import { resolveSubagentInfo } from '../parsers/subagent-label';
-import type { SubagentInfo } from '../parsers/subagent-label';
+import { parseJsonlLines, type ParsedEvent } from '../parsers/session-parser';
+import { metaPathOf, resolveSubagentInfo, type SubagentInfo } from '../parsers/subagent-label';
 import { readConfiguredModel } from './claude-settings';
 import { serializeByKey } from './serialize-by-key';
-import type { ParsedEvent } from '../parsers/session-parser';
 import type { AgentSource } from '../types';
-import type { ProviderHandlers, SessionProvider } from './types';
+import type { ProviderHandlers, SessionPayload, SessionProvider } from './types';
 import type { DiscoveryEnvironment } from './config-dirs';
+
+const CONFIGURED_MODEL_TTL_MS = 60_000;
 
 export interface ClaudeProviderOptions {
   claudeDirs?: string[];
@@ -25,8 +25,8 @@ export class ClaudeProvider implements SessionProvider {
   private configuredModels = new Map<string, { value: Promise<string | undefined>; readAt: number }>();
   /** Deliveries for one transcript (discovery, then every incremental batch) run strictly in order. */
   private readonly deliver = serializeByKey();
-  /** Subagent facts per transcript path — resolved once, reused for every incremental update. */
-  private subagentInfos = new Map<string, Promise<SubagentInfo | undefined>>();
+  /** Subagent facts per transcript path; `hasMeta` is false until its meta.json shows up. */
+  private subagentInfos = new Map<string, { info: SubagentInfo | undefined; hasMeta: boolean }>();
 
   constructor(opts: ClaudeProviderOptions = {}) {
     this.opts = opts;
@@ -38,55 +38,16 @@ export class ClaudeProvider implements SessionProvider {
       claudeDirs: this.opts.claudeDirs,
       discovery: this.opts.discovery,
 
-      onNewSession: (sessionId, filePath, configDir, contents) => {
-        return this.deliver(filePath, async () => {
-          const events = parseSessionFile(contents);
-          const isSubagent = sessionId.startsWith('agent-');
-          const info = isSubagent ? await this.subagentInfoFor(filePath) : undefined;
-          const configuredModel = await this.configuredModelFor(configDir);
-          await handlers.onSessionStart({
-            source: this.source,
-            sessionId,
-            configDir,
-            events,
-            nameOverride: info?.label,
-            isSubagent,
-            parentId: info?.parentId,
-            depth: info?.depth,
-            subagentType: info?.agentType,
-            spawnToolUseId: info?.toolUseId,
-            configuredModel,
-          });
-        }).catch((err) => console.error('[ClaudeProvider] session start failed:', err));
-      },
+      onNewSession: (sessionId, filePath, configDir, lines) =>
+        this.deliver(filePath, async () => {
+          await handlers.onSessionStart(await this.payloadFor(sessionId, filePath, configDir, parseJsonlLines(lines)));
+        }).catch((err) => console.error('[ClaudeProvider] session start failed:', err)),
 
-      onSessionUpdate: (sessionId, filePath, newContent, configDir) => {
-        const events: ParsedEvent[] = [];
-        for (const line of newContent.split('\n')) {
-          if (line.trim() === '') continue;
-          const ev = parseJsonlLine(line);
-          if (ev !== null) events.push(ev);
-        }
-        if (events.length === 0) return;
-        const isSubagent = sessionId.startsWith('agent-');
-        return this.deliver(filePath, async () => {
-          const info = isSubagent ? await this.subagentInfoFor(filePath) : undefined;
-          const configuredModel = await this.configuredModelFor(configDir);
-          handlers.onSessionEvents({
-            source: this.source,
-            sessionId,
-            configDir,
-            events,
-            nameOverride: info?.label,
-            isSubagent,
-            parentId: info?.parentId,
-            depth: info?.depth,
-            subagentType: info?.agentType,
-            spawnToolUseId: info?.toolUseId,
-            configuredModel,
-          });
-        }).catch((err) => console.error('[ClaudeProvider] session update failed:', err));
-      },
+      onSessionUpdate: (sessionId, filePath, configDir, lines) =>
+        this.deliver(filePath, async () => {
+          const events = parseJsonlLines(lines);
+          if (events.length > 0) await handlers.onSessionEvents(await this.payloadFor(sessionId, filePath, configDir, events));
+        }).catch((err) => console.error('[ClaudeProvider] session update failed:', err)),
     });
 
     this.watcher = watcher;
@@ -102,13 +63,33 @@ export class ClaudeProvider implements SessionProvider {
     return this.watcher?.getConfigDirs() ?? this.opts.claudeDirs ?? [];
   }
 
-  private subagentInfoFor(filePath: string): Promise<SubagentInfo | undefined> {
-    let pending = this.subagentInfos.get(filePath);
-    if (pending === undefined) {
-      pending = resolveSubagentInfo(filePath).catch(() => undefined);
-      this.subagentInfos.set(filePath, pending);
-    }
-    return pending;
+  private async payloadFor(sessionId: string, filePath: string, configDir: string, events: ParsedEvent[]): Promise<SessionPayload> {
+    const isSubagent = sessionId.startsWith('agent-');
+    const info = isSubagent ? await this.subagentInfoFor(filePath) : undefined;
+    return {
+      source: this.source,
+      sessionId,
+      configDir,
+      events,
+      nameOverride: info?.label,
+      isSubagent,
+      parentId: info?.parentId,
+      depth: info?.depth,
+      subagentType: info?.agentType,
+      spawnToolUseId: info?.toolUseId,
+      configuredModel: await this.configuredModelFor(configDir),
+    };
+  }
+
+  /** Resolved once, and once more when a meta.json that was missing appears. */
+  private async subagentInfoFor(filePath: string): Promise<SubagentInfo | undefined> {
+    const cached = this.subagentInfos.get(filePath);
+    if (cached?.hasMeta) return cached.info;
+    const hasMeta = await Bun.file(metaPathOf(filePath)).exists();
+    if (cached !== undefined && !hasMeta) return cached.info;
+    const info = await resolveSubagentInfo(filePath).catch(() => undefined);
+    this.subagentInfos.set(filePath, { info, hasMeta });
+    return info;
   }
 
   private configuredModelFor(configDir: string): Promise<string | undefined> {
@@ -120,5 +101,3 @@ export class ClaudeProvider implements SessionProvider {
     return value;
   }
 }
-
-const CONFIGURED_MODEL_TTL_MS = 60_000;

@@ -170,6 +170,22 @@ describe('AgentStateManager', () => {
       expect(mgr.getAgent('sess-1')!.lastErrorAt).toBeUndefined();
     });
 
+    test('keeps the text of the failures for the panel until a success or the next prompt', () => {
+      const mgr = new AgentStateManager();
+      mgr.processEvent(makeEvent());
+      mgr.processEvent({ ...fail('denied'), errorText: 'Permission to use Bash has been denied' });
+      mgr.processEvent({ ...fail('user'), errorText: 'rejected' });
+      expect(mgr.getAgent('sess-1')!.errors).toEqual(['Permission to use Bash has been denied']);
+      mgr.processEvent(success());
+      expect(mgr.getAgent('sess-1')!.errors).toEqual([]);
+
+      mgr.processEvent(turnEnd({ apiError: true, lastMessage: 'API Error: 529' }));
+      mgr.processEvent(success());
+      expect(mgr.getAgent('sess-1')).toMatchObject({ errorLevel: 'severe', errors: ['API Error: 529'] });
+      mgr.processEvent(makeEvent({ kind: 'task', currentTask: 'again', activity: 'thinking', toolCalls: [], file: undefined }));
+      expect(mgr.getAgent('sess-1')!.errors).toEqual([]);
+    });
+
     test('a successful tool result clears the error', () => {
       const mgr = new AgentStateManager();
       mgr.processEvent(makeEvent());
@@ -316,7 +332,7 @@ describe('AgentStateManager', () => {
     expect(mgr.getAgent('sess-1')!.busy).toBe(false);
   });
 
-  test('checkIdleAgents respects busy grace', () => {
+  test('the sweep respects the busy grace', () => {
     const mgr = new AgentStateManager({
       idleThresholdMs: 5 * 60_000,
       completedThresholdMs: 30 * 60_000,
@@ -327,8 +343,8 @@ describe('AgentStateManager', () => {
     agent.busy = true;
     agent.lastEvent = Date.now() - 10 * 60_000; // past idle but within busy grace
 
-    mgr.checkIdleAgents(5 * 60_000);
-    expect(agent.status).toBe('active'); // skipped because busy
+    expect(mgr.refreshAll()).toEqual([]);
+    expect(agent.status).toBe('active');
   });
 
   test('replay of fresh events ends in active status', () => {
@@ -433,10 +449,7 @@ describe('AgentStateManager', () => {
     agent.busy = true;
     agent.lastEvent = Date.now() - 10 * 60_000;
 
-    mgr.checkIdleAgents(5 * 60_000);
-    expect(agent.status).toBe('active');
-    const completed = mgr.checkCompletedAgents(30 * 60_000);
-    expect(completed).not.toContain(subId);
+    expect(mgr.refreshAll()).not.toContain(subId);
     expect(agent.status).toBe('active');
   });
 
@@ -453,8 +466,7 @@ describe('AgentStateManager', () => {
     agent.busy = true;
     agent.lastEvent = Date.now() - 16 * 60_000;
 
-    const completed = mgr.checkCompletedAgents(30 * 60_000);
-    expect(completed).toContain(subId);
+    expect(mgr.refreshAll()).toContain(subId);
     expect(agent.status).toBe('completed');
     expect(agent.busy).toBe(false);
   });
@@ -470,7 +482,7 @@ describe('AgentStateManager', () => {
     agent.busy = false;
     agent.lastEvent = Date.now() - 30_000; // 30s ago
 
-    mgr.checkIdleAgents(5 * 60_000);
+    mgr.refreshAll();
     expect(agent.status).toBe('active');
   });
 
@@ -484,13 +496,12 @@ describe('AgentStateManager', () => {
     mgr.processEvent(makeEvent({ sessionId: subId, timestamp: Date.now() }));
     // Simulate a subagent that finished its turn (busy=false) and went silent.
     mgr.getAgent(subId)!.busy = false;
-    mgr.getAgent(subId)!.lastEvent = Date.now() - 6 * 60_000;
-
-    mgr.checkIdleAgents(5 * 60_000);
+    mgr.getAgent(subId)!.lastEvent = Date.now() - 3 * 60_000;
+    mgr.refreshAll();
     expect(mgr.getAgent(subId)!.status).toBe('idle');
 
-    const completed = mgr.checkCompletedAgents(30 * 60_000);
-    expect(completed).toContain(subId);
+    mgr.getAgent(subId)!.lastEvent = Date.now() - 6 * 60_000;
+    expect(mgr.refreshAll()).toContain(subId);
     expect(mgr.getAgent(subId)!.status).toBe('completed');
   });
 
@@ -500,9 +511,9 @@ describe('AgentStateManager', () => {
       subagentCompletedThresholdMs: 5 * 60_000,
     });
     const subId = 'agent-aside_question-43e8a1e24296c9a5';
-    // Seed at -4min so checkIdleAgents flips it to idle.
-    mgr.processEvent(makeEvent({ sessionId: subId, timestamp: Date.now() - 4 * 60_000 }));
-    mgr.checkIdleAgents(5 * 60_000);
+    // A turn that ended 4 min ago is past the idle threshold.
+    mgr.processEvent(makeEvent({ sessionId: subId, timestamp: Date.now() - 4 * 60_000, isTurnEnd: true }));
+    mgr.refreshAll();
     expect(mgr.getAgent(subId)!.status).toBe('idle');
 
     // Fresh tool event must revive the subagent.
@@ -544,11 +555,7 @@ describe('AgentStateManager', () => {
     mgr.getAgent('sess-1')!.lastEvent = Date.now() - 10 * 60_000;
     mgr.getAgent('sess-1')!.busy = false;
 
-    mgr.checkIdleAgents(5 * 60_000);
-    expect(mgr.getAgent('sess-1')!.status).toBe('idle');
-
-    const completed = mgr.checkCompletedAgents(30 * 60_000);
-    expect(completed).not.toContain('sess-1');
+    mgr.refreshAll();
     expect(mgr.getAgent('sess-1')!.status).toBe('idle');
   });
 
@@ -581,16 +588,11 @@ describe('AgentStateManager', () => {
     expect(agent!.filesModified).toContain('/src/b.ts');
   });
 
-  test('accumulates tool calls', () => {
+  test('never keeps the tool inputs, which would travel on every update', () => {
     const mgr = new AgentStateManager();
-    mgr.processEvent(makeEvent());
-    mgr.processEvent(makeEvent({
-      toolCalls: [{ id: 'tc-2', name: 'Bash', timestamp: Date.now(), input: { command: 'npm test' } }],
-      activity: 'bash',
-    }));
-
-    const agent = mgr.getAgent('sess-1');
-    expect(agent!.toolCalls).toHaveLength(2);
+    const content = 'x'.repeat(10_000);
+    mgr.processEvent(makeEvent({ toolCalls: [{ id: 'tc-1', name: 'Write', timestamp: Date.now(), input: { file_path: '/a.ts', content } }] }));
+    expect(JSON.stringify(mgr.getAgent('sess-1'))).not.toContain(content);
   });
 
   test('getAll returns all agents', () => {
@@ -601,43 +603,19 @@ describe('AgentStateManager', () => {
     expect(mgr.getAll()).toHaveLength(2);
   });
 
-  test('sets idle after inactivity threshold', () => {
+  test('a silent session goes idle and then completed', () => {
     const mgr = new AgentStateManager();
-    const oldTimestamp = Date.now() - 120_000; // 2 minutes ago
-    mgr.processEvent(makeEvent({ timestamp: oldTimestamp }));
-    // Simulate a finished turn (otherwise the busy grace would keep it active)
-    mgr.getAgent('sess-1')!.busy = false;
+    mgr.processEvent(makeEvent());
+    const agent = mgr.getAgent('sess-1')!;
+    expect(mgr.refreshAll()).toEqual([]);
 
-    mgr.checkIdleAgents(60_000); // 60s threshold
-    const agent = mgr.getAgent('sess-1');
-    expect(agent!.status).toBe('idle');
-    expect(agent!.currentActivity).toBe('idle');
-  });
+    agent.lastEvent = Date.now() - 25 * 60_000;
+    expect(mgr.refreshAll()).toEqual(['sess-1']);
+    expect(agent).toMatchObject({ status: 'idle', currentActivity: 'idle' });
 
-  test('checkCompletedAgents transitions idle to completed', () => {
-    const mgr = new AgentStateManager();
-    mgr.processEvent(makeEvent({ sessionId: 'sess-1', timestamp: Date.now() }));
-    // Simulate the agent going silent: rewind lastEvent to 40 min ago.
-    mgr.getAgent('sess-1')!.lastEvent = Date.now() - 40 * 60_000;
-
-    // First make it idle
-    mgr.checkIdleAgents(5 * 60_000);
-    expect(mgr.getAgent('sess-1')!.status).toBe('idle');
-
-    // Then transition to completed after 30 min
-    const completed = mgr.checkCompletedAgents(30 * 60_000);
-    expect(completed).toContain('sess-1');
-    expect(mgr.getAgent('sess-1')!.status).toBe('completed');
-  });
-
-  test('checkCompletedAgents does not touch active agents', () => {
-    const mgr = new AgentStateManager();
-    mgr.processEvent(makeEvent({ sessionId: 'sess-1', timestamp: Date.now() }));
-
-    // Agent is still 'active' — checkCompletedAgents should skip it
-    const completed = mgr.checkCompletedAgents(30 * 60_000);
-    expect(completed).toHaveLength(0);
-    expect(mgr.getAgent('sess-1')!.status).toBe('active');
+    agent.lastEvent = Date.now() - 40 * 60_000;
+    expect(mgr.refreshAll()).toEqual(['sess-1']);
+    expect(agent.status).toBe('completed');
   });
 
   test('cleanupStaleAgents removes completed agents past threshold', () => {
@@ -647,8 +625,7 @@ describe('AgentStateManager', () => {
     mgr.processEvent(makeEvent({ sessionId: 'fresh-1', timestamp: Date.now() }));
 
     // Full lifecycle for stale agent: active → idle → completed
-    mgr.checkIdleAgents(5 * 60_000);
-    mgr.checkCompletedAgents(30 * 60_000);
+    mgr.refreshAll();
 
     // Cleanup agents completed for more than 2 hours (minKeep=1 for this test)
     const removed = mgr.cleanupStaleAgents(2 * 60 * 60_000, 1);
@@ -665,10 +642,9 @@ describe('AgentStateManager', () => {
     mgr.processEvent(makeEvent({ sessionId: 'active-old', timestamp: oldTimestamp }));
     mgr.processEvent(makeEvent({ sessionId: 'idle-old', timestamp: oldTimestamp, slug: 'idle-slug' }));
 
-    // Make one idle but NOT completed
-    mgr.checkIdleAgents(5 * 60_000);
-    // active-old was also made idle — let's re-activate it
     mgr.processEvent(makeEvent({ sessionId: 'active-old', timestamp: Date.now() }));
+    mgr.processEvent(makeEvent({ sessionId: 'idle-old', timestamp: Date.now() - 10 * 60_000, isTurnEnd: true }));
+    mgr.refreshAll();
 
     const removed = mgr.cleanupStaleAgents(2 * 60 * 60_000);
     expect(removed).toHaveLength(0);
@@ -686,8 +662,7 @@ describe('AgentStateManager', () => {
         timestamp: veryOld + i * 1000, // slightly different timestamps
       }));
     }
-    mgr.checkIdleAgents(5 * 60_000);
-    mgr.checkCompletedAgents(30 * 60_000);
+    mgr.refreshAll();
 
     // With minKeep=5, we have only 3 agents — none should be removed
     const removed = mgr.cleanupStaleAgents(2 * 60 * 60_000, 5);
@@ -706,8 +681,7 @@ describe('AgentStateManager', () => {
     for (let i = 1; i <= 4; i++) {
       mgr.processEvent(makeEvent({ sessionId: `old-${i}`, slug: `old-${i}`, timestamp: veryOld + i * 1000 }));
     }
-    mgr.checkIdleAgents(5 * 60_000);
-    mgr.checkCompletedAgents(30 * 60_000);
+    mgr.refreshAll();
 
     // minKeep=5: 3 fresh + need 2 more = keep 2 of the 4 old ones, remove 2
     const removed = mgr.cleanupStaleAgents(2 * 60 * 60_000, 5);
@@ -957,13 +931,11 @@ describe('AgentStateManager', () => {
       expect(mgr.getAgent('sess-1')!.status).toBe('completed');
     });
 
-    test('waiting agents without a live pid are completed by the sweep and by refreshAll', () => {
+    test('waiting agents without a live pid are completed by the sweep', () => {
       const mgr = new AgentStateManager({ idleThresholdMs: 5 * 60_000, completedThresholdMs: 30 * 60_000 });
       mgr.processEvent(makeEvent());
       endTurn(mgr);
       mgr.getAgent('sess-1')!.lastEvent = Date.now() - 40 * 60_000;
-      mgr.checkIdleAgents(5 * 60_000);
-      expect(mgr.getAgent('sess-1')!.status).toBe('waiting');
       mgr.refreshAll();
       expect(mgr.getAgent('sess-1')!.status).toBe('completed');
     });
@@ -1059,7 +1031,7 @@ describe('AgentStateManager telemetry (context, skills, plugins, subagent linkag
 
   test('telemetry for an unknown agent is ignored', () => {
     const mgr = new AgentStateManager();
-    expect(mgr.processEvent(telem({ contextSample: { used: 10, window: 100 } }))).toBeNull();
+    expect(mgr.processEvent(telem({ isCompaction: true }))).toBeNull();
     expect(mgr.getAll()).toHaveLength(0);
   });
 
@@ -1106,10 +1078,6 @@ describe('AgentStateManager telemetry (context, skills, plugins, subagent linkag
     mgr.processEvent(asst({ toolCalls: [call], pluginCalls: [{ name: 'chrome-devtools-mcp', kind: 'plugin', toolUseId: 'tu-mcp' }], activity: 'thinking', file: undefined }));
     const r = mgr.processEvent(telem({ toolResults: [{ toolUseId: 'tu-mcp', chars: 800 }] }))!;
     expect(r.agent.plugins).toEqual([{ name: 'chrome-devtools-mcp', kind: 'plugin', calls: 1, resultTokens: 200, lastUsedAt: T0 }]);
-
-    // Call with the result size already known.
-    const r2 = mgr.processEvent(asst({ pluginCalls: [{ name: 'posthog', kind: 'mcp', toolUseId: 'x', resultChars: 40 }], toolCalls: [], activity: 'bash', file: undefined, timestamp: T0 + 1 }))!;
-    expect(r2.agent.plugins.find((p) => p.name === 'posthog')).toMatchObject({ kind: 'mcp', calls: 1, resultTokens: 10 });
   });
 
   test('links a subagent result delivered before the child is discovered', () => {
@@ -1160,38 +1128,17 @@ describe('AgentStateManager review fixes', () => {
     expect(mgr.getAgent('sess-1')!.status).toBe('active');
   });
 
-  test('one real compaction (marker, zero sample, second marker, small sample) counts once and the bar never shows 0', () => {
-    const mgr = new AgentStateManager();
-    mgr.processEvent(makeEvent({ kind: 'task', currentTask: 'go', toolCalls: [], activity: 'thinking' }));
-    mgr.processEvent(telem({ contextSample: { used: 235_492, window: 258_400 } }));
-    const m1 = mgr.processEvent(telem({ isCompaction: true, timestamp: T0 + 1 }));
-    expect(m1).not.toBeNull();
-    expect(mgr.processEvent(telem({ contextSample: { window: 258_400 }, timestamp: T0 + 2 }))).toBeNull();
-    expect(mgr.processEvent(telem({ isCompaction: true, timestamp: T0 + 3 }))).toBeNull();
-    const after = mgr.processEvent(telem({ contextSample: { used: 33_625, window: 258_400 }, timestamp: T0 + 4 }))!;
-    expect(after.agent.context).toMatchObject({ used: 33_625, peak: 235_492, compactions: 1, lastCompactionAt: T0 + 1 });
-    // The episode is over: a later genuine drop counts again.
-    mgr.processEvent(telem({ contextSample: { used: 200_000, window: 258_400 }, timestamp: T0 + 5 }));
-    const second = mgr.processEvent(telem({ contextSample: { used: 40_000, window: 258_400 }, timestamp: T0 + 6 }))!;
-    expect(second.agent.context!.compactions).toBe(2);
-  });
-
   test('a Claude compaction marker followed by the post-compaction usage counts once', () => {
     const mgr = new AgentStateManager();
     mgr.processEvent(asst({ usage: usage(150_000), usageMessageId: 'm1' }));
     mgr.processEvent(telem({ isCompaction: true, timestamp: T0 + 1 }));
     mgr.processEvent(telem({ isCompaction: true, timestamp: T0 + 2 })); // isCompactSummary line
     const r = mgr.processEvent(asst({ usage: usage(30_000), usageMessageId: 'm2', timestamp: T0 + 3 }))!;
-    expect(r.agent.context).toMatchObject({ used: 30_000, compactions: 1 });
-  });
-
-  test('model and window telemetry that precede the first real event are applied when the agent is created', () => {
-    const mgr = new AgentStateManager();
-    expect(mgr.processEvent(telem({ contextSample: { window: 258_400 } }))).toBeNull();
-    expect(mgr.processEvent(telem({ model: 'gpt-6-astra' }))).toBeNull();
-    const r = mgr.processEvent(makeEvent({ kind: 'task', currentTask: 'go', toolCalls: [], activity: 'thinking' }))!;
-    expect(r.agent.model).toBe('gpt-6-astra');
-    expect(r.agent.context).toMatchObject({ window: 258_400, windowSource: 'reported', used: 0 });
+    expect(r.agent.context).toMatchObject({ used: 30_000, peak: 150_000, compactions: 1, lastCompactionAt: T0 + 1 });
+    // The episode is over: a later genuine drop counts again.
+    mgr.processEvent(asst({ usage: usage(150_000), usageMessageId: 'm3', timestamp: T0 + 4 }));
+    const second = mgr.processEvent(asst({ usage: usage(40_000), usageMessageId: 'm4', timestamp: T0 + 5 }))!;
+    expect(second.agent.context!.compactions).toBe(2);
   });
 
   test('a background subagent task-notification replaces the launch acknowledgement credit', () => {
@@ -1361,6 +1308,19 @@ describe('hero color by project', () => {
     expect([critter.parentId, critter.depth, critter.heroColor]).toEqual(['agent-wwwwwwwwwwwwwwww', 2, king.heroColor]);
   });
 
+  test('a subagent takes its type, name and spawn link when its meta.json appears', () => {
+    const mgr = new AgentStateManager();
+    mgr.processEvent(ev('main-3'));
+    mgr.processEvent(makeEvent({ sessionId: 'main-3', timestamp: T0, toolCalls: [{ id: 'toolu_L', name: 'Agent', timestamp: T0, input: {} }] }));
+    mgr.processEvent(ev('agent-llllllllllllllll'), { isSubagent: true, parentId: 'main-3', depth: 1 });
+    const meta = { isSubagent: true, parentId: 'main-3', depth: 1, subagentType: 'tester', nameOverride: 'Run tests', spawnToolUseId: 'toolu_L' };
+    mgr.processEvent(ev('agent-llllllllllllllll'), meta);
+    expect(mgr.getAgent('agent-llllllllllllllll')).toMatchObject({ subagentType: 'tester', name: 'Run tests', status: 'active' });
+
+    mgr.processEvent(makeEvent({ sessionId: 'main-3', kind: 'telemetry', toolCalls: [], timestamp: T0 + 1, toolResults: [{ toolUseId: 'toolu_L', chars: 40 }] }));
+    expect(mgr.getAgent('agent-llllllllllllllll')).toMatchObject({ status: 'completed', returnedTokens: 10 });
+  });
+
   test('a nested subagent discovered first is recolored when its ancestors appear', () => {
     const mgr = new AgentStateManager();
     mgr.processEvent(ev('agent-kkkkkkkkkkkkkkkk'), { isSubagent: true, parentId: 'agent-wwwwwwwwwwwwwwww', depth: 2 });
@@ -1492,8 +1452,7 @@ describe('permission prompts (Notification hook)', () => {
     mgr.processEvent(makeEvent());
     mgr.markPermission('sess-1', 'm', Date.now());
     mgr.getAgent('sess-1')!.lastEvent = Date.now() - 10 * 60_000;
-    expect(mgr.checkIdleAgents(5 * 60_000)).toEqual([]);
-    mgr.refreshAll();
+    expect(mgr.refreshAll()).toEqual([]);
     expect(mgr.getAgent('sess-1')!.status).toBe('active');
   });
 

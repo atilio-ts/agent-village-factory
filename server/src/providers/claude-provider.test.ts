@@ -50,3 +50,31 @@ test('ClaudeProvider reports subagent linkage and the configured model on sessio
     isSubagent: true, parentId: 'parent-1', subagentType: 'Explore', spawnToolUseId: 'toolu_01Z', nameOverride: 'Explore repo',
   });
 });
+
+test('ClaudeProvider reads a meta.json that appears after its transcript', async () => {
+  const { appendFile, mkdtemp, mkdir, writeFile } = await import('node:fs/promises');
+  const { join } = await import('node:path');
+  const { tmpdir } = await import('node:os');
+  const configDir = await mkdtemp(join(tmpdir(), 'claude-provider-'));
+  const subagentsDir = join(configDir, 'projects', 'proj', 'parent-1', 'subagents');
+  await mkdir(subagentsDir, { recursive: true });
+  const transcript = join(subagentsDir, 'agent-0123456789abcdef.jsonl');
+  const line = `${JSON.stringify({ type: 'user', timestamp: new Date().toISOString(), sessionId: 'parent-1', message: { role: 'user', content: 'go' } })}\n`;
+  await writeFile(transcript, line);
+
+  const types: Array<string | undefined> = [];
+  const p = new ClaudeProvider({ claudeDirs: [configDir], pollIntervalMs: 10 });
+  const updated = new Promise<void>((resolve) => {
+    void p.start({
+      onSessionStart: async (payload) => {
+        types.push(payload.subagentType);
+        await writeFile(join(subagentsDir, 'agent-0123456789abcdef.meta.json'), JSON.stringify({ agentType: 'tester' }));
+        await appendFile(transcript, line);
+      },
+      onSessionEvents: (payload) => { types.push(payload.subagentType); resolve(); },
+    });
+  });
+  await updated;
+  p.stop();
+  expect(types).toEqual([undefined, 'tester']);
+});

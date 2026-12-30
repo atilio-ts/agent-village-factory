@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'bun:test';
-import { parseJsonlLine, toolNameToActivity, extractFileFromToolUse, parseUsage, parseTaskNotification, SKILL_BODY_PREFIX, classifyToolError, type ToolErrorKind } from './session-parser';
+import { parseJsonlLine, parseJsonlLines, toolNameToActivity, extractFileFromToolUse, parseUsage, parseTaskNotification, SKILL_BODY_PREFIX, classifyToolError, type ToolErrorKind } from './session-parser';
 
 describe('parseUsage', () => {
   test('keeps cache read and cache write (creation) in separate buckets', () => {
@@ -884,5 +884,38 @@ describe('tool error classification', () => {
     const ev = parseJsonlLine(line)!;
     expect(ev.apiError).toBe(true);
     expect(ev.isTurnEnd).toBe(true);
+  });
+});
+
+describe('git writes', () => {
+  const activity = (command: string) => parseJsonlLine(JSON.stringify({
+    type: 'assistant', sessionId: 's', timestamp: '2026-12-25T10:00:00.000Z',
+    message: { role: 'assistant', content: [{ type: 'tool_use', id: 't', name: 'Bash', input: { command } }] },
+  }))!.activity;
+
+  test('global options before the subcommand still count', () => {
+    expect(activity('git -C /repo commit -m x')).toBe('git');
+    expect(activity('git -C "/my repo" -c user.name=x push')).toBe('git');
+    expect(activity('git --no-pager merge main')).toBe('git');
+  });
+
+  test('longer names and read-only commands do not', () => {
+    expect(activity('git merge-base main HEAD')).toBe('bash');
+    expect(activity('git -C /repo log')).toBe('bash');
+  });
+});
+
+describe('malformed lines', () => {
+  test('JSON that is not an object is skipped instead of breaking the batch', () => {
+    const good = JSON.stringify({ type: 'user', sessionId: 's', timestamp: '2026-12-25T10:00:00.000Z', message: { role: 'user', content: 'hi' } });
+    expect(parseJsonlLines(['null', '42', '{broken', good].join('\n')).map((e) => e.currentTask)).toEqual(['hi']);
+  });
+
+  test('a tool call without input keeps its line', () => {
+    const line = JSON.stringify({
+      type: 'assistant', sessionId: 's', timestamp: '2026-12-25T10:00:00.000Z',
+      message: { role: 'assistant', content: [{ type: 'tool_use', id: 't', name: 'Read' }] },
+    });
+    expect(parseJsonlLine(line)).toMatchObject({ activity: 'reading', toolCalls: [{ name: 'Read', input: {} }] });
   });
 });

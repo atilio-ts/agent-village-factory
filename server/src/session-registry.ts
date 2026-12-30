@@ -37,7 +37,7 @@ export interface SessionRegistryOptions {
 }
 
 /**
- * Periodically snapshots `<configDir>/sessions/<pid>.json` and keeps the set of
+ * Each `scan` snapshots `<configDir>/sessions/<pid>.json` and keeps the set of
  * Claude Code sessionIds whose pid is still running. Used to filter out phantom
  * agents whose JSONLs were touched by Claude Code resume/hook machinery but
  * whose real process has long since exited.
@@ -46,8 +46,7 @@ export class SessionRegistry implements SessionLivenessOracle {
   private configDirs: string[];
   private pidAlive: PidLivenessCheck;
   private liveSessionIds = new Set<string>();
-  private scanned = false;
-  private pollInterval: ReturnType<typeof setInterval> | null = null;
+  private scannedAt = 0;
 
   constructor(opts: SessionRegistryOptions) {
     this.configDirs = opts.configDirs;
@@ -60,7 +59,7 @@ export class SessionRegistry implements SessionLivenessOracle {
   }
 
   hasAnyLive(): boolean {
-    return this.scanned && this.liveSessionIds.size > 0;
+    return this.liveSessionIds.size > 0;
   }
 
   isLive(sessionId: string): boolean {
@@ -72,20 +71,9 @@ export class SessionRegistry implements SessionLivenessOracle {
     return [...this.liveSessionIds];
   }
 
-  async start(intervalMs = 10_000): Promise<void> {
-    await this.scan();
-    this.pollInterval = setInterval(() => {
-      this.scan().catch((err) => {
-        console.error('[SessionRegistry] scan error:', err);
-      });
-    }, intervalMs);
-  }
-
-  stop(): void {
-    if (this.pollInterval !== null) {
-      clearInterval(this.pollInterval);
-      this.pollInterval = null;
-    }
+  /** Look again for a session that is not among the live ones, unless the last scan is recent. */
+  async recheck(sessionId: string, minAgeMs = 1_000): Promise<void> {
+    if (!this.isLive(sessionId) && Date.now() - this.scannedAt >= minAgeMs) await this.scan();
   }
 
   async scan(): Promise<void> {
@@ -109,6 +97,6 @@ export class SessionRegistry implements SessionLivenessOracle {
       }
     }
     this.liveSessionIds = next;
-    this.scanned = true;
+    this.scannedAt = Date.now();
   }
 }

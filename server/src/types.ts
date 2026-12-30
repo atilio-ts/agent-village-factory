@@ -49,7 +49,7 @@ export interface ContextUsage {
   /** Model context window in tokens; null when unknown. */
   window: number | null;
   /** How `window` was determined. */
-  windowSource: 'reported' | 'configured' | 'inferred' | 'default';
+  windowSource: 'configured' | 'inferred' | 'default';
   /** Context compactions detected (explicit marker or a large drop). */
   compactions: number;
   lastCompactionAt?: number;
@@ -101,10 +101,8 @@ export interface AgentState {
   currentFile?: string;
   currentCommand?: string;
   tokenUsage: { input: number; output: number; cacheRead: number; cacheWrite: number };
-  cost: number;
   sessionStart: number;   // timestamp ms
-  toolCalls: ToolCall[];
-  errors: string[];
+  errors: string[];       // latest failures since the last prompt or successful tool result
   filesModified: string[];
   lastEvent: number;      // timestamp ms
   completedAt?: number;   // timestamp ms of the transition into completed; absent while not completed
@@ -157,17 +155,6 @@ export interface AgentState {
   returnedTokens?: number;
 }
 
-// --- Session metadata from ~/.claude/sessions/<pid>.json
-//     (Claude Code pidfiles) ---
-export interface SessionMeta {
-  pid: number;
-  sessionId: string;
-  cwd: string;
-  startedAt: number;
-  kind: string;
-  entrypoint: string;
-}
-
 // --- JSONL line structures ---
 export interface JsonlToolUse {
   type: 'tool_use';
@@ -181,6 +168,7 @@ export interface JsonlToolResult {
   type: 'tool_result';
   tool_use_id: string;
   content: string | Array<{ type: string; text?: string }>;
+  is_error?: boolean;
 }
 
 export interface JsonlLine {
@@ -197,6 +185,8 @@ export interface JsonlLine {
   operation?: string;
   /** Only on `type: 'queue-operation'` lines: the queued text. */
   content?: string;
+  /** Only on `type: 'last-prompt'` lines. */
+  lastPrompt?: string;
   /** Only on `type: 'ai-title'` lines. */
   aiTitle?: string;
   /** Only on `type: 'agent-setting'` lines. */

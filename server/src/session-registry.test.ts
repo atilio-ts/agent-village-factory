@@ -96,6 +96,19 @@ describe('SessionRegistry', () => {
     expect(reg.isLive('vanishing')).toBe(false);
   });
 
+  test('recheck finds a session that just started, but not right after another scan', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'registry-recheck-'));
+    await mkdir(join(dir, 'sessions'));
+    const registry = new SessionRegistry({ configDirs: [dir], pidAlive: () => true });
+    await registry.scan();
+    await writeFile(join(dir, 'sessions', '77.json'), JSON.stringify({ sessionId: 'new' }));
+    await registry.recheck('new', 60_000);
+    expect(registry.isLive('new')).toBe(false);
+    await registry.recheck('new', 0);
+    expect(registry.isLive('new')).toBe(true);
+    await rm(dir, { recursive: true, force: true });
+  });
+
   test('ignores non-numeric filenames in sessions dir', async () => {
     const dir = await makeClaudeDir([{ pid: 99, sessionId: 'real' }]);
     tempDirs.push(dir);

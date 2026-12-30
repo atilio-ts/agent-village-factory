@@ -82,3 +82,22 @@ describe('FileWatcher workflow (ultra mode) discovery', () => {
     expect(result.updates).toContain('agent-afa8678eb14a03831');
   });
 });
+
+describe('FileWatcher incremental reads', () => {
+  test('delivers each line once and whole, even when a scan catches it half-written', async () => {
+    const delivered: string[] = [];
+    const collect = (_id: string, _path: string, _dir: string, lines: string) => { delivered.push(...lines.trimEnd().split('\n')); };
+    const watcher = new FileWatcher({ claudeDirs: [claudeDir], onNewSession: collect, onSessionUpdate: collect });
+    const file = join(projectDir, 's1.jsonl');
+    const second = Buffer.from('{"t":"camión"}\n');
+    const half = second.indexOf('ó') + 1;
+
+    await writeFile(file, Buffer.concat([Buffer.from('{"t":"uno"}\n'), second.subarray(0, half)]));
+    await watcher.scan();
+    expect(delivered).toEqual(['{"t":"uno"}']);
+    await appendFile(file, second.subarray(half));
+    await watcher.scan();
+    await watcher.scan();
+    expect(delivered).toEqual(['{"t":"uno"}', '{"t":"camión"}']);
+  });
+});

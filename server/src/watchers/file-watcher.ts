@@ -1,10 +1,11 @@
-import { readdir, stat } from 'node:fs/promises';
-import { join } from 'node:path';
+import { readdirSync, statSync, type Dirent } from 'node:fs';
+import { basename, join } from 'node:path';
 import { discoverClaudeDirs, type DiscoveryEnvironment } from '../providers/config-dirs';
 
 export interface WatcherCallbacks {
-  onNewSession: (sessionId: string, projectPath: string, configDir: string, contents: string) => void | Promise<void>;
-  onSessionUpdate: (sessionId: string, projectPath: string, newContent: string, configDir: string) => void | Promise<void>;
+  onNewSession: (sessionId: string, filePath: string, configDir: string, lines: string) => void | Promise<void>;
+  /** `lines` holds only what was appended since the last delivery. */
+  onSessionUpdate: (sessionId: string, filePath: string, configDir: string, lines: string) => void | Promise<void>;
 }
 
 export interface WatcherOptions extends WatcherCallbacks {
@@ -13,6 +14,50 @@ export interface WatcherOptions extends WatcherCallbacks {
   /** If omitted, discovers ~/.claude*. */
   claudeDirs?: string[];
   discovery?: DiscoveryEnvironment;
+}
+
+const NEWLINE = 0x0a;
+
+/** Entries of a directory, or none when it cannot be read. */
+function entries(dir: string): Dirent[] {
+  try {
+    return readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Every transcript under a `projects/` dir: sessions at `<project>/<id>.jsonl`, their subagents at
+ * `<project>/<id>/subagents/`, and workflow agents at `subagents/workflows/wf_<runId>/`, next to an
+ * orchestration journal that is not a transcript. Synchronous calls: thousands of files are polled
+ * every scan, and awaiting each one costs several times more CPU.
+ */
+function* transcriptPaths(projectsDir: string): Generator<string> {
+  for (const project of entries(projectsDir)) {
+    const projectPath = join(projectsDir, project.name);
+    for (const entry of entries(projectPath)) {
+      if (entry.name.endsWith('.jsonl')) {
+        yield join(projectPath, entry.name);
+        continue;
+      }
+      if (entry.isFile()) continue;
+      const subagentsDir = join(projectPath, entry.name, 'subagents');
+      for (const sub of entries(subagentsDir)) {
+        if (sub.name.endsWith('.jsonl')) yield join(subagentsDir, sub.name);
+        if (sub.name === 'workflows') yield* workflowTranscriptPaths(join(subagentsDir, sub.name));
+      }
+    }
+  }
+}
+
+function* workflowTranscriptPaths(workflowsDir: string): Generator<string> {
+  for (const run of entries(workflowsDir)) {
+    const runDir = join(workflowsDir, run.name);
+    for (const { name } of entries(runDir)) {
+      if (name.startsWith('agent-') && name.endsWith('.jsonl')) yield join(runDir, name);
+    }
+  }
 }
 
 export class FileWatcher {
@@ -80,108 +125,33 @@ export class FileWatcher {
   }
 
   private async scanConfigDir(claudeDir: string): Promise<void> {
-    const projectsDir = join(claudeDir, 'projects');
-    let projectDirs: string[];
-    try {
-      projectDirs = await readdir(projectsDir);
-    } catch {
-      return; // projects/ may not exist yet
-    }
-
-    for (const projectDir of projectDirs) {
-      const projectPath = join(projectsDir, projectDir);
-      const projectStat = await stat(projectPath).catch(() => null);
-      if (projectStat === null || !projectStat.isDirectory()) continue;
-
-      let files: string[];
-      try {
-        files = await readdir(projectPath);
-      } catch {
-        continue;
-      }
-
-      for (const file of files) {
-        if (file.endsWith('.jsonl')) {
-          await this.processJsonlFile(join(projectPath, file), file.replace('.jsonl', ''), claudeDir);
-          continue;
-        }
-
-        // Per-session subdirectories may contain subagent JSONLs at <sessionId>/subagents/agent-*.jsonl
-        const subagentsDir = join(projectPath, file, 'subagents');
-        const subStat = await stat(subagentsDir).catch(() => null);
-        if (subStat === null || !subStat.isDirectory()) continue;
-
-        const subFiles = await readdir(subagentsDir).catch(() => null);
-        if (subFiles === null) continue;
-
-        for (const subFile of subFiles) {
-          if (subFile.endsWith('.jsonl')) {
-            await this.processJsonlFile(join(subagentsDir, subFile), subFile.replace('.jsonl', ''), claudeDir);
-            continue;
-          }
-
-          // Ultra mode (Workflow tool) nests agent JSONLs one level deeper:
-          // <sessionId>/subagents/workflows/wf_<runId>/agent-*.jsonl
-          // (alongside agent-*.meta.json and an orchestration journal.jsonl)
-          if (subFile !== 'workflows') continue;
-          await this.scanWorkflowsDir(join(subagentsDir, subFile), claudeDir);
-        }
-      }
+    for (const path of transcriptPaths(join(claudeDir, 'projects'))) {
+      // One unreadable transcript must not hide the ones after it.
+      await this.processJsonlFile(path, claudeDir).catch((err) => console.error(`[ClaudeProvider] cannot read ${path}:`, err));
     }
   }
 
-  private async scanWorkflowsDir(workflowsDir: string, claudeDir: string): Promise<void> {
-    const runDirs = await readdir(workflowsDir).catch(() => null);
-    if (runDirs === null) return;
-
-    for (const runDir of runDirs) {
-      const runPath = join(workflowsDir, runDir);
-      const runStat = await stat(runPath).catch(() => null);
-      if (runStat === null || !runStat.isDirectory()) continue;
-
-      const runFiles = await readdir(runPath).catch(() => null);
-      if (runFiles === null) continue;
-
-      for (const runFile of runFiles) {
-        // Only agent transcripts — skips journal.jsonl and agent-*.meta.json
-        if (!runFile.startsWith('agent-') || !runFile.endsWith('.jsonl')) continue;
-        await this.processJsonlFile(join(runPath, runFile), runFile.replace('.jsonl', ''), claudeDir);
-      }
-    }
-  }
-
-  private async processJsonlFile(filePath: string, sessionId: string, claudeDir: string): Promise<void> {
-    const fileStat = await stat(filePath).catch(() => null);
-    if (fileStat === null) return;
+  private async processJsonlFile(filePath: string, claudeDir: string): Promise<void> {
+    const file = statSync(filePath, { throwIfNoEntry: false });
+    if (file === undefined) return;
 
     const previousSize = this.fileSizes.get(filePath);
-    const currentSize = fileStat.size;
-
-    if (previousSize === undefined) {
-      // Skip stale session files (not modified recently)
-      const ageMs = Date.now() - fileStat.mtimeMs;
-      if (ageMs > this.maxAgeMs) {
-        // Remember the size so we don't re-check every poll,
-        // but still react if the file grows later (session resumes)
-        this.fileSizes.set(filePath, currentSize);
-        return;
-      }
-      // Capture exactly the complete lines delivered to the provider. Re-reading
-      // asynchronously could include an append that the next scan delivers twice.
-      const contents = await Bun.file(filePath).slice(0, currentSize).text();
-      const complete = contents.slice(0, contents.lastIndexOf('\n') + 1);
-      if (complete.length === 0) return;
-      this.fileSizes.set(filePath, Buffer.byteLength(complete));
-      await this.callbacks.onNewSession(sessionId, filePath, claudeDir, complete);
-    } else if (currentSize > previousSize) {
-      // File grew — read only the new bytes
-      const fd = Bun.file(filePath);
-      const newBytes = fd.slice(previousSize, currentSize);
-      const newContent = await newBytes.text();
-      const complete = newContent.slice(0, newContent.lastIndexOf('\n') + 1);
-      if (complete.length === 0) return;
-      this.fileSizes.set(filePath, previousSize + Buffer.byteLength(complete));
-      await this.callbacks.onSessionUpdate(sessionId, filePath, complete, claudeDir);
+    if (previousSize === undefined && Date.now() - file.mtimeMs > this.maxAgeMs) {
+      // Too old to load, but its size is remembered so a resumed session shows up when it grows.
+      this.fileSizes.set(filePath, file.size);
+      return;
     }
+
+    const start = previousSize ?? 0;
+    if (file.size <= start) return;
+    // Only the complete lines up to the size just seen; the rest is delivered by a later scan.
+    const bytes = await Bun.file(filePath).slice(start, file.size).bytes();
+    const end = bytes.lastIndexOf(NEWLINE) + 1;
+    if (end === 0) return;
+    this.fileSizes.set(filePath, start + end);
+
+    const lines = new TextDecoder().decode(bytes.subarray(0, end));
+    const deliver = previousSize === undefined ? this.callbacks.onNewSession : this.callbacks.onSessionUpdate;
+    await deliver(basename(filePath, '.jsonl'), filePath, claudeDir, lines);
   }
 }

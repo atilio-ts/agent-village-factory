@@ -1,17 +1,18 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { AgentStateManager } from './state/agent-state-manager';
-import type { SessionMeta } from './state/agent-state-manager';
 import { SessionRegistry } from './session-registry';
 import { WebSocketServer } from './ws/websocket-server';
 import type { WsClient } from './ws/websocket-server';
 import { ClaudeProvider } from './providers/claude-provider';
-import type { ProviderHandlers, SessionStartPayload, SessionEventsPayload } from './providers/types';
+import { discoverClaudeDirs } from './providers/config-dirs';
+import type { SessionPayload } from './providers/types';
 import { MAX_NOTIFICATION_BYTES, parseNotification } from './hooks/notification';
 import {
   isAllowedOrigin, isAllowedPeer, isAllowedRequest, isLanEnabled, isMisconfiguredClient, lanClientUrls, listLanAddresses, type AccessRules,
 } from './access';
-import { feedRows } from './feed';
+import { feedRows, type FeedRow } from './feed';
+import type { AgentState } from './types';
 
 const PORT = Number(process.env.PORT || 4444);
 const CLIENT_URL = process.env.CLIENT_URL ?? 'http://localhost:4445';
@@ -19,6 +20,7 @@ const LAN_ENABLED = isLanEnabled(process.env.AGENT_QUEST_LAN);
 const IDLE_THRESHOLD_MS = 5 * 60_000;       // 5 minutes without events → idle
 const COMPLETED_THRESHOLD_MS = 30 * 60_000; // 30 minutes idle → completed
 const STALE_THRESHOLD_MS = 2 * 60 * 60_000; // 2 hours completed → remove (keep min 5)
+const SWEEP_INTERVAL_MS = 10_000;           // how often statuses age and dead pids are noticed
 const SESSION_MAX_AGE_MS = 3 * 60 * 60_000; // skip JSONL files older than 3h on startup
 const MIN_VISIBLE_AGENTS = 5;               // always keep at least 5 agents visible
 // Subagents have no pidfile, so we lean on the `busy` flag (set by JSONL tool
@@ -91,135 +93,74 @@ app.post('/api/hooks/notification', async (c) => {
   return c.json({ ok: true });
 });
 
-// --- Provider handlers: shared logic that every SessionProvider feeds into ---
-function sessionMetaOf(payload: SessionStartPayload | SessionEventsPayload): SessionMeta {
-  return {
-    configDir: payload.configDir,
-    source: payload.source,
-    nameOverride: payload.nameOverride,
-    isSubagent: payload.isSubagent,
-    parentId: payload.parentId,
-    depth: payload.depth,
-    subagentType: payload.subagentType,
-    spawnToolUseId: payload.spawnToolUseId,
-    configuredModel: payload.configuredModel,
-  };
+/** Feed a batch into the state manager, then send each agent it touched once, in its final state. Returns its feed rows. */
+async function applyBatch({ events, ...meta }: SessionPayload): Promise<FeedRow[]> {
+  // A session that just started is not in the registry yet; without this it would look dead until the next scan.
+  if (meta.isSubagent !== true) await sessionRegistry.recheck(meta.sessionId);
+
+  const added = new Set<AgentState>();
+  const changed = new Set<AgentState>();
+  const rows: FeedRow[] = [];
+  for (const event of events) {
+    // Subagent lines carry the parent's sessionId: rekey them so each subagent is its own villager.
+    event.sessionId = meta.sessionId;
+    const result = stateManager.processEvent(event, meta);
+    if (result === null) continue; // resume-hint dump or telemetry with no visible change
+    (result.isNew ? added : changed).add(result.agent);
+    for (const other of result.alsoChanged) changed.add(other);
+    rows.push(...feedRows(event, result.agent));
+  }
+  for (const agent of added) wsServer.broadcastNewAgent(agent);
+  for (const agent of changed) if (!added.has(agent)) wsServer.broadcastAgentUpdate(agent);
+  return rows;
 }
-
-const providerHandlers: ProviderHandlers = {
-  onSessionStart: async (payload: SessionStartPayload) => {
-    console.log(`[Server] new session: ${payload.sessionId} (${payload.source}, ${payload.configDir})`);
-    const meta = sessionMetaOf(payload);
-    for (const event of payload.events) {
-      // Subagent JSONL lines carry the PARENT's sessionId — rekey on the
-      // filename-derived id so each subagent becomes its own hero instead
-      // of being folded into the parent agent.
-      event.sessionId = payload.sessionId;
-      const result = stateManager.processEvent(event, meta);
-      if (result !== null && result.isNew) {
-        wsServer.broadcastNewAgent(result.agent);
-        // A parent discovered after its subagents recolors them.
-        for (const other of result.alsoChanged ?? []) wsServer.broadcastAgentUpdate(other);
-      }
-    }
-    // Broadcast final state after processing all events
-    const agent = stateManager.getAgent(payload.sessionId);
-    if (agent !== undefined) wsServer.broadcastAgentUpdate(agent);
-  },
-
-  onSessionEvents: (payload: SessionEventsPayload) => {
-    const meta = sessionMetaOf(payload);
-    for (const event of payload.events) {
-      // See note in onSessionStart: rekey to filename-derived id for subagents.
-      event.sessionId = payload.sessionId;
-      const result = stateManager.processEvent(event, meta);
-      if (result === null) continue; // resume-hint dump or telemetry with no visible change
-
-      if (result.isNew) {
-        wsServer.broadcastNewAgent(result.agent);
-      } else {
-        wsServer.broadcastAgentUpdate(result.agent);
-      }
-      for (const other of result.alsoChanged ?? []) {
-        wsServer.broadcastAgentUpdate(other);
-      }
-
-      for (const row of feedRows(event, result.agent)) {
-        wsServer.broadcastActivityLog(event.sessionId, row.action, row.detail, row.timestamp);
-      }
-    }
-  },
-};
 
 const claudeProvider = new ClaudeProvider({ maxAgeMs: SESSION_MAX_AGE_MS });
 
-function allConfigDirs(): readonly string[] {
-  return claudeProvider.getConfigDirs();
-}
-
-// --- Lifecycle: active → idle (5m) → completed (30m) → removed (2h, keep min 5) ---
-setInterval(() => {
-  // active → idle (5 min without events)
-  const idled = stateManager.checkIdleAgents(IDLE_THRESHOLD_MS);
-  for (const sessionId of idled) {
-    const agent = stateManager.getAgent(sessionId);
-    if (agent !== undefined) {
-      wsServer.broadcastAgentUpdate(agent);
-    }
-  }
-
-  // idle → completed (30 min without events)
-  const completed = stateManager.checkCompletedAgents(COMPLETED_THRESHOLD_MS);
-  for (const sessionId of completed) {
-    const agent = stateManager.getAgent(sessionId);
-    if (agent !== undefined) {
-      wsServer.broadcastAgentUpdate(agent);
-    }
-  }
-
-  // remove completed agents older than 2h (always keep at least 5)
-  const removed = stateManager.cleanupStaleAgents(STALE_THRESHOLD_MS, MIN_VISIBLE_AGENTS);
-  for (const sessionId of removed) {
-    wsServer.broadcastAgentRemove(sessionId);
-  }
-
-  if (removed.length > 0) {
-    console.log(`[Server] cleaned up ${removed.length} stale agent(s)`);
-  }
-}, 30_000);
+// Pid data comes first, so the first read of the logs already knows which sessions are alive.
+sessionRegistry.setConfigDirs(await discoverClaudeDirs());
+await sessionRegistry.scan();
+console.log(`[SessionRegistry] live session ids: ${sessionRegistry.snapshot().length}`);
 
 // Start the provider before the HTTP server so the first snapshot already carries the discovered configDirs.
-await claudeProvider.start(providerHandlers);
+await claudeProvider.start({
+  onSessionStart: async (payload) => {
+    console.log(`[Server] new session: ${payload.sessionId} (${payload.source}, ${payload.configDir})`);
+    await applyBatch(payload); // history, so nothing goes to the feed
+  },
+  onSessionEvents: async (payload) => {
+    for (const row of await applyBatch(payload)) {
+      wsServer.broadcastActivityLog(payload.sessionId, row.action, row.detail, row.timestamp);
+    }
+  },
+});
 
-if (allConfigDirs().length === 0) {
+if (claudeProvider.getConfigDirs().length === 0) {
   console.warn('[Server] WARNING: no Claude Code install detected. Start a session to see villagers here.');
 }
 
-// Seed the liveness registry with the same config dirs the watcher just
-// auto-discovered, then prime it synchronously so the first WS snapshot can
-// already filter out phantom sessions.
-sessionRegistry.setConfigDirs(claudeProvider.getConfigDirs());
-await sessionRegistry.start(10_000);
-console.log(`[SessionRegistry] live session ids: ${sessionRegistry.snapshot().length}`);
-
-// Every time the registry refreshes, re-derive every agent's status so that
-// sessions that just died get demoted to `completed`, and resumed pids come
-// back into view without waiting for the next JSONL event.
-let knownConfigDirs = JSON.stringify(allConfigDirs());
-setInterval(() => {
-  const dirs = allConfigDirs();
+// --- Lifecycle: refresh the live pids, age every agent, drop the ones finished long ago ---
+let knownConfigDirs = JSON.stringify(claudeProvider.getConfigDirs());
+async function sweep(): Promise<void> {
+  const dirs = claudeProvider.getConfigDirs();
   const nextConfigDirs = JSON.stringify(dirs);
   if (nextConfigDirs !== knownConfigDirs) {
     knownConfigDirs = nextConfigDirs;
-    sessionRegistry.setConfigDirs(claudeProvider.getConfigDirs());
+    sessionRegistry.setConfigDirs(dirs);
     wsServer.broadcastSnapshot(stateManager.getAll(), dirs);
   }
-  const changed = stateManager.refreshAll();
-  for (const sessionId of changed) {
+  await sessionRegistry.scan();
+  for (const sessionId of stateManager.refreshAll()) {
     const agent = stateManager.getAgent(sessionId);
     if (agent !== undefined) wsServer.broadcastAgentUpdate(agent);
   }
-}, 10_000);
+  const removed = stateManager.cleanupStaleAgents(STALE_THRESHOLD_MS, MIN_VISIBLE_AGENTS);
+  for (const sessionId of removed) wsServer.broadcastAgentRemove(sessionId);
+  if (removed.length > 0) console.log(`[Server] cleaned up ${removed.length} stale agent(s)`);
+}
+setInterval(() => {
+  sweep().catch((err) => console.error('[Server] sweep failed:', err));
+}, SWEEP_INTERVAL_MS);
 
 // --- Start ---
 const server = Bun.serve({
@@ -245,7 +186,7 @@ const server = Bun.serve({
     data: {} as WsClient['data'],
     open(ws: WsClient) {
       wsServer.handleOpen(ws);
-      wsServer.sendSnapshot(ws, stateManager.getAll(), allConfigDirs());
+      wsServer.sendSnapshot(ws, stateManager.getAll(), claudeProvider.getConfigDirs());
     },
     close(ws: WsClient) {
       wsServer.handleClose(ws);

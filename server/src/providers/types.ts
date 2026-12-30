@@ -1,12 +1,17 @@
 import type { AgentSource } from '../types';
 import type { ParsedEvent } from '../parsers/session-parser';
 
-export interface SessionStartPayload {
+/**
+ * A batch of events of one session, with the facts the events don't carry.
+ * They come with every batch: a file first seen as too old and later resumed
+ * never gets a start batch, and a subagent's meta.json can appear late.
+ */
+export interface SessionPayload {
   source: AgentSource;
   sessionId: string;
   configDir: string;
   events: ParsedEvent[];
-  /** Optional name override resolved by the provider (e.g. Claude subagent label). */
+  /** Name resolved by the provider (Claude subagent label). */
   nameOverride?: string;
   /** True for subagent sessions (Claude `agent-*` transcripts). */
   isSubagent?: boolean;
@@ -22,29 +27,11 @@ export interface SessionStartPayload {
   configuredModel?: string;
 }
 
-export interface SessionEventsPayload {
-  source: AgentSource;
-  sessionId: string;
-  configDir: string;
-  /** Incremental events since the last update. */
-  events: ParsedEvent[];
-  /**
-   * Same session facts as on start. A file first seen as too old and later
-   * resumed only ever flows through this payload, so providers repeat the
-   * facts here for the state manager to create the agent correctly.
-   */
-  nameOverride?: string;
-  isSubagent?: boolean;
-  parentId?: string;
-  depth?: number;
-  subagentType?: string;
-  spawnToolUseId?: string;
-  configuredModel?: string;
-}
-
 export interface ProviderHandlers {
-  onSessionStart: (payload: SessionStartPayload) => void | Promise<void>;
-  onSessionEvents: (payload: SessionEventsPayload) => void;
+  /** Everything a transcript holds when it is discovered. */
+  onSessionStart: (payload: SessionPayload) => void | Promise<void>;
+  /** Only the events appended since the last batch. */
+  onSessionEvents: (payload: SessionPayload) => void | Promise<void>;
 }
 
 export interface SessionProvider {

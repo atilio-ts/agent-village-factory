@@ -1,4 +1,5 @@
 import { basename, dirname, join } from 'node:path';
+import { nonEmpty, truncate } from './strings';
 
 const MAX_LABEL_LEN = 60;
 
@@ -21,17 +22,11 @@ interface AgentToolUse {
   };
 }
 
-function truncate(s: string): string {
-  return s.length > MAX_LABEL_LEN ? `${s.slice(0, MAX_LABEL_LEN)}…` : s;
-}
+const asLabel = (text: string): string => truncate(text, MAX_LABEL_LEN);
 
-function firstSentenceFallback(prompt: string): string | undefined {
-  const trimmed = prompt.trim();
-  if (trimmed.length === 0) return undefined;
-  const [head] = trimmed.split(/[.\n]/, 1);
-  if (head === undefined) return undefined;
-  const cleaned = head.trim();
-  return cleaned.length > 0 ? truncate(cleaned) : undefined;
+function firstSentence(prompt: string): string | undefined {
+  const head = prompt.trim().split(/[.\n]/, 1)[0]?.trim();
+  return head ? asLabel(head) : undefined;
 }
 
 interface SubagentMeta {
@@ -44,6 +39,9 @@ interface SubagentMeta {
   spawnDepth?: number;
 }
 
+/** The `agent-*.meta.json` next to a subagent transcript. */
+export const metaPathOf = (filePath: string): string => filePath.replace(/\.jsonl$/, '.meta.json');
+
 /**
  * Read the sibling `agent-*.meta.json` the CLI writes next to each subagent
  * transcript. Classic Task subagents carry `description` + `agentType`;
@@ -51,26 +49,19 @@ interface SubagentMeta {
  * value carries no information and is dropped).
  */
 async function readSubagentMeta(filePath: string): Promise<SubagentMeta> {
-  const metaFile = Bun.file(filePath.replace(/\.jsonl$/, '.meta.json'));
   try {
-    if (!(await metaFile.exists())) return {};
-    const meta = (await metaFile.json()) as {
-      description?: unknown; agentType?: unknown; toolUseId?: unknown; parentAgentId?: unknown; spawnDepth?: unknown;
+    const meta = (await Bun.file(metaPathOf(filePath)).json()) as Record<string, unknown>;
+    const agentType = nonEmpty(meta.agentType);
+    const { spawnDepth } = meta;
+    return {
+      description: nonEmpty(meta.description),
+      agentType: agentType === 'workflow-subagent' ? undefined : agentType,
+      toolUseId: nonEmpty(meta.toolUseId),
+      parentAgentId: nonEmpty(meta.parentAgentId),
+      spawnDepth: typeof spawnDepth === 'number' && Number.isInteger(spawnDepth) && spawnDepth > 0 ? spawnDepth : undefined,
     };
-    const description = typeof meta.description === 'string' && meta.description.length > 0
-      ? meta.description
-      : undefined;
-    const agentType = typeof meta.agentType === 'string' && meta.agentType.length > 0 && meta.agentType !== 'workflow-subagent'
-      ? meta.agentType
-      : undefined;
-    const toolUseId = typeof meta.toolUseId === 'string' && meta.toolUseId.length > 0 ? meta.toolUseId : undefined;
-    const parentAgentId = typeof meta.parentAgentId === 'string' && meta.parentAgentId.length > 0 ? meta.parentAgentId : undefined;
-    const spawnDepth = typeof meta.spawnDepth === 'number' && Number.isInteger(meta.spawnDepth) && meta.spawnDepth > 0
-      ? meta.spawnDepth
-      : undefined;
-    return { description, agentType, toolUseId, parentAgentId, spawnDepth };
   } catch {
-    return {};
+    return {}; // missing or half-written
   }
 }
 
@@ -98,14 +89,8 @@ function matchAgentLabel(parentText: string, targetPrompt: string): string | und
       if (block.type !== 'tool_use' || block.name !== 'Agent') continue;
       const prompt = block.input?.prompt;
       if (typeof prompt !== 'string' || prompt !== targetPrompt) continue;
-      const description = block.input?.description;
-      if (typeof description === 'string' && description.length > 0) {
-        return truncate(description);
-      }
-      const subagentType = block.input?.subagent_type;
-      if (typeof subagentType === 'string' && subagentType.length > 0) {
-        return truncate(subagentType);
-      }
+      const label = nonEmpty(block.input?.description) ?? nonEmpty(block.input?.subagent_type);
+      if (label !== undefined) return asLabel(label);
     }
   }
   return undefined;
@@ -160,7 +145,7 @@ export async function resolveSubagentInfo(filePath: string): Promise<SubagentInf
     agentType: meta.agentType,
     toolUseId: meta.toolUseId,
   };
-  if (meta.description !== undefined) return { ...base, label: truncate(meta.description) };
+  if (meta.description !== undefined) return { ...base, label: asLabel(meta.description) };
 
   const childFile = Bun.file(filePath);
   if (!(await childFile.exists())) return base;
@@ -176,9 +161,9 @@ export async function resolveSubagentInfo(filePath: string): Promise<SubagentInf
     }
   }
 
-  const sentence = prompt !== undefined ? firstSentenceFallback(prompt) : undefined;
+  const sentence = prompt !== undefined ? firstSentence(prompt) : undefined;
   if (meta.agentType !== undefined) {
-    return { ...base, label: truncate(sentence !== undefined ? `${meta.agentType}: ${sentence}` : meta.agentType) };
+    return { ...base, label: asLabel(sentence !== undefined ? `${meta.agentType}: ${sentence}` : meta.agentType) };
   }
   return { ...base, label: sentence };
 }

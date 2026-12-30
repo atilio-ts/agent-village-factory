@@ -49,7 +49,6 @@ describe('session waiting with a live pid', () => {
     mgr.processEvent(turnEnd());
     ageBy(mgr, 'sess-1', 3 * 60 * MIN);
     mgr.refreshAll();
-    mgr.checkCompletedAgents(30 * MIN);
     expect(mgr.getAgent('sess-1')!.status).toBe('waiting');
   });
 
@@ -64,6 +63,48 @@ describe('session waiting with a live pid', () => {
   });
 });
 
+describe('turn that ended long ago', () => {
+  const old = () => turnEnd({ timestamp: Date.now() - 2 * 60 * MIN });
+
+  test('with a live pid the session is waiting, also when the server just started', () => {
+    const mgr = mgrWith(['sess-1']);
+    mgr.processEvent(ev({ timestamp: Date.now() - 3 * 60 * MIN }));
+    mgr.processEvent(old());
+    expect(mgr.getAgent('sess-1')!.status).toBe('waiting');
+    expect(mgr.refreshAll()).toEqual([]);
+    expect(mgrWith(['sess-1']).processEvent(old())!.agent.status).toBe('waiting');
+  });
+
+  test('without pid data the session is not brought back', () => {
+    expect(new AgentStateManager().processEvent(old())!.agent.status).toBe('completed');
+  });
+
+  test('goes back to waiting when its pid is missed by one scan', () => {
+    let live = ['sess-1', 'anchor'];
+    const mgr = new AgentStateManager({ livenessOracle: { hasAnyLive: () => live.length > 0, isLive: (id) => live.includes(id) } });
+    mgr.processEvent(ev());
+    mgr.processEvent(turnEnd());
+    live = ['anchor'];
+    mgr.refreshAll();
+    live = ['sess-1', 'anchor'];
+    mgr.refreshAll();
+    expect(mgr.getAgent('sess-1')!.status).toBe('waiting');
+  });
+});
+
+describe('pending permission', () => {
+  test('is dropped when the pid dies', () => {
+    let live = ['sess-1', 'anchor'];
+    const mgr = new AgentStateManager({ livenessOracle: { hasAnyLive: () => live.length > 0, isLive: (id) => live.includes(id) } });
+    mgr.processEvent(ev());
+    mgr.markPermission('sess-1', 'May I?', Date.now());
+    live = ['anchor'];
+    mgr.refreshAll();
+    expect(mgr.getAgent('sess-1')!.status).toBe('completed');
+    expect(mgr.getAgent('sess-1')!.permission).toBeUndefined();
+  });
+});
+
 describe('session without pid data', () => {
   test('waiting becomes completed 30 min after its last event', () => {
     const mgr = new AgentStateManager();
@@ -73,14 +114,6 @@ describe('session without pid data', () => {
     mgr.refreshAll();
     expect(mgr.getAgent('sess-1')!.status).toBe('completed');
   });
-
-  test('waiting is swept to completed by checkCompletedAgents', () => {
-    const mgr = new AgentStateManager();
-    mgr.processEvent(ev());
-    mgr.processEvent(turnEnd());
-    ageBy(mgr, 'sess-1', 31 * MIN);
-    expect(mgr.checkCompletedAgents(30 * MIN)).toEqual(['sess-1']);
-  });
 });
 
 describe('idle session with a live pid', () => {
@@ -89,8 +122,6 @@ describe('idle session with a live pid', () => {
     mgr.processEvent(ev());
     ageBy(mgr, 'sess-1', 3 * 60 * MIN);
     mgr.refreshAll();
-    expect(mgr.getAgent('sess-1')!.status).toBe('idle');
-    expect(mgr.checkCompletedAgents(30 * MIN)).toEqual([]);
     expect(mgr.getAgent('sess-1')!.status).toBe('idle');
   });
 
@@ -152,6 +183,15 @@ describe('subagent lifecycle', () => {
     mgr.processEvent(result({}));
     expect(mgr.getAgent('agent-abc')).toMatchObject({ status: 'completed', busy: false });
     expect(mgr.getAgent('agent-abc')!.completedAt).toBeDefined();
+  });
+
+  test('a failed foreground Agent result completes the child too', () => {
+    const mgr = new AgentStateManager();
+    launch(mgr);
+    mgr.processEvent(child(), meta);
+    const r = mgr.processEvent({ ...result({ isError: true }), kind: 'tool', activity: 'debugging', toolError: 'minor' })!;
+    expect(r.alsoChanged.map((a) => a.id)).toEqual(['agent-abc']);
+    expect(mgr.getAgent('agent-abc')).toMatchObject({ status: 'completed', busy: false });
   });
 
   test('a background launch acknowledgement does not stop the child', () => {

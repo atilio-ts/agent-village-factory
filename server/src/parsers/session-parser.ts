@@ -1,5 +1,6 @@
 import type { AgentActivity, JsonlLine, JsonlToolResult, JsonlToolUse, ToolCall } from '../types';
 import { parsePluginTool } from './plugin-tool';
+import { nonEmpty, truncate } from './strings';
 
 /**
  * First line of the synthetic user message Claude Code injects right after a
@@ -37,7 +38,8 @@ const MCP_SHELL_TOOL = /(?:^|_)(?:execute|exec|run)/;
 // Match write-oriented git subcommands anywhere in the Bash command (covers
 // `git add … && git commit …`, `cd repo && git push`, heredoc'd commits, etc.).
 // Read-only subcommands like `git status`/`log`/`diff` intentionally stay as 'bash'.
-const GIT_COMMAND_PATTERN = /\bgit\s+(commit|push|merge|rebase|cherry-pick)\b/;
+// Global options (`git -C <dir> commit`) are skipped; `merge-base` and other longer names are not writes.
+const GIT_COMMAND_PATTERN = /\bgit\s+(?:(?:-[Cc]\s+(?:"[^"]*"|'[^']*'|[^\s"']\S*)|--[\w-]+(?:=\S+)?)\s+)*(?:commit|push|merge|rebase|cherry-pick)(?![\w-])/;
 
 // A test runner at the start of a command, so `echo pytest` or `gradlew build -x test` do not count.
 const COMMAND_START = String.raw`(?:^|[;&|(\n]|\b(?:then|do)\b)\s*` +
@@ -123,6 +125,15 @@ function askedQuestion(toolCalls: ToolCall[]): string | undefined {
 
 export type ToolErrorKind = 'user' | 'hook' | 'minor' | 'denied';
 
+export interface ToolResultInfo {
+  toolUseId: string;
+  /** Text size in characters. */
+  chars: number;
+  /** The receipt of a background Agent launch, not the subagent's report. */
+  launchAck?: boolean;
+  isError?: boolean;
+}
+
 export interface ParsedEvent {
   sessionId: string;
   slug: string | undefined;
@@ -144,14 +155,12 @@ export interface ParsedEvent {
   attribution?: { skill?: string; plugin?: string };
   /** Skills invoked on this line (Claude `Skill` tool). */
   skillInvocations?: string[];
-  /** A skill body that entered the context: its on-disk path (when known) and size. */
-  skillLoad?: { name?: string; path?: string; chars: number };
-  /** Plugin / MCP tool calls on this line; `resultChars` when the result is already known. */
-  pluginCalls?: Array<{ name: string; kind: 'plugin' | 'mcp'; toolUseId?: string; resultChars?: number }>;
-  /** Tool results carried by a user line, with their text size in characters. */
-  toolResults?: Array<{ toolUseId: string; chars: number; launchAck?: boolean; isError?: boolean }>;
-  /** Context-window sample: tokens in use and/or the model's window size. */
-  contextSample?: { used?: number; window?: number };
+  /** A skill body that entered the context: its on-disk path and size. */
+  skillLoad?: { path: string; chars: number };
+  /** Plugin / MCP tool calls on this line. */
+  pluginCalls?: Array<{ name: string; kind: 'plugin' | 'mcp'; toolUseId: string }>;
+  /** Tool results carried by a user line. */
+  toolResults?: ToolResultInfo[];
   /** True when this line marks a context compaction. */
   isCompaction?: boolean;
   /** Result of a background subagent delivered to the parent as a task-notification. */
@@ -209,11 +218,7 @@ export interface ParsedEvent {
   usageMessageId?: string;
 }
 
-interface LastPromptLine {
-  type: 'last-prompt';
-  lastPrompt?: string;
-  sessionId: string;
-}
+type MessageBlock = Exclude<NonNullable<JsonlLine['message']>['content'], string>[number];
 
 function isSlashCommandArtefact(content: string): boolean {
   return content.startsWith('<command-') || content.startsWith('<local-command-');
@@ -241,21 +246,11 @@ export function parseTaskNotification(text: string): { toolUseId: string; result
 /** A background Agent launch answers with this text instead of the subagent's report. */
 const ASYNC_LAUNCH_ACK = 'Async agent launched';
 
-/** Size in characters of a tool_result's text content (image/other blocks don't count). */
-function toolResultChars(content: JsonlToolResult['content']): number {
-  if (typeof content === 'string') return content.length;
-  if (!Array.isArray(content)) return 0;
-  let total = 0;
-  for (const block of content) {
-    if (typeof block === 'object' && block !== null && typeof block.text === 'string') total += block.text.length;
-  }
-  return total;
-}
-
-function toolResultText(content: JsonlToolResult['content']): string {
-  if (typeof content === 'string') return content;
-  if (!Array.isArray(content)) return '';
-  return content.map((b) => (typeof b === 'object' && b !== null && typeof b.text === 'string' ? b.text : '')).join('\n');
+/** The text blocks of a tool_result (image and other blocks don't count). */
+function toolResultTexts(content: JsonlToolResult['content']): string[] {
+  if (typeof content === 'string') return [content];
+  if (!Array.isArray(content)) return [];
+  return content.map((block) => block?.text).filter((text): text is string => typeof text === 'string');
 }
 
 const TOOL_ERROR_RANK: Record<ToolErrorKind, number> = { user: 0, hook: 1, minor: 2, denied: 3 };
@@ -271,12 +266,11 @@ export function classifyToolError(text: string): ToolErrorKind {
 }
 
 function firstLine(text: string): string {
-  const line = text.trimStart().split('\n', 1)[0] ?? '';
-  return line.length > ERROR_TEXT_MAX ? `${line.slice(0, ERROR_TEXT_MAX)}…` : line;
+  return truncate(text.trimStart().split('\n', 1)[0] ?? '', ERROR_TEXT_MAX);
 }
 
-/** Build an event that carries only accounting data (see `ParsedEvent.kind`). */
-function telemetryEvent(line: JsonlLine, extra: Partial<ParsedEvent>): ParsedEvent {
+/** The fields every event of a timestamped line shares; `extra` adds what the line says. */
+function lineEvent(line: JsonlLine, extra: Partial<ParsedEvent>): ParsedEvent {
   return {
     sessionId: line.sessionId,
     slug: line.slug,
@@ -286,327 +280,197 @@ function telemetryEvent(line: JsonlLine, extra: Partial<ParsedEvent>): ParsedEve
     file: undefined,
     command: undefined,
     cwd: line.cwd,
-    kind: 'telemetry',
     ...extra,
   };
 }
 
+/** An event that carries only accounting data (see `ParsedEvent.kind`). */
+function telemetryEvent(line: JsonlLine, extra: Partial<ParsedEvent>): ParsedEvent {
+  return lineEvent(line, { kind: 'telemetry', ...extra });
+}
+
+/** Session-state lines carry no timestamp and say nothing about what the session is doing. */
+function stateEvent(line: JsonlLine, extra: Partial<ParsedEvent>): ParsedEvent {
+  return lineEvent(line, { slug: undefined, cwd: undefined, timestamp: 0, ...extra });
+}
+
 export function parseJsonlLine(raw: string): ParsedEvent | null {
-  let parsed: JsonlLine | LastPromptLine;
+  let line: JsonlLine;
   try {
-    parsed = JSON.parse(raw) as JsonlLine | LastPromptLine;
+    line = JSON.parse(raw) as JsonlLine;
   } catch {
     return null;
   }
+  if (line === null || typeof line !== 'object') return null;
 
-  if (parsed.type === 'last-prompt') {
-    const p = parsed as LastPromptLine;
-    if (typeof p.lastPrompt !== 'string' || p.lastPrompt.length === 0) return null;
-    // Sentinel timestamp 0 + isResumeHint flag: Claude Code re-appends this line to
-    // historical JSONL files on resume, so trusting Date.now() here would make
-    // long-dead sessions look freshly active. The real user prompt arrives via a
-    // properly-timestamped `type:'user'` line.
-    return {
-      sessionId: p.sessionId,
-      slug: undefined,
-      timestamp: 0,
-      activity: 'idle',
-      toolCalls: [],
-      file: undefined,
-      command: undefined,
-      cwd: undefined,
-      kind: 'task',
-      currentTask: p.lastPrompt,
-      isResumeHint: true,
-    };
+  switch (line.type) {
+    case 'last-prompt': {
+      // Claude Code re-appends this line to historical transcripts on resume, so it must not look like
+      // fresh activity. The real prompt arrives on a timestamped `user` line.
+      const currentTask = nonEmpty(line.lastPrompt);
+      return currentTask === undefined ? null : stateEvent(line, { kind: 'task', currentTask, isResumeHint: true });
+    }
+    case 'ai-title': {
+      const title = nonEmpty(line.aiTitle);
+      return title === undefined ? null : stateEvent(line, { kind: 'telemetry', title });
+    }
+    case 'agent-setting':
+      return typeof line.agentSetting === 'string' ? stateEvent(line, { kind: 'telemetry', agentSetting: line.agentSetting }) : null;
+    case 'queue-operation': {
+      // Claude Code enqueues a background subagent's task-notification here instead of writing it as a user line.
+      const taskNotification = line.operation === 'enqueue' && typeof line.content === 'string' ? parseTaskNotification(line.content) : null;
+      return taskNotification === null ? null : telemetryEvent(line, { taskNotification });
+    }
   }
 
-  if (parsed.type === 'ai-title') {
-    const t = parsed as JsonlLine;
-    if (typeof t.aiTitle !== 'string' || t.aiTitle.length === 0) return null;
-    // ai-title lines carry no timestamp and say nothing about what the session is doing.
-    return {
-      sessionId: t.sessionId, slug: undefined, timestamp: 0, activity: 'idle', toolCalls: [],
-      file: undefined, command: undefined, cwd: undefined, kind: 'telemetry', title: t.aiTitle,
-    };
-  }
-
-  if (parsed.type === 'agent-setting') {
-    const a = parsed as JsonlLine;
-    if (typeof a.agentSetting !== 'string') return null;
-    return {
-      sessionId: a.sessionId, slug: undefined, timestamp: 0, activity: 'idle', toolCalls: [],
-      file: undefined, command: undefined, cwd: undefined, kind: 'telemetry', agentSetting: a.agentSetting,
-    };
-  }
-
-  const line = parsed as JsonlLine;
-  // Claude Code enqueues a background subagent's task-notification here instead of writing it as a user line.
-  if (line.type === 'queue-operation') {
-    const notification = line.operation === 'enqueue' && typeof line.content === 'string' ? parseTaskNotification(line.content) : null;
-    return notification === null ? null : telemetryEvent(line, { taskNotification: notification });
-  }
   const event = parseMessageLine(line);
   // 'HEAD' is what Claude Code writes outside a repo or on a detached head.
-  if (event !== null && typeof line.gitBranch === 'string' && line.gitBranch.length > 0 && line.gitBranch !== 'HEAD') {
-    event.gitBranch = line.gitBranch;
-  }
+  const gitBranch = nonEmpty(line.gitBranch);
+  if (event !== null && gitBranch !== undefined && gitBranch !== 'HEAD') event.gitBranch = gitBranch;
   return event;
 }
 
-function parseMessageLine(userLine: JsonlLine): ParsedEvent | null {
+function parseMessageLine(line: JsonlLine): ParsedEvent | null {
   // Compaction markers: the system boundary line and the user line carrying the
   // post-compaction summary. Neither is activity — the summary text is not a prompt.
-  if (userLine.type === 'system') {
-    return userLine.subtype === 'compact_boundary' ? telemetryEvent(userLine, { isCompaction: true }) : null;
+  if (line.type === 'system') {
+    return line.subtype === 'compact_boundary' ? telemetryEvent(line, { isCompaction: true }) : null;
   }
-  if (userLine.type === 'user' && userLine.isCompactSummary === true) {
-    return telemetryEvent(userLine, { isCompaction: true });
+  const content = line.message?.content;
+  if (line.type === 'user') {
+    if (line.isCompactSummary === true) return telemetryEvent(line, { isCompaction: true });
+    if (line.message?.role !== 'user') return null;
+    if (typeof content === 'string') return parseUserText(line, content);
+    return Array.isArray(content) ? parseUserBlocks(line, content) : null;
   }
-
-  // User-typed prompts (string content). Surfacing these lets the hero react the
-  // moment the user hits Enter, instead of waiting for the first assistant
-  // response (which on Opus with reasoning can be 30–90s later).
-  if (userLine.type === 'user' && userLine.message?.role === 'user' && typeof userLine.message.content === 'string') {
-    const content = userLine.message.content;
-    if (userLine.isMeta === true || content.length === 0 || isSlashCommandArtefact(content)) {
-      return null;
-    }
-    // A background subagent finishing is delivered as a user message: accounting
-    // data for the parent, not something the user typed.
-    const notification = parseTaskNotification(content);
-    if (notification !== null) {
-      return telemetryEvent(userLine, { taskNotification: notification });
-    }
-    if (INTERRUPTED.test(content.trim())) {
-      return {
-        sessionId: userLine.sessionId,
-        slug: userLine.slug,
-        timestamp: new Date(userLine.timestamp).getTime(),
-        activity: 'idle',
-        toolCalls: [],
-        file: undefined,
-        command: undefined,
-        cwd: userLine.cwd,
-        kind: 'tool',
-        isTurnEnd: true,
-        interrupted: true,
-      };
-    }
-    return {
-      sessionId: userLine.sessionId,
-      slug: userLine.slug,
-      timestamp: new Date(userLine.timestamp).getTime(),
-      activity: 'thinking',
-      toolCalls: [],
-      file: undefined,
-      command: undefined,
-      cwd: userLine.cwd,
-      kind: 'task',
-      currentTask: content,
-    };
+  if (line.type === 'assistant' && line.message?.role === 'assistant' && Array.isArray(content)) {
+    return parseAssistantBlocks(line, line.message, content);
   }
-
-  // User-role messages with block content: tool results (sizes feed plugin and
-  // subagent accounting; errors flag debugging) or a synthetic skill body.
-  if (userLine.type === 'user' && userLine.message?.role === 'user' && Array.isArray(userLine.message.content)) {
-    const blocks = userLine.message.content;
-    const toolResults: Array<{ toolUseId: string; chars: number; launchAck?: boolean; isError?: boolean }> = [];
-    let toolError: ToolErrorKind | undefined;
-    let errorText: string | undefined;
-    let toolSuccesses = 0;
-    for (const b of blocks) {
-      if (typeof b !== 'object' || b === null || b.type !== 'tool_result') continue;
-      const r = b as JsonlToolResult & { is_error?: boolean };
-      if (r.is_error === true) {
-        const text = toolResultText(r.content);
-        const kind = classifyToolError(text);
-        if (toolError === undefined || TOOL_ERROR_RANK[kind] > TOOL_ERROR_RANK[toolError]) {
-          toolError = kind;
-          errorText = firstLine(text);
-        }
-      } else {
-        toolSuccesses += 1;
-      }
-      const launchAck = toolResultText(r.content).trimStart().startsWith(ASYNC_LAUNCH_ACK);
-      toolResults.push({
-        toolUseId: r.tool_use_id,
-        chars: toolResultChars(r.content),
-        ...(launchAck ? { launchAck } : {}),
-        ...(r.is_error === true ? { isError: true } : {}),
-      });
-    }
-    if (toolError !== undefined) {
-      return {
-        sessionId: userLine.sessionId,
-        slug: userLine.slug,
-        timestamp: new Date(userLine.timestamp).getTime(),
-        activity: 'debugging',
-        toolCalls: [],
-        file: undefined,
-        command: undefined,
-        cwd: userLine.cwd,
-        kind: 'tool',
-        toolError,
-        errorText,
-        toolSuccesses,
-        toolResults,
-      };
-    }
-    if (toolResults.length > 0) {
-      return telemetryEvent(userLine, { toolResults });
-    }
-    if (userLine.isMeta === true) {
-      const first = blocks[0] as { type?: string; text?: unknown } | undefined;
-      const text = first !== undefined && typeof first.text === 'string' ? first.text : undefined;
-      if (text !== undefined && text.startsWith(SKILL_BODY_PREFIX)) {
-        const pathEnd = text.indexOf('\n');
-        const path = text.slice(SKILL_BODY_PREFIX.length, pathEnd === -1 ? undefined : pathEnd).trim();
-        return telemetryEvent(userLine, { skillLoad: { path, chars: text.length } });
-      }
-    }
-    if (userLine.isMeta !== true) {
-      // Prompts can arrive as text blocks, not strings.
-      // Reuse the string path's slash-command/notification guards after excluding
-      // tool results and synthetic skill bodies above. Images remain unparsed.
-      const text = blocks.filter((b) => b !== null && typeof b === 'object' && b.type === 'text' && 'text' in b && typeof b.text === 'string')
-        .map((b) => (b as { text: string }).text).join('\n');
-      if (text.length > 0) return parseJsonlLine(JSON.stringify({ ...userLine, message: { ...userLine.message, content: text } }));
-    }
-    return null;
-  }
-
-  const asst = userLine;
-  if (asst.type !== 'assistant' || asst.message?.role !== 'assistant') {
-    return null;
-  }
-
-  const content = asst.message.content;
-  if (!Array.isArray(content)) {
-    return null;
-  }
-
-  const toolCalls: ToolCall[] = [];
-  const skillInvocations: string[] = [];
-  const pluginCalls: NonNullable<ParsedEvent['pluginCalls']> = [];
-  let activity: AgentActivity = 'thinking';
-  let file: string | undefined;
-  let command: string | undefined;
-
-  // Extract last text content from assistant message
-  let lastMessage: string | undefined;
-  for (const block of content) {
-    if (typeof block === 'object' && block !== null && block.type === 'text' && 'text' in block) {
-      const textBlock = block as { type: string; text: string };
-      lastMessage = textBlock.text;
-    }
-  }
-
-  for (const block of content) {
-    if (typeof block !== 'object' || block === null) continue;
-
-    if (block.type === 'tool_use') {
-      const tu = block as unknown as JsonlToolUse;
-      const ts = new Date(asst.timestamp).getTime();
-
-      toolCalls.push({
-        id: tu.id,
-        name: tu.name,
-        timestamp: ts,
-        input: tu.input,
-      });
-
-      if (tu.name === 'Skill' && typeof tu.input['skill'] === 'string' && tu.input['skill'].length > 0) {
-        skillInvocations.push(tu.input['skill']);
-      }
-      const plugin = parsePluginTool(tu.name);
-      if (plugin !== null) {
-        pluginCalls.push({ name: plugin.name, kind: plugin.kind, toolUseId: tu.id });
-      }
-
-      // Determine activity — git and test runners override Bash
-      const bash = tu.name === 'Bash' && typeof tu.input['command'] === 'string' ? bashActivity(tu.input['command']) : 'bash';
-      if (bash !== 'bash') {
-        activity = bash;
-        command = tu.input['command'] as string;
-      } else {
-        const mapped = toolNameToActivity(tu.name);
-        // Only override if we haven't already set a more specific activity
-        if (activity === 'thinking') {
-          activity = mapped;
-        }
-      }
-
-      const extracted = extractFileFromToolUse(tu.name, tu.input);
-      if (extracted !== undefined) {
-        if (tu.name === 'Bash') {
-          command = extracted;
-        } else {
-          file = extracted;
-        }
-      }
-    }
-  }
-
-  // Turn end: text with no tool call still to come, or a tool that asks the user.
-  // A missing stop_reason (older transcripts) keeps the text-only rule.
-  const stopReason = asst.message.stop_reason ?? undefined;
-  const isTurnEnd = (toolCalls.length === 0 && lastMessage !== undefined && (stopReason === undefined || !CONTINUING_STOP_REASONS.has(stopReason)))
-    || toolCalls.some((tc) => USER_INPUT_TOOLS.has(tc.name) || tc.name === HANDBACK_TOOL);
-  if (lastMessage === undefined) lastMessage = askedQuestion(toolCalls);
-
-  const model = typeof asst.message.model === 'string' && asst.message.model.length > 0
-    ? asst.message.model
-    : undefined;
-
-  const usage = parseUsage(asst.message.usage);
-  const usageMessageId = typeof asst.message.id === 'string' && asst.message.id.length > 0
-    ? asst.message.id
-    : undefined;
-
-  const attributionSkill = typeof asst.attributionSkill === 'string' && asst.attributionSkill.length > 0
-    ? asst.attributionSkill
-    : undefined;
-  const attributionPlugin = typeof asst.attributionPlugin === 'string' && asst.attributionPlugin.length > 0
-    ? asst.attributionPlugin
-    : undefined;
-  const attribution = attributionSkill !== undefined || attributionPlugin !== undefined
-    ? { skill: attributionSkill, plugin: attributionPlugin }
-    : undefined;
-
-  return {
-    sessionId: asst.sessionId,
-    slug: asst.slug,
-    timestamp: new Date(asst.timestamp).getTime(),
-    activity,
-    toolCalls,
-    file,
-    command,
-    cwd: asst.cwd,
-    lastMessage,
-    kind: 'tool',
-    isTurnEnd,
-    apiError: asst.isApiErrorMessage === true ? true : undefined,
-    model,
-    usage,
-    usageMessageId,
-    attribution,
-    skillInvocations: skillInvocations.length > 0 ? skillInvocations : undefined,
-    pluginCalls: pluginCalls.length > 0 ? pluginCalls : undefined,
-  };
+  return null;
 }
 
 /**
- * Parse an entire JSONL file contents and return all events in order.
+ * A prompt the user typed, unless the text is something Claude Code injected. Surfacing it lets the hero
+ * react at once: the first assistant line can take 30–90 s.
  */
-export function parseSessionFile(contents: string): ParsedEvent[] {
+function parseUserText(line: JsonlLine, text: string): ParsedEvent | null {
+  if (line.isMeta === true || text.length === 0 || isSlashCommandArtefact(text)) return null;
+  const taskNotification = parseTaskNotification(text);
+  if (taskNotification !== null) return telemetryEvent(line, { taskNotification });
+  if (INTERRUPTED.test(text.trim())) return lineEvent(line, { kind: 'tool', isTurnEnd: true, interrupted: true });
+  return lineEvent(line, { kind: 'task', activity: 'thinking', currentTask: text });
+}
+
+const isBlock = (b: MessageBlock): boolean => typeof b === 'object' && b !== null;
+
+const textsOf = (blocks: MessageBlock[]): string[] =>
+  blocks.flatMap((b) => (b.type === 'text' && 'text' in b && typeof b.text === 'string' ? [b.text] : []));
+
+/** Tool results, a synthetic skill body or a prompt written as text blocks. Images remain unparsed. */
+function parseUserBlocks(line: JsonlLine, content: MessageBlock[]): ParsedEvent | null {
+  const blocks = content.filter(isBlock);
+  const results = blocks.filter((b): b is JsonlToolResult => b.type === 'tool_result');
+  if (results.length > 0) return parseToolResults(line, results);
+
+  const texts = textsOf(blocks);
+  if (line.isMeta !== true) return parseUserText(line, texts.join('\n'));
+
+  const body = texts[0];
+  if (body === undefined || !body.startsWith(SKILL_BODY_PREFIX)) return null;
+  const path = body.slice(SKILL_BODY_PREFIX.length).split('\n', 1)[0]!.trim();
+  return telemetryEvent(line, { skillLoad: { path, chars: body.length } });
+}
+
+/** Result sizes feed plugin and subagent accounting; the worst error of the line flags debugging. */
+function parseToolResults(line: JsonlLine, results: JsonlToolResult[]): ParsedEvent {
+  const toolResults: ToolResultInfo[] = [];
+  let worst: { kind: ToolErrorKind; text: string } | undefined;
+  for (const result of results) {
+    const texts = toolResultTexts(result.content);
+    const text = texts.join('\n');
+    const isError = result.is_error === true;
+    if (isError) {
+      const kind = classifyToolError(text);
+      if (worst === undefined || TOOL_ERROR_RANK[kind] > TOOL_ERROR_RANK[worst.kind]) worst = { kind, text };
+    }
+    toolResults.push({
+      toolUseId: result.tool_use_id,
+      chars: texts.reduce((total, t) => total + t.length, 0),
+      ...(text.trimStart().startsWith(ASYNC_LAUNCH_ACK) ? { launchAck: true } : {}),
+      ...(isError ? { isError } : {}),
+    });
+  }
+  if (worst === undefined) return telemetryEvent(line, { toolResults });
+  return lineEvent(line, {
+    kind: 'tool',
+    activity: 'debugging',
+    toolError: worst.kind,
+    errorText: firstLine(worst.text),
+    toolSuccesses: toolResults.filter((r) => r.isError !== true).length,
+    toolResults,
+  });
+}
+
+type ToolLine = Pick<ParsedEvent, 'activity' | 'toolCalls' | 'file' | 'command' | 'skillInvocations' | 'pluginCalls'>;
+
+/** What the tool_use blocks of an assistant line say about the work in progress. */
+function readToolUses(blocks: MessageBlock[], timestamp: number): ToolLine {
+  const out: ToolLine = { activity: 'thinking', toolCalls: [], file: undefined, command: undefined };
+  for (const block of blocks) {
+    if (block.type !== 'tool_use') continue;
+    const { id, name } = block as JsonlToolUse;
+    const input = (block as JsonlToolUse).input ?? {};
+    out.toolCalls.push({ id, name, timestamp, input });
+
+    const skill = name === 'Skill' ? nonEmpty(input['skill']) : undefined;
+    if (skill !== undefined) (out.skillInvocations ??= []).push(skill);
+    const plugin = parsePluginTool(name);
+    if (plugin !== null) (out.pluginCalls ??= []).push({ ...plugin, toolUseId: id });
+
+    const target = extractFileFromToolUse(name, input);
+    if (name === 'Bash') out.command = target ?? out.command;
+    else out.file = target ?? out.file;
+
+    // The first tool of the line sets the activity; a git write or a test run always wins.
+    const activity = name === 'Bash' && target !== undefined ? bashActivity(target) : toolNameToActivity(name);
+    if (out.activity === 'thinking' || activity === 'git' || activity === 'testing') out.activity = activity;
+  }
+  return out;
+}
+
+function parseAssistantBlocks(line: JsonlLine, message: NonNullable<JsonlLine['message']>, content: MessageBlock[]): ParsedEvent {
+  const blocks = content.filter(isBlock);
+  const tools = readToolUses(blocks, new Date(line.timestamp).getTime());
+  const text = textsOf(blocks).at(-1);
+
+  // Turn end: text with no tool call still to come, or a tool that asks the user.
+  // A missing stop_reason (older transcripts) keeps the text-only rule.
+  const continues = CONTINUING_STOP_REASONS.has(message.stop_reason ?? '');
+  const isTurnEnd = (tools.toolCalls.length === 0 && text !== undefined && !continues)
+    || tools.toolCalls.some((tc) => USER_INPUT_TOOLS.has(tc.name) || tc.name === HANDBACK_TOOL);
+
+  const skill = nonEmpty(line.attributionSkill);
+  const plugin = nonEmpty(line.attributionPlugin);
+  return lineEvent(line, {
+    ...tools,
+    kind: 'tool',
+    lastMessage: text ?? askedQuestion(tools.toolCalls),
+    isTurnEnd,
+    apiError: line.isApiErrorMessage === true ? true : undefined,
+    model: nonEmpty(message.model),
+    usage: parseUsage(message.usage),
+    usageMessageId: nonEmpty(message.id),
+    attribution: skill !== undefined || plugin !== undefined ? { skill, plugin } : undefined,
+  });
+}
+
+/** Every event of a chunk of JSONL, in order. */
+export function parseJsonlLines(contents: string): ParsedEvent[] {
   const events: ParsedEvent[] = [];
   for (const line of contents.split('\n')) {
     if (line.trim() === '') continue;
     const event = parseJsonlLine(line);
-    if (event !== null) {
-      events.push(event);
-    }
+    if (event !== null) events.push(event);
   }
   return events;
 }

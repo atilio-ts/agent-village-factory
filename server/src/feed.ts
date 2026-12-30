@@ -1,4 +1,5 @@
 import type { ParsedEvent } from './parsers/session-parser';
+import { truncate } from './parsers/strings';
 import type { AgentState } from './types';
 
 const PROMPT_MAX = 500;
@@ -6,10 +7,6 @@ const PROMPT_MAX = 500;
 const REPLY_MAX = 300;
 
 export interface FeedRow { action: string; detail: string; timestamp: number }
-
-function truncate(text: string, max: number): string {
-  return text.length > max ? `${text.slice(0, max)}…` : text;
-}
 
 /** The activity feed rows one parsed log line adds, in order. */
 export function feedRows(event: ParsedEvent, agent: Pick<AgentState, 'context' | 'isSubagent'>): FeedRow[] {
