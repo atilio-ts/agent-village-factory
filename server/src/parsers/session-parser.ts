@@ -23,7 +23,6 @@ const TOOL_ACTIVITY_MAP: Record<string, AgentActivity> = {
 
 /** MCP servers that run on this machine: they stand in for a built-in tool, so they go where that tool goes. */
 const LOCAL_MCP_ACTIVITY: Record<string, AgentActivity> = {
-  'filestash': 'reading',
   'cachebro': 'reading',
   'cachebro-sqlite': 'reading',
   'code-review-graph': 'reading',

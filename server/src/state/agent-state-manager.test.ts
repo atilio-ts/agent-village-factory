@@ -389,7 +389,7 @@ describe('AgentStateManager', () => {
   test('tools of local MCP servers are not external', () => {
     const call = (id: string, name: string) => ({ id, name, timestamp: Date.now(), input: {} });
     const mgr = new AgentStateManager();
-    mgr.processEvent(makeEvent({ toolCalls: [call('a', 'mcp__filestash__read_file'), call('b', 'mcp__code-review-graph__query_graph_tool')] }));
+    mgr.processEvent(makeEvent({ toolCalls: [call('a', 'mcp__cachebro__read_file'), call('b', 'mcp__code-review-graph__query_graph_tool')] }));
     expect(mgr.getAgent('sess-1')!.externalCalls).toBe(0);
   });
 

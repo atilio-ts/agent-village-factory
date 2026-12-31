@@ -67,7 +67,7 @@ To give your own subagent a trade, add its type to `PROFESSION_BY_TYPE` in [`cli
 
 At the forge, workshop, laboratory and library a peasant does that building's trade. A session with a trade of its own brings it along, except the knight, who only strikes scarecrows and so stands still. At the castle and the notice board, where it reads the notices, a session stands with its back to you. Every external call sends a dove with a letter from the post office.
 
-**Local MCP servers** stand in for a built-in tool, so they go where that tool goes. `filestash`, `cachebro`, `cachebro-sqlite`, `code-review-graph`, `graphify`, `ide`, `idea` and `context-mode` read at the library; their tools that write go to the workshop and those that run code to the forge.
+**Local MCP servers** stand in for a built-in tool, so they go where that tool goes. `cachebro`, `cachebro-sqlite`, `code-review-graph`, `graphify`, `ide`, `idea` and `context-mode` read at the library; their tools that write go to the workshop and those that run code to the forge.
 
 ## Marks
 

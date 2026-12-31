@@ -55,7 +55,6 @@ describe('toolNameToActivity', () => {
   });
 
   test('local MCP servers map to the tool they stand in for', () => {
-    expect(toolNameToActivity('mcp__filestash__read_file')).toBe('reading');
     expect(toolNameToActivity('mcp__cachebro__read')).toBe('reading');
     expect(toolNameToActivity('mcp__cachebro-sqlite__read')).toBe('reading');
     expect(toolNameToActivity('mcp__code-review-graph__query_graph_tool')).toBe('reading');
@@ -69,12 +68,12 @@ describe('toolNameToActivity', () => {
   });
 
   test('local MCP tools that write go to editing, those that run code to bash', () => {
-    expect(toolNameToActivity('mcp__filestash__write_file')).toBe('editing');
-    expect(toolNameToActivity('mcp__filestash__edit_file')).toBe('editing');
+    expect(toolNameToActivity('mcp__cachebro__write_file')).toBe('editing');
+    expect(toolNameToActivity('mcp__cachebro__edit_file')).toBe('editing');
     expect(toolNameToActivity('mcp__code-review-graph__apply_refactor_tool')).toBe('editing');
     expect(toolNameToActivity('mcp__ide__executeCode')).toBe('bash');
     expect(toolNameToActivity('mcp__idea__execute_sql_query')).toBe('bash');
-    expect(toolNameToActivity('mcp__filestash__stash_status')).toBe('reading');
+    expect(toolNameToActivity('mcp__cachebro__cache_status')).toBe('reading');
   });
 
   test('internal tools with no building stay at the castle', () => {
